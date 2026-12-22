@@ -722,6 +722,80 @@ class TestClearCredentials:
             assert not cm._fallback_file.exists()
 
 
+class TestClearReportsWhatIsLeft:
+    """A clear that leaves a key behind must say so, and must not hand that key back."""
+
+    @staticmethod
+    def _manager_and_keyring(tmp_path, stored: dict[str, str], undeletable: frozenset[str] = frozenset()):
+        """A manager whose keyring is a dict; entries named in ``undeletable`` survive a delete."""
+
+        def delete(_service: str, entry: str) -> None:
+            if entry in undeletable or entry not in stored:
+                raise RuntimeError("keyring refused the delete")
+            del stored[entry]
+
+        keyring = MagicMock()
+        keyring.delete_password.side_effect = delete
+        keyring.get_password.side_effect = lambda _service, entry: stored.get(entry)
+        cm = CredentialManager()
+        cm._keyring_available = True
+        cm._fallback_file = tmp_path / "credentials.enc"
+        return cm, keyring
+
+    def test_true_when_the_keyring_and_the_file_are_empty_afterwards(self, tmp_path):
+        stored = {"access_key": "ak", "secret_key": "sk"}
+        cm, keyring = self._manager_and_keyring(tmp_path, stored)
+        cm._fallback_file.write_bytes(b"encrypted data")
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is True
+
+        assert stored == {}
+        assert not cm._fallback_file.exists()
+
+    def test_entries_that_were_never_stored_count_as_cleared(self, tmp_path):
+        cm, keyring = self._manager_and_keyring(tmp_path, stored={})
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is True
+
+    def test_the_secret_is_still_deleted_when_the_access_key_cannot_be(self, tmp_path):
+        stored = {"access_key": "ak", "secret_key": "sk"}
+        cm, keyring = self._manager_and_keyring(tmp_path, stored, undeletable=frozenset({"access_key"}))
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is False
+
+        assert stored == {"access_key": "ak"}
+
+    def test_keys_the_keyring_kept_are_not_used_again_in_this_process(self, tmp_path):
+        stored = {"access_key": "ak", "secret_key": "sk"}
+        undeletable = frozenset({"access_key", "secret_key"})
+        cm, keyring = self._manager_and_keyring(tmp_path, stored, undeletable)
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is False
+            assert cm.get_credentials() == (None, None)
+            assert cm.get_auth_header() is None
+
+    def test_false_when_the_file_cannot_be_deleted(self, tmp_path):
+        cm = CredentialManager()
+        cm._keyring_available = False
+        cm._fallback_file = tmp_path / "credentials.enc"
+        cm._fallback_file.write_bytes(b"encrypted data")
+
+        with patch.object(Path, "unlink", side_effect=PermissionError("read-only")):
+            assert cm.clear_credentials() is False
+
+    def test_storing_new_credentials_ends_the_cleared_state(self, tmp_path):
+        cm, keyring = self._manager_and_keyring(tmp_path, stored={})
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            cm.clear_credentials()
+            cm.store_credentials("new_ak", "new_sk")
+            assert cm.get_credentials() == ("new_ak", "new_sk")
+
+
 # ======================================================================
 # CredentialManager.has_credentials property
 # ======================================================================

@@ -48,7 +48,7 @@ Everything ENCODE Toolkit writes stays on your machine:
 
 - **Tracked experiments, citations and provenance**: a SQLite database at `~/.encode_connector/tracker.db`
 - **Downloaded files**: the directory you name
-- **ENCODE credentials**, only if you provide them: your operating system's keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker), or, when no keyring is available, an encrypted file at `~/.encode_connector/credentials.enc` readable only by your user account
+- **ENCODE credentials**, only if you provide them: your operating system's keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker), or, when no keyring is available, an encrypted file at `~/.encode_connector/credentials.enc` readable only by your user account. The file's key is derived from the machine name, the user name and a salt stored beside it, so the file keeps the keys out of plain text but does not protect them from someone who can read your files
 
 Nothing is stored remotely.
 

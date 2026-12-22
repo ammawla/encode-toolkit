@@ -139,7 +139,7 @@ Most ENCODE data is public and needs no authentication. For restricted/unrelease
 2. Give them to the server, in one of two ways:
    - With the plugin: enter them in the plugin's options ("ENCODE access key" and "ENCODE secret key"). Claude keeps them and passes them to the server; they never appear in the conversation. A standalone server reads the same values from the `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` environment variables.
    - With the tool: ask "Store my ENCODE credentials", which calls `encode_manage_credentials(action="store", access_key="...", secret_key="...")`. The keys pass through the conversation this way.
-3. Keys stored with the tool are kept in the OS keyring (macOS Keychain, Windows Credential Manager, or Linux Secret Service), or in an encrypted file when no keyring is available. Keys from the plugin's options or the environment are held in memory only and take priority
+3. Keys stored with the tool are kept in the OS keyring (macOS Keychain, Windows Credential Manager, or Linux Secret Service), or, when no keyring is available, in a file only your account can read (its key is derived from the machine and user name, so it is not protection against someone who can read your files). Keys from the plugin's options or the environment are held in memory only and take priority
 4. To verify: `encode_manage_credentials(action="check")`
 5. To remove: `encode_manage_credentials(action="clear")`
 

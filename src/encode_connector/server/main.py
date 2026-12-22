@@ -881,10 +881,13 @@ async def encode_manage_credentials(
     Credentials are only needed for unreleased or restricted datasets.
 
     Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service,
-    Windows Credential Locker). Without a keyring they go to an encrypted file,
-    ~/.encode_connector/credentials.enc; when that cannot be written either, they are kept
-    in memory for this session only. ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY, when set,
-    are read from the environment, take priority over stored credentials, and are not stored.
+    Windows Credential Locker). Without a keyring they go to ~/.encode_connector/credentials.enc,
+    a file only your user account can read; it is encrypted with a key derived from the machine
+    and user name, which keeps the keys out of plain text but does not protect them from someone
+    who can read your files. When that cannot be written either, they are kept in memory for
+    this session only. ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY, when set (the plugin's
+    credential options set them), are read from the environment, take priority over stored
+    credentials, and are not stored.
 
     WHEN TO USE: Use only for accessing unreleased/restricted ENCODE data.
     Public data requires no authentication.
@@ -925,11 +928,21 @@ async def encode_manage_credentials(
                 "message": f"Credentials stored in: {location}",
                 "note": "No keyring or credential file could be written; the credentials last only for this session.",
             }
+        elif location.startswith("Encrypted file"):
+            stored = {
+                "success": True,
+                "message": f"Credentials stored in: {location}",
+                "note": (
+                    "No OS keyring was available. Only your user account can read the file, and it is "
+                    "encrypted with a key derived from this machine and user name: that keeps the keys out "
+                    "of plain text but does not protect them from someone who can read your files."
+                ),
+            }
         else:
             stored = {
                 "success": True,
                 "message": f"Credentials stored securely in: {location}",
-                "note": "Credentials are encrypted and never stored in plaintext.",
+                "note": "The OS keyring encrypts them; they are not written to a file.",
             }
         return json.dumps(stored, indent=2)
 
@@ -949,13 +962,26 @@ async def encode_manage_credentials(
         )
 
     elif action == "clear":
-        _credential_manager.clear_credentials()
+        nothing_left = _credential_manager.clear_credentials()
         # Reset client
         async with _get_client_lock():
             if _client:  # type: ignore[used-before-def]
                 await _client.close()  # type: ignore[used-before-def]
             _client = EncodeClient(credential_manager=_credential_manager)
 
+        if not nothing_left:
+            return json.dumps(
+                {
+                    "success": False,
+                    "message": (
+                        "Stored credentials could not be removed. They are not used again in this session, "
+                        "but they are still on this machine: delete the 'encode-connector' entries from "
+                        "your OS keyring and the file ~/.encode_connector/credentials.enc, then run "
+                        "action='clear' again."
+                    ),
+                },
+                indent=2,
+            )
         cleared: dict[str, Any] = {
             "success": True,
             "message": "All stored credentials have been removed.",

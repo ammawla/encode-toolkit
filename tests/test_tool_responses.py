@@ -2230,6 +2230,48 @@ class TestStoreCredentialsReply:
         assert "this session" in data["note"]
 
     @pytest.mark.asyncio
+    async def test_file_storage_says_what_protects_the_file(self):
+        """The file's key comes from the machine and user name: it is not a secret."""
+        mock_cred_mgr = MagicMock()
+        mock_cred_mgr.store_credentials.return_value = "Encrypted file (/home/you/.encode_connector/credentials.enc)"
+
+        with (
+            patch("encode_connector.server.main._credential_manager", mock_cred_mgr),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            raw = await encode_manage_credentials(action="store", access_key="ABCDEF", secret_key="secretkey123")
+
+        data = json.loads(raw)
+        assert data["success"] is True
+        assert "securely" not in raw
+        assert "never stored in plaintext" not in raw
+        assert "Only your user account can read" in data["note"]
+        assert "does not protect" in data["note"]
+
+    @pytest.mark.asyncio
+    async def test_a_clear_that_leaves_credentials_behind_is_reported(self):
+        mock_cred_mgr = MagicMock()
+        mock_cred_mgr.clear_credentials.return_value = False
+
+        with (
+            patch("encode_connector.server.main._credential_manager", mock_cred_mgr),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            data = json.loads(await encode_manage_credentials(action="clear"))
+
+        assert data["success"] is False
+        assert "could not be removed" in data["message"]
+        assert "credentials.enc" in data["message"]
+
+    @pytest.mark.asyncio
     async def test_the_clear_note_does_not_say_the_environment_is_saved(self, monkeypatch):
         monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
         monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")

@@ -713,7 +713,7 @@ Most genomics tools give you one thing. ENCODE Toolkit gives you the full resear
 ## Security and Privacy
 
 - **100% local execution** — no telemetry, no analytics, no tracking
-- **Credentials encrypted at rest** via OS keyring with Fernet fallback
+- **Credentials kept in the OS keyring**, with a fallback file readable only by your account when no keyring is available (its key is derived from the machine and user name, so it is not protection against someone who can read your files)
 - **Certificate verification enforced** — no `verify=False`
 - **Rate limited** to respect ENCODE's 10 req/sec policy
 - **MD5 verification** on all downloads by default

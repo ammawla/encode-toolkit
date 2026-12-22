@@ -41,7 +41,6 @@ ALLOWED_REDIRECT_HOSTS = frozenset(
         "encodeproject.org",
         "encode-public.s3.amazonaws.com",
         "encode-files.s3.amazonaws.com",
-        "s3.amazonaws.com",
         "encode-public.s3.us-west-2.amazonaws.com",
         "encode-files.s3.us-west-2.amazonaws.com",
         # revoked, in progress, replaced and deleted files: presigned URLs on the private bucket
@@ -49,6 +48,11 @@ ALLOWED_REDIRECT_HOSTS = frozenset(
         "encode-private.s3.us-west-2.amazonaws.com",
     }
 )
+
+# A path-style S3 URL names its bucket in the first path segment, so this host is accepted only
+# for ENCODE's own buckets.
+PATH_STYLE_S3_HOST = "s3.amazonaws.com"
+ENCODE_S3_BUCKETS = frozenset({"encode-public", "encode-files", "encode-private"})
 
 # Maximum limit for API queries
 MAX_QUERY_LIMIT = 1000
@@ -224,6 +228,11 @@ def validate_redirect_url(url: str) -> str:
     parsed = urlparse(url)
     if parsed.scheme and parsed.scheme != "https":
         raise ValueError(f"Only HTTPS redirects allowed, got: {parsed.scheme}")
+    if parsed.netloc == PATH_STYLE_S3_HOST:
+        bucket = parsed.path.lstrip("/").split("/", 1)[0]
+        if bucket not in ENCODE_S3_BUCKETS:
+            raise ValueError(f"Redirect bucket not allowed: {bucket or '(none)'}")
+        return url
     if parsed.netloc and parsed.netloc not in ALLOWED_REDIRECT_HOSTS:
         raise ValueError(f"Redirect host not allowed: {parsed.netloc}")
     return url

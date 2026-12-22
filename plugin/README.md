@@ -35,7 +35,7 @@ The MCP server needs [uv](https://docs.astral.sh/uv/) and Python 3.10 or later o
 
 **On your disk** the server writes a SQLite database of the experiments you track at `~/.encode_connector/tracker.db`, and the files you download into the directory you name. Nothing else is written unless you store credentials.
 
-**Credentials are optional.** They are needed only for restricted or unreleased ENCODE data. Enter them in the plugin's configuration, where Claude Code keeps them in its credential store, or store them with the `encode_manage_credentials` tool, which uses your operating system's keyring (or an encrypted file in `~/.encode_connector/` when no keyring is available). They are sent to `encodeproject.org` and nowhere else.
+**Credentials are optional.** They are needed only for restricted or unreleased ENCODE data. Enter them in the plugin's configuration, where Claude Code keeps them in its credential store, or store them with the `encode_manage_credentials` tool, which uses your operating system's keyring (or, when no keyring is available, a file in `~/.encode_connector/` that only your account can read). They are sent to `encodeproject.org` and nowhere else.
 
 **Skills are instructions for Claude.** Some tell Claude how to query other public scientific REST APIs with `curl` when your question calls for it. Those requests carry the gene, variant or region you asked about and no credential.
 

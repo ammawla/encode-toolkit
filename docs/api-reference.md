@@ -1260,9 +1260,11 @@ Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service,
 {
   "success": true,
   "message": "Credentials stored securely in: OS keyring (macOS Keychain / Linux Secret Service / Windows Credential Locker)",
-  "note": "Credentials are encrypted and never stored in plaintext."
+  "note": "The OS keyring encrypts them; they are not written to a file."
 }
 ```
+
+Without an OS keyring the message names the fallback file instead, and the note says what protects it: only your user account can read it, and its key is derived from the machine and user name, which does not protect the keys from someone who can read your files. When neither can be written, the keys are kept in memory for the session.
 
 Calling `"store"` without both keys returns `{"error": ..., "help": ...}` instead.
 
@@ -1274,6 +1276,8 @@ Calling `"store"` without both keys returns `{"error": ..., "help": ...}` instea
   "message": "All stored credentials have been removed."
 }
 ```
+
+If the keyring or the fallback file could not be emptied, the reply is `{"success": false, "message": ...}` and says what to delete by hand; the leftover keys are not used again in that session.
 
 When `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` are set in the server's environment, a `note` is added: the server ignores them until it restarts, and then they supply (and store) the credentials again unless you unset them.
 
@@ -1374,7 +1378,7 @@ Which peak type an experiment has depends on its assay: TF ChIP-seq, ATAC-seq an
 | Path | Contents |
 |------|----------|
 | `~/.encode_connector/tracker.db` | SQLite database with tracked experiments, publications, pipelines, provenance |
-| `~/.encode_connector/credentials.enc` | Fernet-encrypted credentials, used only when no OS keyring is available |
+| `~/.encode_connector/credentials.enc` | Fernet-encrypted credentials, used only when no OS keyring is available. The key is derived from the machine and user name, so the protection is the file's 0600 mode |
 | `~/.encode_connector/.salt` | PBKDF2 salt for credential encryption fallback (0600 permissions) |
 | OS Keyring | Encrypted ENCODE API credentials (macOS Keychain / Linux Secret Service / Windows Credential Locker) |
 
@@ -1385,6 +1389,6 @@ Which peak type an experiment has depends on its assay: TF ChIP-seq, ATAC-seq an
 - **Input validation**: Accessions, dates, URLs validated before use
 - **Auth header stripping**: Credentials not sent to redirect destinations (S3/CDN)
 - **Rate limiting**: Respects ENCODE's 10 req/sec policy
-- **Encrypted credentials**: PBKDF2 + Fernet when OS keyring unavailable
+- **Credential storage**: OS keyring; without one, a 0600 file encrypted with a machine-derived key (PBKDF2 + Fernet), which is not protection against someone who can read your files
 - **Certificate verification**: Always enforced (no `verify=False`)
 - **SQL injection prevention**: Parameterized queries + LIKE pattern escaping

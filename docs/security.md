@@ -52,7 +52,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 |---------|----------------|
 | No hard-coded credentials | Zero secrets in source code. Verified via `grep -r "password\|secret\|api_key" src/` |
 | OS keyring storage | Credentials stored in macOS Keychain / Linux Secret Service / Windows Credential Locker via the `keyring` library (`auth.py`) |
-| Encrypted fallback | When OS keyring is unavailable, credentials are encrypted with Fernet using a PBKDF2-derived key (600,000 iterations, random 32-byte salt) (`auth.py::_get_machine_key`) |
+| Fallback file | When OS keyring is unavailable, credentials are encrypted with Fernet using a PBKDF2-derived key (600,000 iterations, random 32-byte salt) (`auth.py::_get_machine_key`). The key material is the machine name and user name, which are not secret, and the salt is stored beside the file: this keeps the keys out of plain text and the file is mode 0600, but it does not protect them from someone who can read the user's files |
 | Salt file protection | Salt file created with `0o600` permissions (owner read/write only) at `~/.encode_connector/.salt` |
 | Auth header stripping | Credentials are NOT sent to redirect destinations. Download redirects (S3/CDN) receive only a User-Agent header (`downloader.py::_stream_download`) |
 | No logging of secrets | Logger uses `logging.getLogger(__name__)` with no `basicConfig`. No credential values are logged at any level |
@@ -241,7 +241,7 @@ The MCP specification identifies SSRF as a critical risk for servers that make o
 |---------------------|-------------------|
 | Enforce HTTPS | All ENCODE API calls use `https://www.encodeproject.org` only. Download URL validator rejects non-HTTPS (`validation.py::validate_download_url`) |
 | Validate redirect targets | Downloads use `follow_redirects=False` with manual redirect handling. Redirect URLs are validated before following (`downloader.py::_stream_download`) |
-| Restrict outbound hosts | Download URLs allowlisted to `www.encodeproject.org`, `encodeproject.org`, and `encode-public.s3.amazonaws.com` (`validation.py::ALLOWED_DOWNLOAD_HOSTS`) |
+| Restrict outbound hosts | Download URLs allowlisted to `www.encodeproject.org`, `encodeproject.org`, and `encode-public.s3.amazonaws.com` (`validation.py::ALLOWED_DOWNLOAD_HOSTS`). Redirects are followed only to those hosts and to ENCODE's `encode-public`, `encode-files` and `encode-private` buckets; a path-style `s3.amazonaws.com` URL is accepted only when its first path segment is one of those buckets (`validation.py::validate_redirect_url`) |
 | Block absolute URLs from API | API reference paths validated to ensure they are relative paths, not absolute URLs (`validation.py::validate_encode_path`) |
 | Strip auth on redirects | Auth headers removed when following redirects to S3/CDN (`downloader.py`) |
 
@@ -348,7 +348,7 @@ User (Claude) <--stdio--> MCP Server <--HTTPS--> encodeproject.org
 | ENCODE API responses | Paths validated, URLs restricted, metadata size-limited |
 | Download redirects | Auth headers stripped, redirect URLs validated |
 | Local database | SQL parameterized, LIKE escaped, thread-safe |
-| Credentials | OS keyring + PBKDF2/Fernet fallback, never logged |
+| Credentials | OS keyring, or a 0600 fallback file (PBKDF2/Fernet, machine-derived key); never logged |
 | File system | Path traversal prevented, downloads contained to user dir |
 
 **What this server does NOT do:**
