@@ -5,7 +5,7 @@
 - Adapter sequences: Nextera transposase adapters (not TruSeq)
 
 ## Tools
-- **FastQC 0.12.1** (image version): Per-base quality, adapter content, duplication rates, insert size
+- **FastQC 0.12.1** (image version): Per-base quality, adapter content, duplication rates
 - **Trim Galore 0.6.10** (image version, wraps Cutadapt 4.6): Adapter trimming + quality filtering
 
 ## Key Difference from ChIP-seq
@@ -52,11 +52,15 @@ All of these feed the MultiQC report.
 | Per-base quality | >Q20 after trimming | Check sequencing run quality |
 | Adapter content | <5% after trimming | Verify Nextera adapter detection |
 | GC content | Unimodal, matching genome | Check for contamination |
-| Insert size | Nucleosomal ladder visible | Inspect library prep |
 | Read count | >=50M total recommended | May need more sequencing |
+
+FastQC reports no insert or fragment sizes, and nothing in the workflow plots them. Check
+the nucleosomal ladder after alignment with the manual `bamPEFragmentSize` step in
+`references/05-qc-metrics.md` ("Manual step: Fragment Size Distribution").
 
 ## Troubleshooting
 - **High adapter content**: ATAC-seq libraries with short inserts have more adapter
   read-through. This is normal for NFR fragments; the fixed `--length 20` keeps them.
-- **No nucleosomal pattern in insert sizes**: May indicate failed transposition or
+- **No nucleosomal pattern in the fragment sizes** (from the manual `bamPEFragmentSize`
+  step on `filtered/<sample>.final.bam`): may indicate failed transposition or
   over-transposition. Check Tn5:cell ratio.

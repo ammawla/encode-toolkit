@@ -17,7 +17,7 @@ These papers define the official ENCODE consortium standards that this pipeline 
 - **DOI:** [10.1101/gr.136184.111](https://doi.org/10.1101/gr.136184.111)
 - **PMID:** 22955991 | **PMC:** PMC3431496
 - **Citations:** ~4,000
-- **Key findings:** Foundational ENCODE standards paper establishing quality metrics and experimental guidelines for ChIP-seq. Defined minimum sequencing depth requirements (20M uniquely mapped reads for TF, 45M for histone modifications), antibody validation criteria (immunoprecipitation followed by western blot, mass spectrometry, or immunofluorescence), and replicate concordance requirements (at least 2 biological replicates). Introduced the FRiP (Fraction of Reads in Peaks) metric with a minimum threshold of 1% and the cross-correlation analysis framework (NSC > 1.05, RSC > 0.8) for assessing enrichment quality. Established the traffic-light QC system where no single metric is sufficient — quality must be interpreted collectively. These standards remain the basis for all ENCODE ChIP-seq data production and are implemented directly in this pipeline's QC stage.
+- **Key findings:** Foundational ENCODE standards paper establishing quality metrics and experimental guidelines for ChIP-seq. Defined minimum sequencing depth requirements (20M uniquely mapped reads for TF, 45M for histone modifications), antibody validation criteria (immunoprecipitation followed by western blot, mass spectrometry, or immunofluorescence), and replicate concordance requirements (at least 2 biological replicates). Introduced the FRiP (Fraction of Reads in Peaks) metric with a minimum threshold of 1% and the cross-correlation analysis framework (NSC > 1.05, RSC > 0.8) for assessing enrichment quality. Established the traffic-light QC system where no single metric is sufficient — quality must be interpreted collectively. These standards remain the basis for all ENCODE ChIP-seq data production. This workflow computes FRiP, the mapping rate and the duplication rate; NSC/RSC and NRF/PBC are manual steps (references/05-qc-metrics.md).
 
 ---
 
@@ -33,8 +33,8 @@ These papers define the official ENCODE consortium standards that this pipeline 
 
 ### Hitz et al. 2023 — The ENCODE Uniform Analysis Pipelines
 
-- **Citation:** Hitz BC, Lee JW, Jolanki O, Kagda MS, Graham K, Sud P, Gabdank I, Strattan JS, Sloan CA, Dreszer T, Rowe LD, Podduturi NR, Malladi V, Chan ET, Davidson JM, Ho M, Miyasato S, Simison M, Tanaka F, Luo Y, Whaling I, Hong EL, Lee BT, Sandstrom R, Rynes E, Nelson J, Nishida A, Ingersoll A, Buckley M, Frerker M, Kim DS, Boley N, Trout D, Dobin A, Rahmanian S, Wyman D, Balderrama-Gutierrez G, Reese F, Durand NC, Dudchenko O, Weisz D, Rao SSP, Blackburn A, Gkountaroulis D, Sadr M, Olshansky M, Eliaz Y, Nguyen D, Bochkov ID, Shamim M, Mahajan R, Lieberman Aiden E, Gingeras TR, Heath S, Hirst M, Kent WJ, Kundaje A, Mortazavi A, Wold BJ, Cherry JM. The ENCODE Uniform Analysis Pipelines. Research Square (preprint), 2023.
-- **DOI:** [10.21203/rs.3.rs-311127/v1](https://doi.org/10.21203/rs.3.rs-311127/v1)
+- **Citation:** Hitz BC, Lee JW, Jolanki O, Kagda MS, Graham K, Sud P, Gabdank I, Strattan JS, Sloan CA, Dreszer T, Rowe LD, Podduturi NR, Malladi V, Chan ET, Davidson JM, Ho M, Miyasato S, Simison M, Tanaka F, Luo Y, Whaling I, Hong EL, Lee BT, Sandstrom R, Rynes E, Nelson J, Nishida A, Ingersoll A, Buckley M, Frerker M, Kim DS, Boley N, Trout D, Dobin A, Rahmanian S, Wyman D, Balderrama-Gutierrez G, Reese F, Durand NC, Dudchenko O, Weisz D, Rao SSP, Blackburn A, Gkountaroulis D, Sadr M, Olshansky M, Eliaz Y, Nguyen D, Bochkov ID, Shamim M, Mahajan R, Lieberman Aiden E, Gingeras TR, Heath S, Hirst M, Kent WJ, Kundaje A, Mortazavi A, Wold BJ, Cherry JM. The ENCODE Uniform Analysis Pipelines. bioRxiv 2023.04.04.535623 (preprint), 2023.
+- **DOI:** [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623)
 - **Citations:** ~84
 - **Key findings:** Comprehensive description of all ENCODE uniform analysis pipelines including ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C, and others. Documents the infrastructure for pipeline distribution using Docker containers and Workflow Description Language (WDL), enabling execution on local machines, HPC clusters, or cloud environments via Cromwell. Details the quality control metrics and thresholds applied uniformly across all ENCODE data, including library complexity metrics (NRF, PBC1, PBC2), enrichment metrics (NSC, RSC, FRiP), and reproducibility metrics (IDR). Establishes the principle that standardized computational methodologies are prerequisites for successful integrative analyses across different ENCODE collections. This paper serves as the authoritative reference for the pipeline architecture and parameter choices implemented in this skill.
 
@@ -61,7 +61,7 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 - **Citation:** Li Q, Brown JB, Huang H, Bickel PJ. Measuring reproducibility of high-throughput experiments. Annals of Applied Statistics, 5(3):1752-1779, 2011.
 - **DOI:** [10.1214/11-AOAS466](https://doi.org/10.1214/11-AOAS466)
 - **Citations:** ~1,500
-- **Key findings:** Developed the Irreproducible Discovery Rate (IDR) framework for assessing the reproducibility of high-throughput experiments, specifically designed for peak-based genomic assays like ChIP-seq. IDR uses a copula mixture model to distinguish signal from noise by comparing ranked peak lists from biological replicates, classifying each peak as either belonging to the reproducible signal component or the irreproducible noise component. The IDR threshold of 0.05 is used by ENCODE to define the final peak set from replicated experiments. IDR is preferred over simple overlap-based approaches because it uses the quantitative ranking information (e.g., peak signal or p-value) rather than just peak presence/absence. This pipeline applies IDR analysis as the final stage before generating the consensus peak set.
+- **Key findings:** Developed the Irreproducible Discovery Rate (IDR) framework for assessing the reproducibility of high-throughput experiments, specifically designed for peak-based genomic assays like ChIP-seq. IDR uses a copula mixture model to distinguish signal from noise by comparing ranked peak lists from biological replicates, classifying each peak as either belonging to the reproducible signal component or the irreproducible noise component. The IDR threshold of 0.05 is used by ENCODE to define the final peak set from replicated experiments. IDR is preferred over simple overlap-based approaches because it uses the quantitative ranking information (e.g., peak signal or p-value) rather than just peak presence/absence. This pipeline runs idr (threshold 0.05, ranked by p-value) on every pair of replicates' relaxed MACS2 calls (p < 0.01, top 500,000 peaks) in narrow mode unless --skip_idr is set, writing one <A>_vs_<B>.idr_peaks.txt per pair; it does not build a consensus, optimal or conservative peak set.
 
 ---
 
@@ -70,7 +70,7 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 - **Citation:** Li H. Aligning sequence reads, clone sequences and assembly contigs with BWA-MEM. arXiv:1303.3997, 2013.
 - **DOI:** [10.48550/arXiv.1303.3997](https://doi.org/10.48550/arXiv.1303.3997)
 - **Citations:** ~11,600
-- **Key findings:** Introduced BWA-MEM, an alignment algorithm for mapping sequence reads against large reference genomes. BWA-MEM automatically chooses between local and end-to-end alignments, supports paired-end reads, and performs chimeric alignment. The algorithm is robust to sequencing errors and applicable to a wide range of sequence lengths from 70bp to several megabases. For mapping 100bp sequences typical of ChIP-seq, BWA-MEM outperforms other contemporary aligners in both speed and accuracy. BWA-MEM is the ENCODE-standard aligner for ChIP-seq data and is used in this pipeline's alignment stage with default parameters plus MAPQ filtering at Q30.
+- **Key findings:** Introduced BWA-MEM, an alignment algorithm for mapping sequence reads against large reference genomes. BWA-MEM automatically chooses between local and end-to-end alignments, supports paired-end reads, and performs chimeric alignment. The algorithm is robust to sequencing errors and applicable to a wide range of sequence lengths from 70bp to several megabases. For mapping 100bp sequences typical of ChIP-seq, BWA-MEM outperforms other contemporary aligners in both speed and accuracy. BWA-MEM is the ENCODE-standard aligner for ChIP-seq data and is used in this pipeline's alignment stage with default parameters plus -M; reads with MAPQ < 30 are removed in the filtering stage.
 
 ---
 
@@ -80,7 +80,7 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 - **DOI:** [10.1093/bioinformatics/btp352](https://doi.org/10.1093/bioinformatics/btp352)
 - **PMID:** 19505943 | **PMC:** PMC2723002
 - **Citations:** ~53,700
-- **Key findings:** Defined the SAM/BAM format specification, now the universal standard for storing read alignments against reference sequences. SAMtools provides utilities for post-processing alignments: indexing, sorting, merging, filtering by mapping quality, and extracting statistics. In the ChIP-seq pipeline, samtools is used for coordinate sorting, MAPQ-based filtering (removing reads with MAPQ < 30), removal of unmapped reads, mitochondrial read filtering, and BAM indexing. The SAM/BAM format enables interoperability between all downstream tools in the pipeline.
+- **Key findings:** Defined the SAM/BAM format specification, now the universal standard for storing read alignments against reference sequences. SAMtools provides utilities for post-processing alignments: indexing, sorting, merging, filtering by mapping quality, and extracting statistics. In the ChIP-seq pipeline, samtools is used for coordinate sorting, MAPQ-based filtering (removing reads with MAPQ < 30), removal of unmapped reads, and BAM indexing; it does not filter mitochondrial reads. The SAM/BAM format enables interoperability between all downstream tools in the pipeline.
 
 ---
 
@@ -94,7 +94,7 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 - **DOI:** [10.1093/nar/gkw257](https://doi.org/10.1093/nar/gkw257)
 - **PMID:** 27079975 | **PMC:** PMC4987876
 - **Citations:** ~6,100
-- **Key findings:** Comprehensive suite for processing and visualizing deep-sequencing data. Provides tools for generating normalized coverage tracks (bamCoverage for RPKM/CPM bigWig files), computing enrichment heatmaps (computeMatrix + plotHeatmap), fingerprint plots for assessing IP enrichment (plotFingerprint), and correlation analyses between replicates (multiBamSummary + plotCorrelation). In this pipeline, deepTools generates the signal tracks (bigWig files) using RPGC normalization and produces QC visualizations including fingerprint plots that distinguish well-enriched from failed ChIP experiments.
+- **Key findings:** Comprehensive suite for processing and visualizing deep-sequencing data. Provides tools for generating normalized coverage tracks (bamCoverage for RPKM/CPM bigWig files), computing enrichment heatmaps (computeMatrix + plotHeatmap), fingerprint plots for assessing IP enrichment (plotFingerprint), and correlation analyses between replicates (multiBamSummary + plotCorrelation). This pipeline's bigWig tracks are MACS2 fold-enrichment and Poisson p-value tracks (macs2 bdgcmp -m FE / -m ppois, then bedGraphToBigWig), not deepTools output. deepTools 3.5.5 is installed in the image for manual bamCoverage and plotFingerprint runs (references/05-qc-metrics.md) and is not run by the workflow.
 
 ---
 
@@ -104,7 +104,7 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 - **DOI:** [10.1093/bioinformatics/btw354](https://doi.org/10.1093/bioinformatics/btw354)
 - **PMID:** 27312411 | **PMC:** PMC5039924
 - **Citations:** ~6,800
-- **Key findings:** Tool for aggregating QC results from multiple bioinformatics tools into a single interactive HTML report. Parses output from FastQC, Picard, Samtools, MACS2, deepTools, and many other tools. Enables rapid identification of batch effects, outlier samples, and systematic quality issues across an entire project. In this pipeline, MultiQC is the final QC step that aggregates metrics from all preceding stages into a comprehensive report, providing the overview needed for the traffic-light QC assessment.
+- **Key findings:** Tool for aggregating QC results from multiple bioinformatics tools into a single interactive HTML report. Parses output from FastQC, Picard, Samtools, MACS2, deepTools, and many other tools. Enables rapid identification of batch effects, outlier samples, and systematic quality issues across an entire project. In this pipeline, MultiQC is the final QC step and aggregates the FastQC, Trim Galore, samtools flagstat, Picard MarkDuplicates and FRiP results; MACS2 and IDR output are not passed to it.
 
 ---
 
@@ -114,7 +114,7 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 - **DOI:** [10.1038/nbt.1508](https://doi.org/10.1038/nbt.1508) (Kharchenko et al.)
 - **PMID:** 19029915
 - **Citations:** ~2,500 (Kharchenko et al.)
-- **Key findings:** phantompeakqualtools computes strand cross-correlation metrics that quantify ChIP enrichment independent of peak calling. The Normalized Strand Coefficient (NSC) measures the ratio of the cross-correlation peak to the background minimum — values > 1.05 indicate acceptable enrichment. The Relative Strand Correlation (RSC) measures the ratio of the fragment-length cross-correlation to the read-length peak — values > 0.8 indicate the ChIP signal exceeds the phantom peak artifact. These metrics were adopted by ENCODE as mandatory QC measures (Landt et al. 2012) and are computed in this pipeline's QC stage for every ChIP-seq sample.
+- **Key findings:** phantompeakqualtools computes strand cross-correlation metrics that quantify ChIP enrichment independent of peak calling. The Normalized Strand Coefficient (NSC) measures the ratio of the cross-correlation peak to the background minimum — values > 1.05 indicate acceptable enrichment. The Relative Strand Correlation (RSC) measures the ratio of the fragment-length cross-correlation to the read-length peak — values > 0.8 indicate the ChIP signal exceeds the phantom peak artifact. These metrics were adopted by ENCODE as mandatory QC measures (Landt et al. 2012). They are not computed by this workflow (phantompeakqualtools is not in the pipeline image); run run_spp.R manually from bioinformatics-installer/environments/chipseq-env.yml as described in references/05-qc-metrics.md.
 
 ---
 
@@ -147,7 +147,7 @@ These tools are widely used in genomics pipelines and are incorporated here but 
 - **Citation:** Broad Institute. Picard toolkit. GitHub, 2019.
 - **URL:** [https://broadinstitute.github.io/picard/](https://broadinstitute.github.io/picard/)
 - **Citations:** Widely cited (no formal publication; referenced via URL)
-- **Key findings:** Picard MarkDuplicates identifies and flags PCR and optical duplicate reads in aligned BAM files. Duplicates arise from PCR amplification during library preparation where multiple copies of the same template molecule are sequenced. In ChIP-seq, duplicate removal is essential because PCR duplicates inflate peak signal intensity and can create false positive peaks. Picard uses read alignment coordinates (and optionally molecular barcodes) to identify duplicates, keeping the read with the highest base quality sum. Library complexity metrics (NRF, PBC1, PBC2) are derived from Picard's duplication statistics. ENCODE recommends NRF >= 0.8, PBC1 >= 0.8, PBC2 >= 3 for acceptable library complexity.
+- **Key findings:** Picard MarkDuplicates identifies and flags PCR and optical duplicate reads in aligned BAM files. Duplicates arise from PCR amplification during library preparation where multiple copies of the same template molecule are sequenced. In ChIP-seq, duplicate removal is essential because PCR duplicates inflate peak signal intensity and can create false positive peaks. Picard uses read alignment coordinates (and optionally molecular barcodes) to identify duplicates, keeping the read with the highest base quality sum. Picard's metrics file gives duplicate counts, PERCENT_DUPLICATION and ESTIMATED_LIBRARY_SIZE only; the library complexity metrics NRF, PBC1 and PBC2 need per-position read counts, so they are neither reported by Picard nor computed by this workflow, and are calculated manually from the pre-deduplication BAM (references/03-filtering.md). Current ENCODE standards prefer NRF > 0.9, PBC1 > 0.9 and PBC2 > 10.
 
 ---
 
@@ -157,7 +157,7 @@ These tools are widely used in genomics pipelines and are incorporated here but 
 - **DOI:** [10.1093/bioinformatics/btq033](https://doi.org/10.1093/bioinformatics/btq033)
 - **PMID:** 20110278 | **PMC:** PMC2832824
 - **Citations:** ~12,000
-- **Key findings:** Suite of utilities for genomic interval arithmetic: intersection, union, subtraction, merging, and complement operations on BED, BAM, VCF, and GFF files. In the ChIP-seq pipeline, bedtools is used for blacklist region removal (bedtools intersect -v), peak annotation (bedtools intersect with gene models), and computing the Fraction of Reads in Peaks (FRiP) metric. The tool's efficiency with large genomic datasets and streaming I/O support make it suitable for integration into automated pipeline workflows.
+- **Key findings:** Suite of utilities for genomic interval arithmetic: intersection, union, subtraction, merging, and complement operations on BED, BAM, VCF, and GFF files. In the ChIP-seq pipeline, bedtools is used for blacklist region removal (bedtools intersect -v) and for computing the Fraction of Reads in Peaks (FRiP) metric (bedtools intersect -u). The tool's efficiency with large genomic datasets and streaming I/O support make it suitable for integration into automated pipeline workflows.
 
 ---
 
@@ -167,7 +167,7 @@ These tools are widely used in genomics pipelines and are incorporated here but 
 - **DOI:** [10.1038/s41598-019-45839-z](https://doi.org/10.1038/s41598-019-45839-z)
 - **PMID:** 31249361 | **PMC:** PMC6597582
 - **Citations:** ~1,372
-- **Key findings:** Defined comprehensive blacklists for human (hg19/GRCh38), mouse (mm9/mm10), worm, and fly genomes containing regions that produce anomalous, unstructured, or high signal in next-generation sequencing experiments regardless of cell type or experiment. These regions include collapsed repeats, satellite sequences, and other assembly artifacts. Removing blacklisted regions is described as an essential quality measure for all functional genomics analyses. The ENCODE blacklist v2 for GRCh38 contains 910 regions (totaling ~36 Mb). In this pipeline, blacklist filtering is applied immediately after duplicate marking and before peak calling, ensuring that artifact peaks are excluded from all downstream analyses.
+- **Key findings:** Defined comprehensive blacklists for human (hg19/GRCh38), mouse (mm9/mm10), worm, and fly genomes containing regions that produce anomalous, unstructured, or high signal in next-generation sequencing experiments regardless of cell type or experiment. These regions include collapsed repeats, satellite sequences, and other assembly artifacts. Removing blacklisted regions is described as an essential quality measure for all functional genomics analyses. The GRCh38 v2 file distributed at Boyle-Lab/Blacklist, which is the workflow's default, contains 636 regions (~227 Mb). In this pipeline, blacklist filtering is applied immediately after duplicate marking and before peak calling, ensuring that artifact peaks are excluded from all downstream analyses.
 
 ---
 
@@ -191,4 +191,4 @@ These tools are widely used in genomics pipelines and are incorporated here but 
 - **DOI:** [10.1093/gigascience/giab008](https://doi.org/10.1093/gigascience/giab008)
 - **PMID:** 33590861 | **PMC:** PMC7931819
 - **Citations:** ~9,400
-- **Key findings:** Retrospective on 12 years of SAMtools development documenting major improvements including multi-threaded I/O, CRAM format support, improved variant calling, and the modular HTSlib library. Both SAMtools and BCFtools have been installed over 1 million times via Bioconda. Documents the samtools flagstat, samtools idxstats, and samtools stats utilities used in this pipeline for alignment QC metrics including mapping rate, properly paired percentage, and mitochondrial fraction calculation.
+- **Key findings:** Retrospective on 12 years of SAMtools development documenting major improvements including multi-threaded I/O, CRAM format support, improved variant calling, and the modular HTSlib library. Both SAMtools and BCFtools have been installed over 1 million times via Bioconda. Documents the samtools flagstat, samtools idxstats, and samtools stats utilities. This workflow runs only samtools flagstat (after alignment and after blacklist filtering), which gives the mapping rate and properly paired percentage; idxstats and stats, including the mitochondrial fraction, are manual follow-ups (references/02-alignment.md).

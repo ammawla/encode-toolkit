@@ -8,6 +8,7 @@ nextflow.enable.dsl=2
 
 params.reads         = null
 params.genome_dir    = null    // Bismark genome folder (bismark_genome_preparation output + the .fa)
+params.genome_fasta  = null    // genome FASTA for MethylDackel; default: the one *.fa in genome_dir
 params.outdir        = './results'
 params.min_coverage  = 5
 params.merge_context = true    // merge the two strands of each CpG/CHG into one record
@@ -57,6 +58,7 @@ process TRIM_GALORE {
         --cores ${task.cpus} \\
         --clip_R2 10 \\
         --three_prime_clip_R1 1 \\
+        --gzip \\
         --fastqc \\
         ${reads[0]} ${reads[1]}
     """
@@ -84,8 +86,6 @@ process BISMARK_ALIGN {
         --bowtie2 \\
         --parallel 4 \\
         --score_min L,0,-0.2 \\
-        --no_mixed \\
-        --no_discordant \\
         --maxins 1000 \\
         --temp_dir \$PWD/tmp \\
         -1 ${reads[0]} \\
@@ -134,6 +134,26 @@ process SAMTOOLS_SORT_INDEX {
     """
 }
 
+process SAMTOOLS_FAIDX {
+    tag "${fasta.name}"
+    cpus 1
+    memory { 2.GB * task.attempt }
+
+    input:
+    path fasta
+
+    output:
+    path("${fasta}.fai"), emit: fai
+
+    script:
+    // Index the FASTA once, here. Left to itself, MethylDackel writes <fasta>.fai next to the
+    // FASTA in the user's genome folder: that fails silently when the folder is read-only, and
+    // mbias and extract race to write the same file when they start together.
+    """
+    samtools faidx ${fasta}
+    """
+}
+
 process METHYLDACKEL_MBIAS {
     tag "${sample_id}"
     publishDir "${params.outdir}/bismark/mbias", mode: 'copy'
@@ -142,7 +162,8 @@ process METHYLDACKEL_MBIAS {
 
     input:
     tuple val(sample_id), path(bam), path(bai)
-    path genome_dir
+    path fasta
+    path fai    // staged next to the FASTA, where MethylDackel looks for it
 
     output:
     path("*.svg"), emit: plots
@@ -150,10 +171,10 @@ process METHYLDACKEL_MBIAS {
 
     script:
     """
-    GENOME_FA=\$(ls ${genome_dir}/*.fa | head -1)
     MethylDackel mbias \\
+        -@ ${task.cpus} \\
         --CHG --CHH \\
-        \$GENOME_FA \\
+        ${fasta} \\
         ${bam} \\
         ${sample_id}_mbias > ${sample_id}_mbias_report.txt 2>&1
     """
@@ -167,7 +188,8 @@ process METHYLDACKEL_EXTRACT {
 
     input:
     tuple val(sample_id), path(bam), path(bai)
-    path genome_dir
+    path fasta
+    path fai    // staged next to the FASTA, where MethylDackel looks for it
 
     output:
     tuple val(sample_id), path("*.bedGraph"), emit: bedgraph
@@ -181,18 +203,25 @@ process METHYLDACKEL_EXTRACT {
     // the 5' end of read 2. Check bismark/mbias/ before trusting the calls.
     def merge = params.merge_context ? '--mergeContext' : ''
     """
-    GENOME_FA=\$(ls ${genome_dir}/*.fa | head -1)
     MethylDackel extract \\
+        -@ ${task.cpus} \\
         ${merge} \\
         --CHG --CHH \\
         --opref ${sample_id} \\
-        \$GENOME_FA \\
+        ${fasta} \\
         ${bam}
+
+    # MethylDackel exits 0 even when it cannot read the genome, leaving bedGraphs that hold
+    # only the track header. Stop instead of publishing empty calls.
+    awk '!/^track/ {n++} END {exit (n == 0)}' ${sample_id}_CpG.bedGraph \\
+        || { echo "MethylDackel extract wrote no CpG calls for ${sample_id}" >&2; exit 1; }
 
     # Convert each context to ENCODE bedMethyl (https://www.encodeproject.org/data-standards/wgbs/):
     # column 5 = score, the read count capped at 1000; column 10 = coverage; column 11 = percent
     # methylated. Sites below --min_coverage are left out. MethylDackel bedGraphs start with a
     # "track" header line and carry no strand, so the header is skipped and strand is ".".
+    # sort spills to the task directory (-T .): the CHH file of a human genome is tens of GB,
+    # more than /tmp holds in most containers.
     for context in CpG CHG CHH; do
         awk -v min_cov=${params.min_coverage} 'BEGIN {OFS="\\t"} !/^track/ {
             cov = \$5 + \$6
@@ -200,7 +229,7 @@ process METHYLDACKEL_EXTRACT {
             score = (cov > 1000) ? 1000 : cov
             print \$1, \$2, \$3, ".", score, ".", \$2, \$3, "0,0,0", cov, int((\$5 / cov) * 100 + 0.5)
         }' ${sample_id}_\${context}.bedGraph \\
-            | sort -k1,1 -k2,2n \\
+            | sort -T . -k1,1 -k2,2n \\
             | bgzip > ${sample_id}.\${context}.bedMethyl.gz
 
         tabix -p bed ${sample_id}.\${context}.bedMethyl.gz
@@ -277,6 +306,18 @@ workflow {
     ch_reads  = channel.fromFilePairs(params.reads, checkIfExists: true)
     ch_genome = channel.fromPath(params.genome_dir, type: 'dir', checkIfExists: true).collect()
 
+    // MethylDackel reads the genome FASTA that Bismark was prepared from. With several .fa files
+    // in the folder (one per chromosome, or a spike-in next to the genome) it would get only one
+    // of them and silently drop the contigs of the others, so exactly one is required.
+    def genome_fastas = params.genome_fasta
+        ? [file(params.genome_fasta, checkIfExists: true)]
+        : files("${params.genome_dir}/*.fa")
+    if (genome_fastas.size() != 1) {
+        error "--genome_dir must contain exactly one .fa file, found ${genome_fastas.size()}. " +
+            "Pass the whole-genome FASTA with --genome_fasta"
+    }
+    ch_fasta = channel.value(genome_fastas[0])
+
     FASTQC_RAW(ch_reads)
     TRIM_GALORE(ch_reads)
 
@@ -291,8 +332,9 @@ workflow {
         ch_dedup_report = channel.empty()
     }
 
-    METHYLDACKEL_MBIAS(SAMTOOLS_SORT_INDEX.out.bam, ch_genome)
-    METHYLDACKEL_EXTRACT(SAMTOOLS_SORT_INDEX.out.bam, ch_genome)
+    SAMTOOLS_FAIDX(ch_fasta)
+    METHYLDACKEL_MBIAS(SAMTOOLS_SORT_INDEX.out.bam, ch_fasta, SAMTOOLS_FAIDX.out.fai)
+    METHYLDACKEL_EXTRACT(SAMTOOLS_SORT_INDEX.out.bam, ch_fasta, SAMTOOLS_FAIDX.out.fai)
     COVERAGE_STATS(METHYLDACKEL_EXTRACT.out.bedgraph)
 
     ch_multiqc = FASTQC_RAW.out.reports

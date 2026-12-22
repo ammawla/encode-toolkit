@@ -15,16 +15,16 @@
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500
-- **Key findings:** ENCODE Phase 3 paper establishing RNA-seq as a core assay for the encyclopedia. RNA-seq quantification provides the expression data used to classify candidate cis-Regulatory Elements (cCREs) and annotate gene activity across cell types. Established uniform processing standards: stranded library protocol (dUTP), STAR 2-pass alignment, RSEM quantification, minimum 30M uniquely mapped reads per replicate, and GENCODE annotation as the reference gene model. Assembly standards: GRCh38/mm10.
+- **Key findings:** ENCODE Phase 3 paper establishing RNA-seq as a core assay for the encyclopedia. RNA-seq quantification provides the expression data used to classify candidate cis-Regulatory Elements (cCREs) and annotate gene activity across cell types. Established uniform processing standards: stranded library protocol (dUTP), STAR 2-pass alignment, RSEM quantification, 30M aligned reads or read pairs per replicate (the current ENCODE data standard; older projects aimed for 20M), and GENCODE annotation as the reference gene model. Assembly standards: GRCh38/mm10.
 
 ---
 
 ### Hitz et al. 2023 — The ENCODE Uniform Analysis Pipelines
 
-- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. Research Square (preprint), 2023.
-- **DOI:** [10.21203/rs.3.rs-311127/v1](https://doi.org/10.21203/rs.3.rs-311127/v1)
+- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. bioRxiv (preprint), 2023.
+- **DOI:** [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623)
 - **Citations:** ~84
-- **Key findings:** Documents the official ENCODE RNA-seq pipeline specification: STAR 2-pass mode for splice-aware alignment, RSEM for gene/transcript quantification, strand-specific signal track generation, and comprehensive QC with RSeQC. Pipeline infrastructure uses Docker containers and WDL for reproducible execution on local machines, HPC clusters, or cloud environments.
+- **Key findings:** Documents the official ENCODE RNA-seq pipeline specification: STAR 2-pass mode for splice-aware alignment, RSEM for gene/transcript quantification, strand-specific signal track generation, and QC with ENCODE's own scripts (`rna_qc.py` and the MAD replicate-concordance check; the ENCODE pipeline does not run RSeQC). Pipeline infrastructure uses Docker containers and WDL for reproducible execution on local machines, HPC clusters, or cloud environments.
 
 ---
 
@@ -34,7 +34,7 @@
 - **DOI:** [10.1186/s13059-016-0881-8](https://doi.org/10.1186/s13059-016-0881-8)
 - **PMID:** 26813401 | **PMC:** PMC4728800
 - **Citations:** ~4,500
-- **Key findings:** Comprehensive best-practices review covering experimental design, quality control, alignment, quantification, normalization, differential expression, alternative splicing, functional analysis, and visualization. Recommended minimum sequencing depth of 10-30M reads for differential expression and >60M for transcript discovery. Established that RSEM with STAR alignment provides the most accurate quantification for multi-mapped reads through expectation-maximization. Defined key QC metrics: mapping rate >80%, rRNA contamination <10%, replicate Pearson correlation >= 0.9, and 3'/5' coverage bias assessment. This paper provides the scientific basis for many parameter choices in the ENCODE RNA-seq pipeline.
+- **Key findings:** Comprehensive best-practices review covering experimental design, quality control, alignment, quantification, normalization, differential expression, alternative splicing, functional analysis, and visualization. On sequencing depth, it notes a range from about 5M mapped reads for medium-to-high expressed genes up to 100M reads for low-expression genes and transcripts. Reviews EM-based quantifiers such as RSEM that assign multi-mapping reads, alongside other mappers and quantifiers, without ranking them. QC guidance: 70-90% of regular RNA-seq reads are expected to map to the human genome (depending on the mapper), technical replicates should reach Spearman R2 > 0.9 while no clear standard exists for biological replicates, rRNA should be absent from polyA preparations, and read coverage should be checked for uniformity and 3' bias. The rRNA <10% threshold used in this skill is community practice, not a value from this paper.
 
 ---
 
@@ -82,7 +82,7 @@
 - **DOI:** [10.1093/bioinformatics/bts356](https://doi.org/10.1093/bioinformatics/bts356)
 - **PMID:** 22743226
 - **Citations:** ~2,300
-- **Key findings:** Comprehensive RNA-seq QC package evaluating sequence quality, GC bias, PCR bias, nucleotide composition bias, sequencing depth saturation, strand specificity, coverage uniformity, and read distribution over genome structure (exonic, intronic, intergenic). Key modules used in this pipeline: infer_experiment.py (strand specificity detection), read_distribution.py (exonic/intronic/intergenic classification), geneBody_coverage.py (3'/5' bias assessment), junction_saturation.py (splice junction discovery saturation), and inner_distance.py (fragment size estimation). RSeQC is the primary RNA-seq-specific QC tool in the ENCODE pipeline.
+- **Key findings:** Comprehensive RNA-seq QC package evaluating sequence quality, GC bias, PCR bias, nucleotide composition bias, sequencing depth saturation, strand specificity, coverage uniformity, and read distribution over genome structure (exonic, intronic, intergenic). Modules this workflow runs: infer_experiment.py (strand specificity detection), read_distribution.py (exonic/intronic/intergenic classification), geneBody_coverage.py (3'/5' bias assessment) and, for paired-end runs only, inner_distance.py (fragment size estimation). Other modules such as junction_saturation.py are installed but not run; call them by hand if needed. RSeQC is this workflow's RNA-seq-specific QC tool; ENCODE's own pipeline uses its `rna_qc.py` and MAD-QC scripts instead.
 
 ---
 
@@ -91,7 +91,7 @@
 - **Citation:** Ewels P, Magnusson M, Lundin S, Käller M. MultiQC: summarize analysis results for multiple tools and samples in a single report. Bioinformatics, 32(19):3047-3048, 2016.
 - **DOI:** [10.1093/bioinformatics/btw354](https://doi.org/10.1093/bioinformatics/btw354)
 - **PMID:** 27312411 | **Citations:** ~6,800
-- **RNA-seq role:** Aggregates QC metrics from FastQC, STAR, RSEM, RSeQC, and Picard into a unified HTML report for batch-level assessment of RNA-seq experiments.
+- **RNA-seq role:** Aggregates QC metrics into a unified HTML report for batch-level assessment of RNA-seq experiments. In this workflow it reads FastQC, Trim Galore, STAR, RSEM and RSeQC (infer_experiment and read_distribution) output; Picard is not part of this workflow's image.
 
 ---
 
@@ -118,14 +118,14 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Li et al. 2009 — SAMtools
 
 - **DOI:** [10.1093/bioinformatics/btp352](https://doi.org/10.1093/bioinformatics/btp352) | **PMID:** 19505943 | **Citations:** ~53,700
-- **RNA-seq role:** BAM sorting, indexing, and alignment statistics. Used for computing mapping rate and rRNA fraction.
+- **RNA-seq role:** BAM sorting, indexing, and alignment statistics. This workflow uses it only to index the STAR BAM (the mapping rate comes from STAR's `Log.final.out`); the manual rRNA count in 05-qc-metrics.md uses `samtools view`.
 
 ---
 
 ### Broad Institute — Picard MarkDuplicates
 
 - **URL:** [https://broadinstitute.github.io/picard/](https://broadinstitute.github.io/picard/)
-- **RNA-seq role:** PCR duplicate marking. Note: duplicate removal is less critical for RNA-seq than for ChIP-seq because PCR duplicates in expression data do not create false peaks. ENCODE retains duplicates for quantification but marks them for QC statistics.
+- **RNA-seq role:** PCR duplicate marking (not in this workflow's image; run it separately). Note: duplicate removal is less critical for RNA-seq than for ChIP-seq because PCR duplicates in expression data do not create false peaks. ENCODE retains duplicates for quantification but marks them for QC statistics.
 
 ---
 

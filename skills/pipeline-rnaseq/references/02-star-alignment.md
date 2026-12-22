@@ -86,7 +86,7 @@ attempt number on a retry, up to `--max_memory`.
 | Intron min | `--alignIntronMin 20` | Minimum intron length |
 | Intron max | `--alignIntronMax 1000000` | Maximum intron length (1 Mb) |
 | Quant mode | `TranscriptomeSAM GeneCounts` | Output transcriptome BAM + gene counts |
-| Signal output | `--outWigType bedGraph --outWigStrand Stranded` | Strand-specific bedGraph (`Unstranded` when `--strandedness none`) |
+| Signal output | `--outWigType bedGraph --outWigStrand Stranded` | Strand-specific bedGraph (`Unstranded` when `--strandedness none`), RPM-scaled by STAR's default `--outWigNorm RPM` |
 
 ## Expected Output
 
@@ -94,7 +94,10 @@ All of these are published to `star/`, prefixed with the sample ID:
 
 - `<sample>.Aligned.sortedByCoord.out.bam` (+ `.bai`) -- genome-sorted BAM
 - `<sample>.Aligned.toTranscriptome.out.bam` -- transcriptome BAM (input for RSEM)
-- `<sample>.ReadsPerGene.out.tab` -- STAR gene counts (column 2: unstranded, 3: sense, 4: antisense)
+- `<sample>.ReadsPerGene.out.tab` -- STAR gene counts (column 2: unstranded; 3: read 1 on
+  the gene's strand, htseq-count `-s yes`, use with `--strandedness forward`; 4: read 1
+  opposite the gene's strand, htseq-count `-s reverse`, use with `--strandedness reverse`,
+  the dUTP default)
 - `<sample>.SJ.out.tab` -- splice junction table (novel + annotated)
 - `<sample>.Signal.UniqueMultiple.str1.out.bg` -- fragments whose read 1 maps to the + strand
 - `<sample>.Signal.UniqueMultiple.str2.out.bg` -- the remaining fragments (absent when `--strandedness none`)

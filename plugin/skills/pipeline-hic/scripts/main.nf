@@ -17,7 +17,7 @@ params.resolutions      = '1000,5000,10000,25000,50000,100000,250000,500000,1000
 params.hiccups_resolutions = '5000,10000,25000'   // loop-calling resolutions; each must also be in --resolutions
 params.min_mapq         = 30
 params.assembly         = 'hg38'
-params.hiccups_gpu      = false   // HiCCUPS runs its CPU mode unless an NVIDIA GPU and CUDA are available
+params.hiccups_gpu      = false   // true drops --cpu; needs a CUDA-enabled image and GPU passthrough (SKILL.md)
 
 // "--resolutions 5000" arrives as a number and "1000, 5000" carries spaces, so every use of the
 // two resolution lists goes through this parser and renders the normalized list.
@@ -140,7 +140,6 @@ process PAIRTOOLS_SELECT {
 
     output:
     tuple val(sample_id), path("${sample_id}.valid.pairs.gz"), emit: pairs
-    path("${sample_id}.pair_stats.txt"), emit: stats
 
     script:
     """
@@ -148,10 +147,6 @@ process PAIRTOOLS_SELECT {
         '(pair_type == "UU")' \\
         ${pairs} \\
         -o ${sample_id}.valid.pairs.gz
-
-    pairtools stats \\
-        ${sample_id}.valid.pairs.gz \\
-        -o ${sample_id}.pair_stats.txt
     """
 }
 
@@ -182,10 +177,12 @@ process JUICER_HIC {
         print s1, \$2, \$3, 0, s2, \$4, \$5, 1
     }' > juicer_medium.txt
 
-    # --threads speeds up the normalization step. Building the matrix itself stays
-    # single-threaded (pre says so on stderr) because no --mndindex is supplied.
-    java -Xmx${heap_gb}g -jar /opt/juicer_tools.jar pre \\
-        --threads ${task.cpus} \\
+    # Without --mndindex, pre builds the matrix single-threaded. --mthreads sets the threads
+    # of the normalization step (default 10), so it matches the CPUs reserved for this task.
+    # The heap fills before the task's memory limit, and an OutOfMemoryError exits with status 1,
+    # which is not retried; the hook kills the JVM instead (exit 137), which is retried with more.
+    java -Xmx${heap_gb}g -XX:OnOutOfMemoryError='kill -9 %p' -jar /opt/juicer_tools.jar pre \\
+        --mthreads ${task.cpus} \\
         -r ${resolutions} \\
         -k KR,VC,VC_SQRT \\
         juicer_medium.txt \\
@@ -262,7 +259,10 @@ process HICCUPS {
     def windows  = loop_res.collect { r -> settings[r].window }.join(',')
     def radii    = loop_res.collect { r -> settings[r].radius }.join(',')
     """
-    java -Xmx${heap_gb}g -jar /opt/juicer_tools.jar hiccups \\
+    # HiCCUPS scores regions on worker threads that do not stop on an OutOfMemoryError: the
+    # region is dropped and the JVM exits 0. The hook kills the JVM instead (exit 137, retried
+    # with more memory, as in JUICER_HIC).
+    java -Xmx${heap_gb}g -XX:OnOutOfMemoryError='kill -9 %p' -jar /opt/juicer_tools.jar hiccups \\
         ${cpu_flag} \\
         --threads ${task.cpus} \\
         -k KR \\
@@ -274,7 +274,13 @@ process HICCUPS {
         ${hic} \\
         hiccups_out/
 
-    cp hiccups_out/merged_loops.bedpe ${sample_id}.hiccups_loops.bedpe
+    # HiCCUPS writes no merged_loops.bedpe when no loop passes the FDR at any resolution
+    if [ -s hiccups_out/merged_loops.bedpe ]; then
+        cp hiccups_out/merged_loops.bedpe ${sample_id}.hiccups_loops.bedpe
+    else
+        : > ${sample_id}.hiccups_loops.bedpe
+        echo "WARNING: HiCCUPS found no loops for ${sample_id}" >&2
+    fi
     """
 }
 
@@ -375,11 +381,9 @@ workflow {
     HICCUPS(JUICER_HIC.out.hic)
     CONTACT_STATS(PAIRTOOLS_SELECT.out.pairs)
 
-    ch_multiqc = FASTQC_RAW.out.reports
-        .mix(PAIRTOOLS_PARSE_SORT.out.stats)
-        .mix(PAIRTOOLS_DEDUP.out.stats)
-        .mix(PAIRTOOLS_SELECT.out.stats)
-        .collect()
+    // MultiQC 1.21 has no pairtools module (it first appears in 1.24), so the report covers
+    // FastQC only; the pairtools statistics are published under pairs/ and qc/.
+    ch_multiqc = FASTQC_RAW.out.reports.collect()
 
     MULTIQC(ch_multiqc)
 }

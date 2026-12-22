@@ -49,7 +49,9 @@ The workflow applies exactly this mapping, matching ENCODE's `STAR_RSEM.sh`
 workflow converts to bigWig. `Signal.Unique.*` counts only uniquely mapped reads and is a
 more conservative estimate; it is published as
 `star/<sample>.Signal.Unique.str*.out.bg` but is not converted, so run the commands below
-on it yourself if you want that track as a bigWig.
+on it yourself if you want that track as a bigWig. The two are scaled by different
+factors (see Signal Normalization below), so do not compare a Unique track with a
+UniqueMultiple track directly.
 
 ## bedGraph to bigWig Conversion
 
@@ -84,17 +86,30 @@ wget https://hgdownload.soe.ucsc.edu/goldenPath/hg38/bigZips/hg38.chrom.sizes
 
 ## Signal Normalization
 
-STAR bedGraph output is raw read counts per position, and the workflow publishes the
-bigWigs unnormalized. For cross-sample comparison, normalize them yourself afterwards:
+The workflow does not pass `--outWigNorm`, so STAR 2.7.11b applies its default,
+`--outWigNorm RPM`, and every bedGraph it writes is already scaled to reads per million.
+The factor is counted from the BAM records: 1e6 / (unique alignments) for
+`Signal.Unique.*`, and 1e6 / (unique alignments + the sum of 1/NH over multi-mapper
+alignments) for `Signal.UniqueMultiple.*`. `SIGNAL_TRACKS` only sorts and converts, so the
+published bigWigs carry the same RPM scaling. Do not normalize them by library size again.
 
 | Method | Description | When to Use |
 |--------|-------------|-------------|
-| Raw | Unnormalized read counts (what this workflow writes) | Single-sample visualization |
-| RPM | Reads per million mapped | Cross-sample comparison (simple) |
+| Raw | Unnormalized read counts (STAR `--outWigNorm None`; not what this workflow writes) | Custom normalization downstream |
+| RPM | Reads per million mapped (what this workflow writes) | Single-sample visualization and simple cross-sample comparison |
 | RPKM | RPM per kilobase | Length-normalized (rarely needed for signal) |
 
-ENCODE distributes both raw and RPM-normalized bigWig files. For publication, RPM is
-standard for cross-sample comparison in browser screenshots.
+ENCODE's own RNA-seq bigWigs come from the same STAR step with the same default (its
+`STAR_RSEM.sh` and `bam_to_signals.py` pass no `--outWigNorm`), so they are RPM-scaled
+too. For raw counts, regenerate the bedGraphs from the published BAM by hand:
+
+```bash
+mkdir -p raw_signal
+STAR --runMode inputAlignmentsFromBAM \
+  --inputBAMfile star/sample.Aligned.sortedByCoord.out.bam \
+  --outWigType bedGraph --outWigStrand Stranded --outWigNorm None \
+  --outFileNamePrefix raw_signal/
+```
 
 ## Manual Alternative: bamCoverage (deepTools, not run by this workflow)
 

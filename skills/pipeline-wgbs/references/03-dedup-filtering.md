@@ -12,8 +12,11 @@ the workflow runs (skipped with `--skip_dedup`):
 deduplicate_bismark \
     --bam \
     --paired \
-    bismark_out/sample_pe.bam
+    sample_R1_val_1_bismark_bt2_pe.bam
 ```
+
+The input is the Bismark BAM, named after the trimmed read 1, and the output is
+`sample_R1_val_1_bismark_bt2_pe.deduplicated.bam`.
 
 Bismark deduplication identifies duplicates by their alignment positions on
 both strands, accounting for bisulfite conversion. This is preferred over
@@ -25,12 +28,13 @@ The deduplicated BAM is then sorted and indexed with samtools and published as
 
 ### Expected Duplication Rates
 
+These are the same bands as the QC table in `SKILL.md`:
+
 | Library Quality | Duplication Rate | Action |
 |----------------|------------------|--------|
-| Good | <20% | Proceed |
-| Acceptable | 20-40% | Proceed with caution |
-| Poor | 40-60% | Consider resequencing |
-| Very poor | >60% | Library failed -- redo |
+| Pass | <30% | Proceed |
+| Warning | 30-50% | Proceed with caution; more sequencing of this library adds mostly duplicates |
+| Fail | >50% | Library complexity too low -- make a new library |
 
 ## Manual Alternative: Picard MarkDuplicates (not run by this workflow)
 
@@ -48,11 +52,22 @@ picard MarkDuplicates \
     ASSUME_SORTED=true
 ```
 
-## Optional Manual BAM Filtering (not run by this workflow)
+## Read Filtering at Extraction, and Manual BAM Filtering (not run by this workflow)
 
-The workflow hands MethylDackel the deduplicated, sorted BAM with no MAPQ or flag
-filtering. If you want a filtered BAM, produce it yourself from the published
-`<sample>.sorted.bam` and point MethylDackel at that instead:
+There is no separate samtools filtering step: the BAM handed to MethylDackel is the
+deduplicated, sorted Bismark output. The calls are still filtered, because `MethylDackel
+extract` applies its defaults, which the workflow does not change:
+
+- alignments with MAPQ below 10 are ignored (`-q 10`), and so are bases below Phred 5 (`-p 5`)
+- secondary, QC-fail, duplicate and supplementary alignments are ignored (`--ignoreFlags`
+  0xF00)
+- singletons (only one mate aligned) and pairs without the properly-paired bit are ignored
+  (no `--keepSingleton`, no `--keepDiscordant`)
+
+The `samtools view` filter below therefore removes nothing MethylDackel would have counted.
+It is only worth running for a BAM you use outside MethylDackel, or with a stricter
+threshold (for example `-q 20`; passing `-q 20` to a manual `MethylDackel extract` does the
+same). Produce it from the published `<sample>.sorted.bam`:
 
 ```bash
 samtools view -b -h \

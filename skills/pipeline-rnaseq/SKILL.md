@@ -28,7 +28,8 @@ signal tracks as bigWig files.
 Key design decisions: STAR 2-pass mode for maximum splice junction sensitivity, RSEM
 for accurate gene/transcript/isoform quantification including multi-mapped reads,
 stranded library protocol (dUTP/rf-stranded) as the ENCODE standard, and paired-end
-sequencing with a minimum of 30 million uniquely mapped reads per replicate.
+sequencing with 30 million aligned reads or read pairs per replicate (the ENCODE
+standard; older ENCODE projects aimed for 20 million).
 
 ## Key Literature
 
@@ -114,12 +115,12 @@ depend on it, so a wrong value has to be corrected by rerunning, not by post-pro
 
 | Metric | Threshold | Produced by |
 |--------|-----------|-------------|
-| Total sequenced reads | >=30M PE reads | `fastqc/`, `star/<sample>.Log.final.out` |
+| Aligned reads (read pairs for PE) | >=30M per replicate (ENCODE standard): "Uniquely mapped reads number" + "Number of reads mapped to multiple loci" | `star/<sample>.Log.final.out` |
 | Uniquely mapped reads | >=70% of input reads | `star/<sample>.Log.final.out` |
 | Multi-mapped reads | <10% | `star/<sample>.Log.final.out` |
 | Strandedness agreement | >90% for a stranded library | `qc/rseqc/<sample>.infer_experiment.txt` |
 | Exonic rate | >60% | `qc/rseqc/<sample>.read_distribution.txt` |
-| Gene body coverage | Relatively uniform (5'/3' bias <1.5) | `qc/rseqc/<sample>.geneBody_coverage.geneBodyCoverage.txt` |
+| Gene body coverage | Uniform: 5'/3' ratio 0.7-1.3 (references/05) | `qc/rseqc/<sample>.geneBody_coverage.geneBodyCoverage.txt` |
 
 Not computed by this workflow: rRNA rate, library duplication rate (beyond the
 sequence-level estimate inside the FastQC report), detected-gene counts, and saturation
@@ -130,7 +131,7 @@ published BAM and RSEM output.
 
 | Application | Minimum Reads (PE) | Recommended | Notes |
 |-------------|-------------------|-------------|-------|
-| Gene-level expression | 20M | 30M | ENCODE minimum |
+| Gene-level expression | 20M | 30M | 30M aligned is the ENCODE standard; 20M was the target for older ENCODE projects |
 | Transcript-level expression | 40M | 60M | Isoform resolution requires more depth |
 | Differential expression | 20M per sample | 30M per sample | 3+ biological replicates per condition |
 | Novel junction discovery | 60M | 100M+ | STAR 2-pass mode benefits from depth |
@@ -140,10 +141,10 @@ published BAM and RSEM output.
 
 The versions the workflow runs are the ones in `scripts/Dockerfile`: STAR 2.7.11b,
 RSEM 1.3.3, kallisto 0.50.1, samtools 1.19, RSeQC 5.0.3, Trim Galore 0.6.10, cutadapt 4.6,
-MultiQC 1.21 and FastQC 0.12.1. The conda environment in `bioinformatics-installer`
-(`environments/rnaseq-env.yml`) is a separate manual route pinned to the same versions of
-STAR, RSEM, kallisto, samtools, RSeQC, Trim Galore, FastQC and MultiQC; it leaves cutadapt
-to the Trim Galore package, adds salmon and subread, and does not carry
+MultiQC 1.21, FastQC 0.12.1 and `bedGraphToBigWig` from UCSC's v479 build. The conda
+environment in `bioinformatics-installer` (`environments/rnaseq-env.yml`) is a separate
+manual route pinned to the same versions of STAR, RSEM, kallisto, samtools, RSeQC,
+Trim Galore, cutadapt, FastQC and MultiQC; it adds salmon and subread, and does not carry
 `bedGraphToBigWig`, which the signal-track step needs.
 
 Every index flag is shown in the examples below because the defaults are bare names
@@ -219,7 +220,7 @@ project/queue is missing.
 
 | Parameter | Default | Description |
 |-----------|---------|-------------|
-| `--reads` | required | Glob matching the FASTQ pairs, e.g. `'fastq/*_R{1,2}.fq.gz'`. Quote it |
+| `--reads` | required | Glob matching the FASTQ pairs, e.g. `'fastq/*_R{1,2}.fq.gz'`. Quote it. Plain or gzipped FASTQ; the trimmed reads are always gzipped |
 | `--genome` | `GRCh38` | `GRCh38` or `mm10`; selects the default index names and nothing else |
 | `--outdir` | `./results` | Directory results are published to |
 | `--single_end` | `false` | Treat `--reads` as single files; kallisto then runs with the fixed `--single -l 200 -s 20`, and RSeQC `inner_distance.py` is skipped |
@@ -313,8 +314,8 @@ counts, read `qc/rseqc/<sample>.infer_experiment.txt` and rerun with the matchin
 
 ### 3. Using FPKM for Cross-Sample Comparison
 FPKM values are not comparable across samples because they depend on total library
-composition. Use TPM (comparable across samples) or raw counts with DESeq2/edgeR
-normalization for differential expression.
+composition. Use TPM for descriptive comparison across samples, and RSEM
+`expected_count` with DESeq2/edgeR normalization for differential expression.
 
 ### 4. Ignoring Multi-Mapped Reads
 RSEM uses an expectation-maximization algorithm to probabilistically assign multi-mapped
@@ -322,8 +323,8 @@ reads. This is critical for gene families and repetitive elements. Do not pre-fi
 multi-mappers before RSEM quantification.
 
 ### 5. Assuming rRNA Contamination Was Checked
-High rRNA contamination (>10%) indicates failed rRNA depletion and reduces effective
-sequencing depth. This workflow does not measure it — run the manual check in
+An rRNA rate above 10% reduces effective sequencing depth, and above 30% indicates failed
+rRNA depletion (references/05-qc-metrics.md). This workflow does not measure it — run the manual check in
 references/05-qc-metrics.md against `star/<sample>.Aligned.sortedByCoord.out.bam` before
 trusting the quantifications.
 
@@ -353,20 +354,23 @@ encode_search_experiments(
 )
 
 # Download ENCODE gene quantifications for comparison
+# (dry_run defaults to True, which only previews; False downloads)
 encode_batch_download(
     download_dir="/data/encode_reference/",
     output_type="gene quantifications",
     assay_title="total RNA-seq",
     organ="pancreas",
-    assembly="GRCh38"
+    assembly="GRCh38",
+    dry_run=False
 )
 
-# Download ENCODE signal tracks for browser visualization
+# Find ENCODE signal tracks for browser visualization. "all reads" matches the
+# UniqueMultiple tracks this workflow writes; repeat with "minus strand signal of all reads"
 encode_search_files(
     file_format="bigWig",
     assay_title="total RNA-seq",
     organ="pancreas",
-    output_type="signal of unique reads"
+    output_type="plus strand signal of all reads"
 )
 ```
 
@@ -383,7 +387,7 @@ encode_search_files(
   second pass uses them. Single-pass STAR misses tissue-specific or rare splicing events,
   reducing sensitivity for differential exon usage.
 - **Gene-level vs transcript-level quantification**: RSEM provides transcript-level estimates but gene-level aggregation is more robust for differential expression. Transcript-level analysis requires many more replicates (≥6).
-- **TPM normalization is not for cross-sample comparison**: TPM normalizes within a sample but is NOT appropriate for comparing expression across conditions. Use DESeq2 size factors or TMM normalization for differential expression.
+- **TPM is not a substitute for DE normalization**: TPM is fine for within-sample and descriptive cross-sample comparison, but differential expression across conditions must use RSEM `expected_count` with DESeq2 size factors or edgeR TMM normalization.
 - **Batch effects in multi-lab data**: RNA-seq is highly sensitive to library prep method, sequencer, and lab. Always check for batch effects with PCA before combining datasets from different sources.
 
 ## Walkthrough: Processing ENCODE RNA-seq from FASTQ to Gene Quantification
@@ -394,16 +398,16 @@ encode_search_files(
 ### Step 1: Find RNA-seq experiment
 
 ```
-encode_get_experiment(accession="ENCSR000CPR")
+encode_get_experiment(accession="ENCSR000AEL")
 ```
 
-Expected output:
+Expected output (fields abridged; both libraries are reverse-stranded on the portal):
 ```json
 {
-  "accession": "ENCSR000CPR",
+  "accession": "ENCSR000AEL",
   "assay_title": "total RNA-seq",
-  "biosample_summary": "K562",
-  "assembly": ["GRCh38"],
+  "biosample_summary": "Homo sapiens K562",
+  "assembly": ["GRCh38", "hg19"],
   "bio_replicate_count": 2,
   "status": "released"
 }
@@ -412,33 +416,40 @@ Expected output:
 ### Step 2: List FASTQ files
 
 ```
-encode_list_files(experiment_accession="ENCSR000CPR", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR000AEL", file_format="fastq")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (an object whose `files` list holds the file records; the two replicate 2
+FASTQs, ENCFF001RFD and ENCFF001RFC, are left out here; fields abridged):
 ```json
-[
-  {"accession": "ENCFF200RN1", "file_format": "fastq", "output_type": "reads", "file_size_human": "3.2 GB", "biological_replicates": [1], "status": "released"},
-  {"accession": "ENCFF201RN2", "file_format": "fastq", "output_type": "reads", "file_size_human": "3.3 GB", "biological_replicates": [1], "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF001RFF", "file_format": "fastq", "output_type": "reads", "file_size_human": "6.2 GB", "biological_replicates": [1], "status": "released"},
+    {"accession": "ENCFF001RFE", "file_format": "fastq", "output_type": "reads", "file_size_human": "6.3 GB", "biological_replicates": [1], "status": "released"}
+  ],
+  "total": 4,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### Step 3: Download and name the FASTQs so a read-pair glob can find them
 
 ```
-encode_download_files(file_accessions=["ENCFF200RN1", "ENCFF201RN2"], download_dir="/data/rnaseq/fastq")
+encode_download_files(file_accessions=["ENCFF001RFF", "ENCFF001RFE"], download_dir="/data/rnaseq/fastq")
 ```
 
-ENCODE names every FASTQ after its accession (`ENCFF200RN1.fastq.gz`), with no `_R1`/`_R2`
+ENCODE names every FASTQ after its accession (`ENCFF001RFF.fastq.gz`), with no `_R1`/`_R2`
 in the name, so the two files of a pair share no prefix and the `--reads` glob cannot pair
 them. Link them into the shape the glob expects. Which mate an accession is comes from the
 ENCODE file record on encodeproject.org, which carries `paired_end` (1 or 2) and
-`paired_with`; the MCP file tools do not return those two fields:
+`paired_with`; the MCP file tools do not return those two fields. For ENCSR000AEL,
+ENCFF001RFF is mate 1 and ENCFF001RFE is mate 2 of replicate 1:
 
 ```bash
 cd /data/rnaseq/fastq
-ln -s ENCFF200RN1.fastq.gz k562_rep1_R1.fq.gz
-ln -s ENCFF201RN2.fastq.gz k562_rep1_R2.fq.gz
+ln -s ENCFF001RFF.fastq.gz k562_rep1_R1.fq.gz
+ln -s ENCFF001RFE.fastq.gz k562_rep1_R2.fq.gz
 ```
 
 ### Step 4: Run the RNA-seq pipeline
@@ -470,7 +481,7 @@ Key pipeline steps:
 | Uniquely mapped rate | >= 70% | `star/<sample>.Log.final.out` |
 | Strandedness agreement | > 90% and matching `--strandedness` | `qc/rseqc/<sample>.infer_experiment.txt` |
 | Exonic rate | > 60% | `qc/rseqc/<sample>.read_distribution.txt` |
-| Replicate correlation | >= 0.9 | compute yourself from the TPM column of `rsem/<sample>.genes.results` |
+| Replicate correlation | Spearman > 0.9 isogenic, > 0.8 anisogenic (ENCODE standard) | compute yourself from the TPM column of `rsem/<sample>.genes.results` |
 
 ### Step 6: Use expression data with ENCODE epigenomic data
 
@@ -495,47 +506,53 @@ encode_search_experiments(assay_title="Histone ChIP-seq", biosample_term_name="K
 encode_search_experiments(assay_title="total RNA-seq", organ="liver", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (one of the 16 results shown, fields abridged; the 16 include HepG2
+experiments, so add `biosample_type="tissue"` to keep only tissue):
 ```json
 {
   "results": [
-    {"accession": "ENCSR300RNA", "assay_title": "total RNA-seq", "biosample_summary": "liver tissue male adult (54 years)", "status": "released"}
+    {"accession": "ENCSR135IAL", "assay_title": "total RNA-seq", "biosample_summary": "Homo sapiens right lobe of liver tissue female adult (41 years)", "status": "released"}
   ],
-  "total": 35,
+  "total": 16,
   "limit": 25,
   "offset": 0,
-  "has_more": true,
-  "next_offset": 25
+  "has_more": false,
+  "next_offset": null
 }
 ```
 
 ### 2. Check for existing gene quantifications
 
 ```
-encode_list_files(experiment_accession="ENCSR300RNA", file_format="tsv", output_type="gene quantifications", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR135IAL", file_format="tsv", output_type="gene quantifications", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (fields abridged):
 ```json
-[
-  {"accession": "ENCFF400GEQ", "file_format": "tsv", "output_type": "gene quantifications", "assembly": "GRCh38", "file_size_human": "5.2 MB", "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF932VTY", "file_format": "tsv", "output_type": "gene quantifications", "assembly": "GRCh38", "file_size_human": "10.5 MB", "status": "released"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### 3. Download expression data
 
 ```
-encode_download_files(file_accessions=["ENCFF400GEQ"], download_dir="/data/rnaseq/quantification")
+encode_download_files(file_accessions=["ENCFF932VTY"], download_dir="/data/rnaseq/quantification")
 ```
 
 Expected output (fields abridged):
 ```json
 {
   "downloaded": [
-    {"accession": "ENCFF400GEQ", "file_path": "/data/rnaseq/quantification/ENCFF400GEQ.tsv", "file_size_human": "5.2 MB", "success": true, "md5_verified": true}
+    {"accession": "ENCFF932VTY", "file_path": "/data/rnaseq/quantification/ENCFF932VTY.tsv", "file_size_human": "10.5 MB", "success": true, "md5_verified": true}
   ],
   "errors": [],
-  "summary": {"total_requested": 1, "successful": 1, "failed": 0, "total_size_human": "5.2 MB"}
+  "summary": {"total_requested": 1, "successful": 1, "failed": 0, "total_size_human": "10.5 MB"}
 }
 ```
 
@@ -571,7 +588,7 @@ When reporting RNA-seq pipeline results:
 - **Strandedness**: Confirm the orientation reported in `qc/rseqc/<sample>.infer_experiment.txt` matches the `--strandedness` value the run used; if it does not, the run has to be repeated
 - **Key QC metrics**: Present the exonic rate from `read_distribution.txt` and the gene body coverage uniformity from `geneBody_coverage.geneBodyCoverage.txt` in a summary table, alongside the MultiQC report at `qc/multiqc/multiqc_report.html`
 - **Derived metrics**: Detected-gene counts (TPM>1), rRNA rate, library duplication rate and saturation are not produced by this workflow. Compute them separately if they are needed, and say so when reporting
-- **Signal tracks**: Provide paths to `signal/<sample>_plus.bw` and `signal/<sample>_minus.bw` (or `signal/<sample>_unstranded.bw` for an unstranded run)
+- **Signal tracks**: Provide paths to `signal/<sample>_plus.bw` and `signal/<sample>_minus.bw` (or `signal/<sample>_unstranded.bw` for an unstranded run), and say they are already RPM-scaled by STAR (references/04)
 - **Next steps**: Suggest `integrative-analysis` to combine RNA-seq with ChIP-seq/ATAC-seq for regulatory inference, or `compare-biosamples` for cross-tissue expression comparison
 
 ## For the request: "$ARGUMENTS"

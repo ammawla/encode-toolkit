@@ -47,25 +47,25 @@ contigs and decoy sequences. This prevents ambiguous multi-mapping to alternate 
 | BWA algorithm | mem | Recommended for reads >70bp |
 | BWA threads (`-t`) | 8 | `BWA_MEM` is configured with 8 CPUs in `nextflow.config` |
 | BWA `-M` flag | yes | Mark shorter split hits as secondary (Picard compatible) |
-| MAPQ filter | 30 | Remove multi-mappers (MAPQ<30) |
+| MAPQ filter | none here | The aligned BAM keeps every record; the MAPQ >= 30 and flag filters run in Stage 3 (`FILTER_SORT`) |
 | Sort order | coordinate | Required for Picard and peak calling |
-| Sort memory | 2G per thread | `samtools sort -m 2G`; 8 threads x 2G fits the 32 GB process limit |
+| Sort memory | (task memory - 16 GB) / threads, at least 256 MB | 2048 MB per thread at the default 32 GB; the buffer shrinks when `--max_memory` lowers the task's memory, leaving 16 GB for `bwa mem` and its index |
 
 ## Commands
 
-The workflow runs the equivalent of:
+The workflow runs the equivalent of (sort memory shown for the default 32 GB task):
 
 ```bash
 # Paired-end alignment
 bwa mem -t 8 -M GRCh38_index/GRCh38.fa trimmed_R1.fq.gz trimmed_R2.fq.gz | \
-  samtools view -@ 8 -bS -q 30 - | \
-  samtools sort -@ 8 -m 2G -o aligned.bam -
+  samtools view -@ 8 -bS - | \
+  samtools sort -@ 8 -m 2048M -o aligned.bam -
 samtools index aligned.bam
 
 # Single-end alignment (--single_end)
 bwa mem -t 8 -M GRCh38_index/GRCh38.fa trimmed.fq.gz | \
-  samtools view -@ 8 -bS -q 30 - | \
-  samtools sort -@ 8 -m 2G -o aligned.bam -
+  samtools view -@ 8 -bS - | \
+  samtools sort -@ 8 -m 2048M -o aligned.bam -
 samtools index aligned.bam
 
 # Alignment statistics (the workflow runs flagstat only)
@@ -76,8 +76,10 @@ samtools flagstat aligned.bam > flagstat.txt
 the workflow.
 
 ## Expected Output
-- `aligned/<sample>.bam` + `.bam.bai` -- coordinate-sorted, indexed BAM
-- `aligned/<sample>.flagstat.txt` -- alignment summary (total, mapped, paired, properly paired)
+- `aligned/<sample>.bam` + `.bam.bai` -- coordinate-sorted, indexed BAM with every alignment
+  record, unmapped and low-MAPQ reads included
+- `aligned/<sample>.flagstat.txt` -- alignment summary of that BAM (total, mapped, paired,
+  properly paired), so its mapped percentage is the mapping rate
 
 When `--control` is given, the control libraries appear here too, prefixed `CONTROL_`.
 
@@ -85,16 +87,17 @@ When `--control` is given, the control libraries appear here too, prefixed `CONT
 
 | Check | Threshold | Action if Failed |
 |-------|-----------|------------------|
-| Mapping rate | >80% | Check genome build match, contamination |
-| Mapped reads | >=20M (TF), >=45M (histone) | Sequence more or pool |
-| MAPQ>=30 fraction | >70% of mapped reads | Check for repetitive regions enrichment |
+| Mapping rate | >80% (`aligned/<sample>.flagstat.txt`) | Check genome build match, contamination |
+| Mapped reads | Record; depth is judged on usable fragments in `filtered/<sample>.final.flagstat.txt` (>=20M TF and narrow histone, >=45M broad histone) | Sequence more or pool |
+| MAPQ>=30 fraction | >70% of mapped reads (manual: `samtools view -c -F 260 -q 30 aligned.bam` over `samtools view -c -F 260 aligned.bam`) | Check for repetitive regions enrichment |
 | Properly paired (PE) | >90% of mapped | Check library preparation |
 | Mitochondrial reads | <5% (manual, via `samtools idxstats`) | Not measured or filtered by this workflow |
 
 ## Notes
 
-- The MAPQ 30 filter removes reads mapping to multiple locations. For repetitive element
-  analysis, consider relaxing this threshold (it is fixed in `main.nf`).
+- The MAPQ 30 filter, applied in Stage 3, removes reads mapping to multiple locations. For
+  repetitive element analysis, consider relaxing this threshold (it is fixed in
+  `FILTER_SORT` in `main.nf`).
 - BWA-MEM is preferred over BWA-ALN for reads longer than 70bp. For older datasets with
   shorter reads, BWA-ALN may be more appropriate.
 - The `-M` flag ensures compatibility with Picard MarkDuplicates in Stage 3.

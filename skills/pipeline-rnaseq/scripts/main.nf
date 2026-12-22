@@ -66,13 +66,15 @@ process TRIM_GALORE {
     path("*_fastqc.{html,zip}"),                                              emit: fastqc
 
     script:
+    // --gzip keeps the output names *.fq.gz when the input FASTQs are not compressed; STAR
+    // reads the trimmed files with zcat.
     if (params.single_end)
         """
-        trim_galore --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads}
+        trim_galore --gzip --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads}
         """
     else
         """
-        trim_galore --paired --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
+        trim_galore --paired --gzip --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
         """
 }
 

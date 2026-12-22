@@ -81,7 +81,7 @@ blacklist-filtered BAM, not from the NFR BAM.
 | 1. QC & Trimming | FastQC, Trim Galore | Raw FASTQ | Trimmed FASTQ, FastQC reports | references/01-qc-trimming.md |
 | 2. Alignment | Bowtie2, samtools | Trimmed FASTQ | Sorted BAM, flagstat, bowtie2 log | references/02-alignment.md |
 | 3. Filtering & Tn5 shift | samtools, Picard, deeptools `alignmentSieve`, bedtools | Sorted BAM | Shifted, filtered, size-selected BAMs | references/03-tn5-filtering.md |
-| 4. Peak Calling & IDR | MACS2, IDR | NFR BAM | narrowPeak, one `<sampleA>_vs_<sampleB>.idr_peaks.txt` per replicate pair | references/04-peak-calling.md |
+| 4. Peak Calling & IDR | MACS2, IDR | NFR BAM | narrowPeak (q < 0.05), relaxed narrowPeak for IDR (p < 0.01, top 300,000), one `<sampleA>_vs_<sampleB>.idr_peaks.txt` per replicate pair | references/04-peak-calling.md |
 | 5. Signal, FRiP & QC report | deeptools `bamCoverage`, bedtools, samtools, MultiQC | Filtered BAM, NFR peaks, QC logs | bigWig, `<sample>.frip_mqc.tsv`, multiqc_report.html | references/05-qc-metrics.md |
 
 ## Input Requirements
@@ -99,7 +99,8 @@ GRCh38_bowtie2_index/
   GRCh38.rev.1.bt2  GRCh38.rev.2.bt2
 ```
 
-  Build it once with `bowtie2-build GRCh38.fa GRCh38_bowtie2_index/GRCh38`. If the flag is
+  Build it once with `mkdir -p GRCh38_bowtie2_index && bowtie2-build GRCh38.fa GRCh38_bowtie2_index/GRCh38`
+  (bowtie2-build does not create the directory). If the flag is
   omitted, the workflow looks for `./<genome>_bowtie2_index` in the launch directory. The
   workflow does not build or download the index.
 
@@ -132,9 +133,9 @@ ATAC-seq produces a characteristic nucleosomal ladder pattern:
 | Di-nucleosome | 300-500 bp | Two nucleosomes |
 | Tri-nucleosome | 500-700 bp | Three nucleosomes |
 
-The workflow calls peaks on the nucleosome-free BAM. The NFR/mono-nucleosome boundary is
-`--nfr_max` (default 150); the mono-nucleosome selection is `--nfr_max` to 300 bp. The
-workflow does not plot the fragment size distribution.
+The workflow calls peaks on the nucleosome-free BAM. The NFR set holds fragments shorter
+than `--nfr_max` (default 150); the mono-nucleosome selection is `--nfr_max` to 300 bp,
+both bounds inclusive. The workflow does not plot the fragment size distribution.
 
 ## Parameters
 
@@ -147,7 +148,7 @@ workflow does not plot the fragment size distribution.
 | `--genome` | `GRCh38` | `GRCh38` or `mm10`; sets the MACS2 genome size, the default index directory and the default blacklist |
 | `--blacklist` | ENCODE Blacklist v2 URL for `--genome` | BED (or `.bed.gz`) of artifact regions removed from the BAM |
 | `--mito_name` | `chrM` | Name of the mitochondrial contig to drop |
-| `--nfr_max` | `150` | Maximum nucleosome-free fragment length, and the lower bound of the mono-nucleosome selection |
+| `--nfr_max` | `150` | Nucleosome-free fragments are shorter than this; it is also the lower bound of the mono-nucleosome selection |
 | `--skip_idr` | `false` | Skip the IDR step |
 | `--single_end` | `false` | Accepted but always rejected: the workflow stops with an error because it is paired-end only |
 | `--outdir` | `results` | Where results are published |
@@ -174,16 +175,23 @@ NRF/PBC, fragment-size plots and ataqv are manual post-processing steps document
 
 | Metric | Threshold | Computed by | Source |
 |--------|-----------|-------------|--------|
-| Total sequenced reads | >=50M (recommended) | workflow (FastQC, flagstat) | ENCODE |
-| Mapping rate | >80% | workflow (bowtie2 log, `samtools flagstat`) | ENCODE |
-| Mitochondrial fraction | <20% (ideal <5%) | workflow (`qc/<sample>.idxstats.txt`) | ENCODE |
-| Duplication rate | <30% | workflow (Picard `dup_metrics.txt`) | ENCODE |
-| IDR peaks at 0.05 | >50,000 | workflow (`peaks/idr/<sampleA>_vs_<sampleB>.idr_peaks.txt`) | ENCODE |
-| NRF (non-redundant fraction) | >=0.8 | manual | ENCODE |
-| PBC1 | >=0.8 | manual | ENCODE |
+| Non-duplicate, non-mitochondrial aligned reads | >=50M reads (25M fragments) per replicate | workflow (`filtered/<sample>.final.flagstat.txt`) | ENCODE |
+| Mapping rate | >95% (>80% acceptable) | workflow ("overall alignment rate" in `aligned/<sample>.bowtie2.log`) | ENCODE |
+| Mitochondrial fraction | <20% (ideal <5%) | workflow (`qc/<sample>.idxstats.txt`) | community guidance |
+| Duplication rate | <30% | workflow (Picard `dup_metrics.txt`) | community guidance |
+| IDR peaks at 0.05 | >70,000 (>50,000 acceptable) | workflow (`peaks/idr/<sampleA>_vs_<sampleB>.idr_peaks.txt`) | ENCODE |
+| NRF (non-redundant fraction) | >0.9 | manual | ENCODE |
+| PBC1 | >0.9 | manual | ENCODE |
+| PBC2 | >3 | manual | ENCODE |
 | TSS enrichment score | >=5 (GRCh38), >=6 (hg19), >=10 (mm10) | manual (deeptools + a TSS BED) | ENCODE standard |
 | FRiP | >=0.3 | workflow (`qc/<sample>.frip_mqc.tsv`) | ENCODE |
 | NFR fraction | >0.4 of fragments <150bp | manual | Buenrostro 2013 |
+
+Neither flagstat file gives the mapping rate. `aligned/<sample>.flagstat.txt` counts the
+reads kept after the MAPQ >=30 and proper-pair filter, so it always reports 100% mapped;
+`filtered/<sample>.final.flagstat.txt` counts what is left after mitochondrial, duplicate
+and blacklist removal as well, and is the read count to hold against the ENCODE depth
+standard. Raw read counts are in the FastQC reports and the Bowtie2 log.
 
 `qc/<sample>.idxstats.txt` is `samtools idxstats` of the BAM before mitochondrial reads are
 removed (contig, length, mapped, unmapped): the mitochondrial fraction is the mapped count
@@ -199,12 +207,14 @@ TSS BED input and no `computeMatrix`/`plotProfile` step. Run it manually against
 `signal/<sample>.signal.bw` with a TSS BED for your assembly; the commands are in
 `references/05-qc-metrics.md`.
 
-| Score | Quality | Interpretation |
-|-------|---------|---------------|
-| >=7 | Excellent | High signal-to-noise |
-| 5-7 | Good | Acceptable for most analyses |
-| 3-5 | Marginal | Review other metrics carefully |
-| <3 | Poor | Likely failed; consider re-doing |
+The cutoffs depend on the assembly and TSS annotation ([ENCODE ATAC-seq standards](https://www.encodeproject.org/atac-seq/)):
+
+| Assembly (TSS annotation) | Concerning | Acceptable | Ideal |
+|---------------------------|------------|------------|-------|
+| GRCh38 (RefSeq) | <5 | 5-7 | >7 |
+| hg19 (RefSeq) | <6 | 6-10 | >10 |
+| mm10 (RefSeq) | <10 | 10-15 | >15 |
+| mm9 (GENCODE) | <5 | 5-7 | >7 |
 
 ## Execution
 
@@ -291,7 +301,8 @@ results/
     nfr/                    # <sample>.nfr.bam(.bai) and <sample>.mononuc.bam
   peaks/
     narrow/                 # <sample>_peaks.narrowPeak, _summits.bed, _peaks.xls,
-                            #   _treat_pileup.bdg, _control_lambda.bdg
+                            #   _treat_pileup.bdg, _control_lambda.bdg;
+                            #   <sample>.relaxed.narrowPeak (p < 0.01, top 300,000: IDR input)
     idr/                    # <sampleA>_vs_<sampleB>.idr_peaks.txt (+ .png), one file per
                             #   replicate pair
   signal/                   # <sample>.signal.bw (all fragments, RPKM)
@@ -364,9 +375,11 @@ encode_search_experiments(
     biosample_type="tissue"
 )
 
-# Download ENCODE peaks for comparison
+# Preview the ENCODE peaks for comparison; dry_run defaults to True, so call it again
+# with dry_run=False to download them
 encode_batch_download(
     download_dir="/data/encode_reference/",
+    file_format="bed",
     output_type="IDR thresholded peaks",
     assay_title="ATAC-seq",
     organ="pancreas",
@@ -405,15 +418,15 @@ blacklist filtering, NFR selection and MACS2 peak calling.
 ### Step 1: Find ATAC-seq experiment
 
 ```
-encode_get_experiment(accession="ENCSR637ENO")
+encode_get_experiment(accession="ENCSR095QNB")
 ```
 
 Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR637ENO",
+  "accession": "ENCSR095QNB",
   "assay_title": "ATAC-seq",
-  "biosample_summary": "GM12878",
+  "biosample_summary": "Homo sapiens GM12878",
   "assembly": ["GRCh38"],
   "bio_replicate_count": 2,
   "tech_replicate_count": 2,
@@ -424,17 +437,22 @@ Expected output (fields abridged):
 ### Step 2: List FASTQ files
 
 ```
-encode_list_files(experiment_accession="ENCSR637ENO", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR095QNB", file_format="fastq")
 ```
 
-Expected output (a JSON array of files; fields abridged):
+Expected output (fields abridged):
 ```json
-[
-  {"accession": "ENCFF100ATQ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "1.8 GB"},
-  {"accession": "ENCFF101ATQ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "1.9 GB"},
-  {"accession": "ENCFF102ATQ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "1.7 GB"},
-  {"accession": "ENCFF103ATQ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "1.8 GB"}
-]
+{
+  "files": [
+    {"accession": "ENCFF411MVZ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.0 GB"},
+    {"accession": "ENCFF736ZWY", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.2 GB"},
+    {"accession": "ENCFF196VAZ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "1.8 GB"},
+    {"accession": "ENCFF195FRB", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "2.1 GB"}
+  ],
+  "total": 4,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 The listing does not say which file of a pair is read 1 and which is read 2 -- no
@@ -445,7 +463,7 @@ needed for the IDR step.
 ### Step 3: Download and name the FASTQs so a read-pair glob can find them
 
 ```
-encode_download_files(file_accessions=["ENCFF100ATQ", "ENCFF101ATQ", "ENCFF102ATQ", "ENCFF103ATQ"], download_dir="/data/atacseq/fastq")
+encode_download_files(file_accessions=["ENCFF411MVZ", "ENCFF736ZWY", "ENCFF196VAZ", "ENCFF195FRB"], download_dir="/data/atacseq/fastq")
 ```
 
 ENCODE FASTQs are named by accession (`ENCFF123ABC.fastq.gz`) with no `_R1`/`_R2` in the
@@ -455,10 +473,10 @@ other accession), then link them into the shape the glob expects:
 
 ```bash
 cd /data/atacseq/fastq
-ln -s ENCFF100ATQ.fastq.gz gm12878_rep1_R1.fq.gz
-ln -s ENCFF101ATQ.fastq.gz gm12878_rep1_R2.fq.gz
-ln -s ENCFF102ATQ.fastq.gz gm12878_rep2_R1.fq.gz
-ln -s ENCFF103ATQ.fastq.gz gm12878_rep2_R2.fq.gz
+ln -s ENCFF411MVZ.fastq.gz gm12878_rep1_R1.fq.gz
+ln -s ENCFF736ZWY.fastq.gz gm12878_rep1_R2.fq.gz
+ln -s ENCFF196VAZ.fastq.gz gm12878_rep2_R1.fq.gz
+ln -s ENCFF195FRB.fastq.gz gm12878_rep2_R2.fq.gz
 ```
 
 ### Step 4: Run the ATAC-seq pipeline
@@ -483,19 +501,20 @@ Pipeline steps, in the order the workflow runs them:
 6. Tn5 shift correction (+4/-5, `alignmentSieve --ATACshift`)
 7. Blacklist filtering of the BAM
 8. Nucleosome-free (<150 bp) and mono-nucleosome (150-300 bp) selection
-9. Peak calling on the NFR BAM (MACS2 `-f BAMPE --nomodel --keep-dup all --call-summits --qvalue 0.05 -B`)
-10. IDR on every pair of replicates, signal track from all fragments, FRiP, MultiQC
+9. Peak calling on the NFR BAM (MACS2 `-f BAMPE --nomodel --keep-dup all --call-summits --qvalue 0.05 -B`),
+   plus a relaxed call (`-p 0.01`, the 300,000 strongest peaks kept) as IDR input
+10. IDR on the relaxed peak sets of every pair of replicates, signal track from all fragments, FRiP, MultiQC
 
 ### Step 5: Validate output quality
 
 From the workflow:
 | Output | What to check |
 |---|---|
-| `qc/multiqc/multiqc_report.html` | Mapping rate (>80%), adapter content, duplication rate, mitochondrial fraction, FRiP |
+| `qc/multiqc/multiqc_report.html` | Mapping rate (>95%, >80% acceptable), adapter content, duplication rate, mitochondrial fraction, FRiP |
 | `qc/<sample>.idxstats.txt` | Mitochondrial fraction (<20%, ideal <5%): mapped reads on the `chrM` row over the sum of the mapped column |
 | `qc/<sample>.frip_mqc.tsv` | FRiP (>=0.3 for ATAC-seq) |
 | `peaks/narrow/<sample>_peaks.narrowPeak` | Peak count per replicate |
-| `peaks/idr/gm12878_rep1_vs_gm12878_rep2.idr_peaks.txt` | IDR peaks at 0.05 (>50,000) |
+| `peaks/idr/gm12878_rep1_vs_gm12878_rep2.idr_peaks.txt` | IDR peaks at 0.05 (>70,000; >50,000 acceptable) |
 
 With the two replicates above there is one IDR file; a third replicate would add
 `gm12878_rep1_vs_gm12878_rep3` and `gm12878_rep2_vs_gm12878_rep3`.
@@ -506,7 +525,7 @@ plots, NRF/PBC and ataqv. Commands are in `references/05-qc-metrics.md`.
 ### Step 6: Track and log provenance
 
 ```
-encode_track_experiment(accession="ENCSR637ENO", notes="GM12878 ATAC-seq processed through the pipeline-atacseq skill")
+encode_track_experiment(accession="ENCSR095QNB", notes="GM12878 ATAC-seq processed through the pipeline-atacseq skill")
 ```
 
 ### Integration with downstream skills
@@ -527,18 +546,18 @@ encode_search_experiments(
 )
 ```
 
-Expected output:
+Expected output (abridged to one result):
 ```json
 {
   "results": [
     {
-      "accession": "ENCSR789PAN",
+      "accession": "ENCSR765MXG",
       "assay_title": "ATAC-seq",
-      "biosample_summary": "pancreas tissue male adult (44 years)",
+      "biosample_summary": "Homo sapiens body of pancreas tissue male adult (54 years)",
       "status": "released"
     }
   ],
-  "total": 8,
+  "total": 10,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -550,23 +569,28 @@ Expected output:
 
 ```
 encode_list_files(
-  experiment_accession="ENCSR789PAN",
+  experiment_accession="ENCSR765MXG",
   file_format="fastq"
 )
 ```
 
-Expected output:
+Expected output (abridged to one of the four files):
 ```json
-[
-  {
-    "accession": "ENCFF100ATQ",
-    "file_format": "fastq",
-    "output_type": "reads",
-    "biological_replicates": [1],
-    "file_size_human": "3.1 GB",
-    "status": "released"
-  }
-]
+{
+  "files": [
+    {
+      "accession": "ENCFF348WZH",
+      "file_format": "fastq",
+      "output_type": "reads",
+      "biological_replicates": [1],
+      "file_size_human": "4.2 GB",
+      "status": "released"
+    }
+  ],
+  "total": 4,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ## Integration
@@ -599,7 +623,8 @@ When reporting ATAC-seq pipeline results:
 - **Mitochondrial fraction**: Report it from `qc/<sample>.idxstats.txt` -- mapped reads on
   the `--mito_name` row over the sum of the mapped column -- or from the samtools section
   of the MultiQC report (ideal <5%, acceptable <20%)
-- **Key QC metrics from the run**: mapping rate (bowtie2 log, `samtools flagstat`),
+- **Key QC metrics from the run**: mapping rate (the "overall alignment rate" line of
+  `aligned/<sample>.bowtie2.log`; the flagstat files are post-filter and always show 100%),
   duplication rate (Picard `dup_metrics.txt`), and read counts, all aggregated in
   `qc/multiqc/multiqc_report.html`
 - **Peak counts**: Report the per-replicate MACS2 peak count and, for every replicate pair,

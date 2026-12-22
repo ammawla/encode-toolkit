@@ -335,15 +335,8 @@ class TestSearchFilesSearchTermForwarding:
         async def mock_list_files(experiment_accession, **kwargs):
             from encode_connector.client.models import FileSummary
 
-            return [
-                FileSummary.from_api(
-                    {
-                        "accession": "ENCFF001AAA",
-                        "file_format": "bed",
-                        "file_size": 1024,
-                    }
-                )
-            ]
+            file = FileSummary.from_api({"accession": "ENCFF001AAA", "file_format": "bed", "file_size": 1024})
+            return {"results": [file], "total": 1}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
@@ -369,15 +362,8 @@ class TestSearchFilesSearchTermForwarding:
         async def mock_list_files(experiment_accession, **kwargs):
             from encode_connector.client.models import FileSummary
 
-            return [
-                FileSummary.from_api(
-                    {
-                        "accession": "ENCFF001AAA",
-                        "file_format": "bam",
-                        "file_size": 2048,
-                    }
-                )
-            ]
+            file = FileSummary.from_api({"accession": "ENCFF001AAA", "file_format": "bam", "file_size": 2048})
+            return {"results": [file], "total": 1}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files

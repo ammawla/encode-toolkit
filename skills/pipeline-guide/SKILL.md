@@ -1,6 +1,6 @@
 ---
 name: pipeline-guide
-description: Access ENCODE uniform analysis pipelines, generate user-specific Nextflow/WDL pipelines, manage compute resources, and integrate with cloud platforms. Use when the user wants to understand ENCODE pipelines, run pipelines on their own data, generate custom Nextflow workflows from ENCODE pipeline code, check compute requirements (CPU/GPU/memory), run pipelines in background, or integrate with Google Cloud, AWS, or other cloud platforms. Also use when the user asks about ENCODE pipeline outputs, processing standards, software versions, or wants to replicate ENCODE processing. Covers local execution, HPC, and cloud deployment with resource-aware scheduling. Use this skill for ANY pipeline execution, workflow generation, or compute resource management task involving ENCODE data.
+description: Access ENCODE uniform analysis pipelines, generate user-specific Nextflow pipelines, manage compute resources, and integrate with cloud platforms. Use when the user wants to understand ENCODE pipelines, run pipelines on their own data, generate custom Nextflow workflows from ENCODE pipeline code, check compute requirements (CPU/GPU/memory), run pipelines in background, or integrate with Google Cloud, AWS, or other cloud platforms. Also use when the user asks about ENCODE pipeline outputs, processing standards, software versions, or wants to replicate ENCODE processing. Covers local execution, HPC, and cloud deployment with resource-aware scheduling. Use this skill for ANY pipeline execution, workflow generation, or compute resource management task involving ENCODE data.
 ---
 
 # ENCODE Pipeline Guide and Custom Workflow Generation
@@ -9,11 +9,11 @@ description: Access ENCODE uniform analysis pipelines, generate user-specific Ne
 
 - User wants to understand ENCODE uniform analysis pipelines or run them on their own data
 - User asks about "ENCODE pipeline", "Nextflow", "WDL", "processing standards", or "pipeline requirements"
-- User needs to generate a custom Nextflow/WDL workflow based on ENCODE pipeline specifications
+- User needs to generate a custom Nextflow workflow based on ENCODE pipeline specifications
 - User wants to know compute requirements (CPU, GPU, memory, storage) for running pipelines
 - Example queries: "how do I run the ENCODE ChIP-seq pipeline?", "what are the compute requirements for Hi-C processing?", "generate a Nextflow pipeline for my ATAC-seq data"
 
-Understand ENCODE pipelines, generate user-specific workflows in Nextflow/WDL, and manage compute resources for local, HPC, and cloud execution.
+Understand ENCODE pipelines, generate user-specific workflows in Nextflow, and manage compute resources for local, HPC, and cloud execution. Users who need WDL can run the official ENCODE-DCC WDL pipelines with Caper/Cromwell.
 
 ## ENCODE Uniform Analysis Pipelines
 
@@ -36,7 +36,7 @@ its own image from the `scripts/Dockerfile` it ships with.
 | ATAC-seq | `ENCODE-DCC/atac-seq-pipeline` | Bowtie2, MACS2, IDR | `pipeline-atacseq` |
 | RNA-seq | `ENCODE-DCC/rna-seq-pipeline` | STAR, RSEM | `pipeline-rnaseq` |
 | DNase-seq | `ENCODE-DCC/dnase-seq-pipeline` | BWA, Hotspot2 | `pipeline-dnaseseq` |
-| WGBS | `ENCODE-DCC/dna-me-pipeline` | Bismark, MethylDackel | `pipeline-wgbs` |
+| WGBS | `ENCODE-DCC/wgbs-pipeline` | gemBS | `pipeline-wgbs` |
 | Hi-C | `ENCODE-DCC/hic-pipeline` | BWA, Juicer, HiCCUPS | `pipeline-hic` |
 | CUT&RUN | none published by ENCODE | Bowtie2, SEACR/MACS2 | `pipeline-cutandrun` |
 | scRNA-seq | see the ENCODE portal pipeline pages | STARsolo | — |
@@ -63,19 +63,26 @@ built for the WDL workflows and are not what the Nextflow skills here run.
 | Output Type | Format | Description | Use For |
 |------------|--------|-------------|---------|
 | alignments | bam | Filtered, deduplicated | Reprocessing, visualization |
-| signal of unique reads | bigWig | Unique read signal | Genome browser |
-| fold change over control | bigWig | Normalized signal | Comparative visualization |
-| IDR thresholded peaks | bed narrowPeak | Reproducible peaks | Peak analysis (gold standard) |
-| pseudoreplicated peaks | bed narrowPeak | Single-replicate peaks | When only 1 replicate |
-| optimal IDR peaks | bed narrowPeak | Pooled replicate peaks | Most complete peak set |
+| signal p-value | bigWig | MACS2 -log10(p-value) track | Genome browser (the preferred_default bigWig) |
+| fold change over control | bigWig | Signal normalized to control | Comparative visualization |
+| signal of unique reads | bigWig | Unique read signal (few experiments have it) | Genome browser |
+| IDR thresholded peaks | bed narrowPeak | Reproducible peaks (TF ChIP only) | Peak analysis |
+| conservative IDR thresholded peaks | bed narrowPeak | IDR on the true replicates (TF ChIP only) | Highest-confidence peak set |
+| optimal IDR thresholded peaks | bed narrowPeak | Larger of the true-replicate and pooled-pseudoreplicate IDR sets (TF ChIP only) | Most complete reproducible set |
+| replicated peaks | bed narrowPeak | Peaks found in both true replicates (histone) | Histone peak analysis |
+| pseudoreplicated peaks | bed narrowPeak | Peaks found in both pseudoreplicates (histone default) | Histone peak analysis |
+
+Histone ChIP-seq has no IDR peak sets in practice: its peaks are `replicated peaks` and
+`pseudoreplicated peaks`.
 
 ### ATAC-seq Pipeline
 | Output Type | Format | Description | Use For |
 |------------|--------|-------------|---------|
 | alignments | bam | No-mito, deduplicated | Reprocessing |
-| signal of unique reads | bigWig | Signal track | Genome browser |
+| signal p-value | bigWig | MACS2 -log10(p-value) track | Genome browser (the preferred_default bigWig) |
+| fold change over control | bigWig | Signal fold enrichment | Comparative visualization |
 | IDR thresholded peaks | bed narrowPeak | Reproducible peaks | Accessibility analysis |
-| pseudoreplicated peaks | bed narrowPeak | Single-replicate | Backup peaks |
+| pseudoreplicated peaks | bed narrowPeak | Peaks found in both pseudoreplicates | Default peak set (preferred_default) |
 
 ### RNA-seq Pipeline
 | Output Type | Format | Description | Use For |
@@ -83,18 +90,20 @@ built for the WDL workflows and are not what the Nextflow skills here run.
 | alignments | bam | STAR-aligned | Visualization, reprocessing |
 | gene quantifications | tsv | Gene-level counts (RSEM) | Differential expression |
 | transcript quantifications | tsv | Transcript-level counts | Isoform analysis |
-| signal of unique reads | bigWig | Strand-specific signal | Genome browser |
+| plus strand signal of unique reads / minus strand signal of unique reads | bigWig | Strand-specific signal (stranded libraries) | Genome browser |
+| signal of unique reads | bigWig | Unstranded signal (unstranded libraries only) | Genome browser |
 
 ### WGBS Pipeline
 | Output Type | Format | Description | Use For |
 |------------|--------|-------------|---------|
 | alignments | bam | Bisulfite-converted | Reprocessing |
-| methylation state at CpG | bed bedMethyl | Per-CpG levels | Methylation analysis |
+| methylation state at CpG | bed bed9+ or bed bedMethyl | Per-CpG levels | Methylation analysis |
 
 ### Hi-C Pipeline
 | Output Type | Format | Description | Use For |
 |------------|--------|-------------|---------|
-| contact matrix | hic | Interaction frequencies | TAD/compartment calling |
+| mapping quality thresholded contact matrix | hic | Interaction frequencies from MAPQ-filtered pairs (most files) | TAD/compartment calling |
+| contact matrix | hic | Interaction frequencies, no MAPQ 30 threshold | TAD/compartment calling |
 | loops | bedpe | Called loops | Loop analysis |
 
 ## Choosing the Right Output Files
@@ -102,8 +111,8 @@ built for the WDL workflows and are not what the Nextflow skills here run.
 ### Decision Table
 | Analysis Goal | File Type | Output Type | Priority |
 |--------------|-----------|-------------|----------|
-| Visualization | bigWig | fold change over control (ChIP) / signal of unique reads (others) | preferred_default=True |
-| Peak overlap | bed narrowPeak | IDR thresholded peaks | Highest confidence |
+| Visualization | bigWig | signal p-value or fold change over control (ChIP, ATAC) / plus and minus strand signal of unique reads (RNA) | preferred_default=True marks signal p-value (ChIP, ATAC) and the strand signals (RNA) |
+| Peak overlap | bed narrowPeak | IDR thresholded peaks (TF ChIP, ATAC) / replicated peaks (histone) | Highest confidence |
 | Quantitative | tsv / bed | gene quantifications / methylation state | Pipeline defaults |
 | Custom processing | fastq | reads | When ENCODE pipeline doesn't match |
 
@@ -378,13 +387,17 @@ When the user needs specific processing steps (not full pipelines), extract the 
 
 #### Alignment (ChIP-seq / ATAC-seq)
 ```bash
-# What pipeline-chipseq runs (BWA_MEM). The -F 1804 flag filter is a separate
-# step (FILTER_SORT), not part of this command.
-bwa mem -t ${NCPUS} ${GENOME_INDEX}/${GENOME}.fa ${FASTQ_R1} ${FASTQ_R2} | \
-    samtools view -@ ${NCPUS} -bS -q 30 - | \
+# What pipeline-chipseq runs (BWA_MEM). No MAPQ or flag filter here, so the
+# flagstat shows the real mapping rate; the pipeline sizes sort -m from the task memory.
+bwa mem -t ${NCPUS} -M ${GENOME_INDEX}/${GENOME}.fa ${FASTQ_R1} ${FASTQ_R2} | \
+    samtools view -@ ${NCPUS} -bS - | \
     samtools sort -@ ${NCPUS} -m 2G -o sample.bam -
 samtools index sample.bam
 samtools flagstat sample.bam > sample.flagstat.txt
+
+# Then FILTER_SORT: MAPQ >= 30 and the flag filter (-F 1804 paired-end, -F 1028 single-end)
+samtools view -@ ${NCPUS} -b -F 1804 -q 30 sample.bam | \
+    samtools sort -@ ${NCPUS} -o sample.filtered.bam -
 
 # What pipeline-atacseq runs (BOWTIE2_ALIGN)
 bowtie2 --very-sensitive -X 2000 --no-mixed --no-discordant \
@@ -429,7 +442,9 @@ in `BAMPE` mode, where MACS2 takes the fragment from the read pair. `pipeline-at
 ```bash
 # What pipeline-chipseq and pipeline-atacseq run, once for every pair of samples
 # matched by --reads (narrow peaks only; 2 samples -> 1 comparison, 3 -> 3).
-idr --samples rep1_peaks.narrowPeak rep2_peaks.narrowPeak \
+# The inputs are the relaxed p < 0.01 peak lists both workflows call for IDR, not the
+# published q < 0.05 peaks: IDR needs ranked lists that reach into the noise.
+idr --samples rep1.relaxed.narrowPeak rep2.relaxed.narrowPeak \
     --input-file-type narrowPeak \
     --rank p.value \
     --output-file rep1_vs_rep2.idr_peaks.txt \
@@ -632,29 +647,38 @@ Expected output:
 {
   "accession": "ENCSR000AKA",
   "assay_title": "Histone ChIP-seq",
-  "target": "H3K27ac",
-  "biosample_summary": "GM12878",
+  "target": "H3K4me3",
+  "biosample_summary": "Homo sapiens GM12878",
   "bio_replicate_count": 2,
-  "assembly": ["GRCh38"],
+  "assembly": ["GRCh38", "hg19"],
   "status": "released"
 }
 ```
 
-**Interpretation**: This is a Histone ChIP-seq experiment targeting H3K27ac. Use the **pipeline-chipseq** skill for processing.
+**Interpretation**: This is a Histone ChIP-seq experiment targeting H3K4me3. Use the **pipeline-chipseq** skill for processing.
 
 ### Step 2: Download raw FASTQ files
 
 ```
-encode_list_files(experiment_accession="ENCSR000AKA", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR000AKA", file_format="fastq", status="released")
 ```
 
-Expected output (a JSON array of files; fields abridged):
+Expected output (a JSON object; per-file fields abridged):
 ```json
-[
-  {"accession": "ENCFF001FQ1", "output_type": "reads", "file_format": "fastq", "biological_replicates": [1], "file_size_human": "2.3 GB", "status": "released"},
-  {"accession": "ENCFF002FQ2", "output_type": "reads", "file_format": "fastq", "biological_replicates": [1], "file_size_human": "2.4 GB", "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF000AUB", "output_type": "reads", "file_format": "fastq", "biological_replicates": [1], "file_size_human": "1.8 GB", "status": "released"},
+    {"accession": "ENCFF000ASR", "output_type": "reads", "file_format": "fastq", "biological_replicates": [2], "file_size_human": "3.4 GB", "status": "released"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
 ```
+
+Without `status="released"` the list also holds an archived FASTQ (ENCFF000ATZ). This experiment
+is single-end: one FASTQ per biological replicate, 36 bp reads. The run type is on each file's
+page on encodeproject.org (`run_type`).
 
 ### Step 3: Select pipeline based on assay type
 
@@ -665,24 +689,28 @@ Expected output (a JSON array of files; fields abridged):
 | ATAC-seq | **pipeline-atacseq** | Bowtie2 + Tn5 shift + MACS2 |
 | RNA-seq | **pipeline-rnaseq** | STAR 2-pass + RSEM |
 | WGBS | **pipeline-wgbs** | Bismark + MethylDackel |
-| Hi-C | **pipeline-hic** | BWA + pairtools + Juicer |
+| intact Hi-C, in situ Hi-C, dilution Hi-C, Hi-C | **pipeline-hic** | BWA + pairtools + Juicer |
 | DNase-seq | **pipeline-dnaseseq** | BWA + Hotspot2 |
-| CUT&RUN/CUT&Tag | **pipeline-cutandrun** | Bowtie2 + SEACR |
+| none: ENCODE has no CUT&RUN or CUT&Tag experiments | **pipeline-cutandrun** (your own FASTQs) | Bowtie2 + SEACR |
+
+Most ENCODE Hi-C experiments are titled `intact Hi-C`; `assay_title="Hi-C"` matches only a
+handful. For a CUT&RUN or CUT&Tag reference, an ENCODE Histone ChIP-seq experiment of the same
+mark is the closest ENCODE data.
 
 ### Step 4: Configure and run
 
-For Histone ChIP-seq. `--reads` is a glob that Nextflow's `fromFilePairs` must resolve, so give
-the downloaded ENCFF files `_R1`/`_R2` names first. Which mate each accession is comes from its
-page on encodeproject.org (`paired_end` 1 or 2, and `paired_with` naming the other accession):
+For Histone ChIP-seq. `--reads` is a glob that Nextflow's `fromFilePairs` must resolve. The
+reads here are single-end, so pass `--single_end` and give each replicate's file a sample name:
 
 ```bash
 mkdir -p fastq
-ln -s "$PWD/ENCFF001FQ1.fastq.gz" fastq/rep1_R1.fastq.gz
-ln -s "$PWD/ENCFF002FQ2.fastq.gz" fastq/rep1_R2.fastq.gz
+ln -s "$PWD/ENCFF000AUB.fastq.gz" fastq/rep1.fastq.gz
+ln -s "$PWD/ENCFF000ASR.fastq.gz" fastq/rep2.fastq.gz
 
 nextflow run pipeline-chipseq/scripts/main.nf \
   -profile local \
-  --reads 'fastq/*_R{1,2}.fastq.gz' \
+  --reads 'fastq/rep*.fastq.gz' \
+  --single_end \
   --genome GRCh38 \
   --peak_type narrow \
   --bwa_index ./GRCh38_index \
@@ -694,7 +722,9 @@ nextflow run pipeline-chipseq/scripts/main.nf \
 `--reads` and `--chrom_sizes` are required. There is no `--target` parameter: the ChIP target
 does not change the workflow, only `--peak_type` (`narrow` or `broad`, one value per run) does.
 Add `--control '<glob>'` for input samples, making sure the two globs do not match the same
-files.
+files. For paired-end data, drop `--single_end` and name the two mates `<sample>_R1`/`_R2`
+(glob `'fastq/*_R{1,2}.fastq.gz'`); which mate each accession is comes from its page on
+encodeproject.org (`paired_end` 1 or 2, and `paired_with` naming the other accession).
 
 ### Step 5: Quality check the output
 
@@ -726,22 +756,27 @@ Expected output:
 {
   "accession": "ENCSR000AKA",
   "assay_title": "Histone ChIP-seq",
-  "assembly": ["GRCh38"],
-  "target": "H3K27ac"
+  "assembly": ["GRCh38", "hg19"],
+  "target": "H3K4me3"
 }
 ```
 
 ### 2. Find FASTQ files for pipeline input
 ```
-encode_list_files(experiment_accession="ENCSR000AKA", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR000AKA", file_format="fastq", status="released")
 ```
 
-Expected output (a JSON array of files; fields abridged):
+Expected output (a JSON object; per-file fields abridged):
 ```json
-[
-  {"accession": "ENCFF001FQ1", "output_type": "reads", "file_format": "fastq", "file_size_human": "2.3 GB", "status": "released"},
-  {"accession": "ENCFF002FQ2", "output_type": "reads", "file_format": "fastq", "file_size_human": "2.4 GB", "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF000AUB", "output_type": "reads", "file_format": "fastq", "file_size_human": "1.8 GB", "status": "released"},
+    {"accession": "ENCFF000ASR", "output_type": "reads", "file_format": "fastq", "file_size_human": "3.4 GB", "status": "released"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### 3. Survey available data by assay type for pipeline selection
@@ -749,15 +784,18 @@ Expected output (a JSON array of files; fields abridged):
 encode_get_facets(organism="Homo sapiens")
 ```
 
-Expected output (top-level keys are ENCODE facet field names):
+Expected output (top-level keys are ENCODE facet field names; other facets and terms omitted,
+counts from September 2026):
 ```json
 {
   "assay_title": [
-    {"term": "Histone ChIP-seq", "count": 2500},
-    {"term": "TF ChIP-seq", "count": 1800},
-    {"term": "total RNA-seq", "count": 1200},
-    {"term": "ATAC-seq", "count": 450},
-    {"term": "WGBS", "count": 147}
+    {"term": "TF ChIP-seq", "count": 3722},
+    {"term": "Histone ChIP-seq", "count": 3235},
+    {"term": "DNase-seq", "count": 3227},
+    {"term": "total RNA-seq", "count": 1655},
+    {"term": "ATAC-seq", "count": 464},
+    {"term": "intact Hi-C", "count": 340},
+    {"term": "WGBS", "count": 194}
   ]
 }
 ```

@@ -22,10 +22,10 @@
 ### Schultz et al. 2015 — Human body epigenome maps
 
 - **Citation:** Schultz MD, He Y, Whitaker JW, Hariharan M, Mukamel EA, Leung D, Rajagopal N, Nery JR, Urich MA, Chen H, Lin S, Lin Y, Jung I, Schmitt AD, Selvaraj S, Ren B, Sejnowski TJ, Wang W, Ecker JR. Human body epigenome maps reveal noncanonical DNA methylation variation. Nature, 523(7559):212-216, 2015.
-- **DOI:** [10.1038/nature14248](https://doi.org/10.1038/nature14248)
-- **PMID:** 26030523 | **PMC:** PMC4539777
+- **DOI:** [10.1038/nature14465](https://doi.org/10.1038/nature14465)
+- **PMID:** 26030523 | **PMC:** PMC4499021
 - **Citations:** ~1,500
-- **Key findings:** Generated WGBS methylomes for 18 human tissues as part of the Roadmap Epigenomics Project. Identified tissue-specific differentially methylated regions (DMRs) and described three classes of genomic methylation: highly methylated regions (HMRs, >80%), partially methylated domains (PMDs, 50-80%), and unmethylated regions (UMRs, <20%). PMDs are associated with late-replicating heterochromatin and expand during aging and in cancer. UMRs at CpG islands mark active promoters, while tissue-specific UMRs often mark active enhancers. Established the analytical framework for WGBS data interpretation used in this pipeline.
+- **Key findings:** Generated WGBS methylomes for 18 human tissues as part of the Roadmap Epigenomics Project. Identified tissue-specific differentially methylated regions (DMRs) and described three classes of genomic methylation: highly methylated regions (HMRs, >80%), partially methylated domains (PMDs, 50-80%), and unmethylated regions (UMRs, <20%). PMDs are associated with late-replicating heterochromatin and expand during aging and in cancer. UMRs at CpG islands mark active promoters, while tissue-specific UMRs often mark active enhancers. Established the analytical framework for WGBS data interpretation that the downstream methylation-aggregation skill uses; this pipeline stops at per-CpG calls.
 
 ---
 
@@ -41,10 +41,10 @@
 
 ### Hitz et al. 2023 — The ENCODE Uniform Analysis Pipelines
 
-- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. Research Square (preprint), 2023.
-- **DOI:** [10.21203/rs.3.rs-311127/v1](https://doi.org/10.21203/rs.3.rs-311127/v1)
-- **Citations:** ~84
-- **Key findings:** Documents the official ENCODE WGBS pipeline specification: Bismark for bisulfite-aware alignment, deduplication with Picard MarkDuplicates, MethylDackel for methylation extraction, and lambda phage spike-in for conversion rate quality control. Specifies bedMethyl as the standard output format and defines QC thresholds: bisulfite conversion ≥98%, mapping rate >70%, and sufficient CpG coverage depth for downstream DMR analysis. Pipeline infrastructure uses Docker containers and WDL for reproducible execution.
+- **Citation:** Hitz BC, Lee JW, Jolanki O, Kagda MS, et al. The ENCODE Uniform Analysis Pipelines. bioRxiv (preprint), 2023.
+- **DOI:** [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623)
+- **Citations:** ~110
+- **Key findings:** Describes the ENCODE Data Coordination Center's uniform processing pipelines: Docker images and WDL workflows, published on GitHub and run with Cromwell on a workstation, an HPC cluster or the cloud, with every file, reference, software version and parameter recorded on the ENCODE Portal. ENCODE's WGBS pipeline among them (`ENCODE-DCC/wgbs-pipeline`) aligns and calls methylation with gemBS; the ENCODE3 pipeline it replaced (`ENCODE-DCC/dna-me-pipeline`) used Bismark. This skill's Bismark + MethylDackel workflow is neither of them.
 
 ---
 
@@ -52,7 +52,7 @@
 
 - **Citation:** Foox J, Nordlund J, Lalonde E, Lim S, Deschamps-Francoeur G, Trognitz F, Holmes M, Close MC, et al. Performance assessment of DNA sequencing platforms in the ABRF Next-Generation Sequencing Study. Nature Biotechnology, 39(9):1129-1140, 2021.
 - **DOI:** [10.1038/s41587-021-01049-5](https://doi.org/10.1038/s41587-021-01049-5)
-- **PMID:** 34504353
+- **PMID:** 34504351 | **PMC:** PMC8985210
 - **Citations:** ~200
 - **Key findings:** Multi-site benchmarking of sequencing platforms for WGBS applications. Demonstrated that bisulfite conversion rate is the most critical QC parameter, with rates below 99% introducing thousands of false-positive methylation calls across the genome. Platform-specific biases in GC-rich regions affect CpG island coverage. Supports the ENCODE requirement for ≥98% conversion rate and provides the evidence base for this pipeline's QC thresholds.
 
@@ -68,7 +68,7 @@
 - **DOI:** [10.1093/bioinformatics/btr167](https://doi.org/10.1093/bioinformatics/btr167)
 - **PMID:** 21493656 | **PMC:** PMC3102221
 - **Citations:** ~4,000
-- **Key findings:** Introduced Bismark, the most widely used bisulfite-aware aligner. Bismark performs in silico C-to-T conversion of both the reference genome and sequencing reads, then aligns using Bowtie2 as the backend. After alignment, it determines the original methylation state of each cytosine by comparing the unconverted read to the reference. Handles all three cytosine contexts (CpG, CHG, CHH) and generates comprehensive methylation reports. The ENCODE pipeline uses Bismark as the default aligner for WGBS data, leveraging its --paired mode with --no_overlap to avoid double-counting methylation in overlapping paired-end reads.
+- **Key findings:** Introduced Bismark, the most widely used bisulfite-aware aligner. Bismark performs in silico C-to-T conversion of both the reference genome and sequencing reads, then aligns using Bowtie2 as the backend. After alignment, it determines the original methylation state of each cytosine by comparing the unconverted read to the reference. Handles all three cytosine contexts (CpG, CHG, CHH) and generates comprehensive methylation reports. This pipeline uses Bismark with Bowtie2 as its only aligner, on read pairs given with -1/-2. Overlapping mates are not double-counted because MethylDackel, not Bismark, calls methylation and counts each overlapping position once (--no_overlap belongs to Bismark's own methylation extractor, which this pipeline does not run).
 
 ---
 
@@ -77,7 +77,7 @@
 - **Citation:** Pedersen BS, Eyring K, De S, Yang IV, Schwartz DA. Fast and accurate alignment of long bisulfite-seq reads. arXiv:1401.1129, 2014.
 - **DOI:** [10.48550/arXiv.1401.1129](https://doi.org/10.48550/arXiv.1401.1129)
 - **Citations:** ~200
-- **Key findings:** Introduced bwa-meth, an alternative bisulfite-aware aligner that wraps BWA-MEM for bisulfite-converted reads. Rather than creating four converted reference copies (like Bismark), bwa-meth converts only the C-to-T strand and the G-to-A strand, achieving faster alignment while maintaining accuracy. Particularly advantageous for longer reads (>100 bp) where BWA-MEM's local alignment outperforms Bowtie2's end-to-end mode. Included in this pipeline as an alternative aligner option (--aligner bwameth) for users who prefer faster processing or have long-read bisulfite data.
+- **Key findings:** Introduced bwa-meth, an alternative bisulfite-aware aligner that wraps BWA-MEM for bisulfite-converted reads. Rather than creating four converted reference copies (like Bismark), bwa-meth converts only the C-to-T strand and the G-to-A strand, achieving faster alignment while maintaining accuracy. Particularly advantageous for longer reads (>100 bp) where BWA-MEM's local alignment outperforms Bowtie2's end-to-end mode. Not an option of this pipeline and not in its container image: references/02-bismark-alignment.md gives the commands for running it by hand as an alternative to Bismark.
 
 ---
 
@@ -85,7 +85,7 @@
 
 - **Citation:** Ryan DP. MethylDackel: A (mostly) universal methylation extractor for BS-seq experiments. GitHub, 2023.
 - **URL:** [https://github.com/dpryan79/MethylDackel](https://github.com/dpryan79/MethylDackel)
-- **Key findings:** MethylDackel (formerly PileOMeth) extracts per-base methylation metrics from BAM files produced by any bisulfite-aware aligner. Key features used in this pipeline: --mergeContext flag to merge complementary CpG dinucleotide strands, --minDepth to filter low-coverage positions, M-bias plot generation for identifying end-repair artifacts, and --OT/--OB position-based trimming to remove biased read positions. MethylDackel outputs in bedMethyl format, the ENCODE standard for methylation data. Replaces Bismark's built-in methylation extractor with improved speed and flexibility.
+- **Key findings:** MethylDackel (formerly PileOMeth) extracts per-base methylation metrics from BAM files produced by any bisulfite-aware aligner. This pipeline runs `MethylDackel extract --mergeContext --CHG --CHH`, which writes one bedGraph per context; an awk step converts those to the ENCODE bedMethyl format and drops sites below --min_coverage (MethylDackel's own --minDepth is not used). `MethylDackel mbias` runs on every sample for inspection only; --OT/--OB position trimming is a manual re-extraction step, not something the pipeline applies. Replaces Bismark's built-in methylation extractor with improved speed and flexibility.
 
 ---
 
@@ -98,7 +98,7 @@
 - **Citation:** Ewels P, Magnusson M, Lundin S, Käller M. MultiQC: summarize analysis results for multiple tools and samples in a single report. Bioinformatics, 32(19):3047-3048, 2016.
 - **DOI:** [10.1093/bioinformatics/btw354](https://doi.org/10.1093/bioinformatics/btw354)
 - **PMID:** 27312411 | **Citations:** ~6,800
-- **WGBS role:** Aggregates QC metrics from FastQC, Bismark alignment reports, Bismark deduplication reports, and MethylDackel M-bias plots into a unified HTML report. Provides batch-level assessment of bisulfite conversion rates, mapping rates, and duplication across all samples.
+- **WGBS role:** Aggregates QC metrics from FastQC, Trim Galore, Bismark alignment reports and Bismark deduplication reports into a unified HTML report, giving a batch-level view of mapping rates, the methylation percentages in each context and duplication across all samples. MultiQC 1.21 has no MethylDackel module and the pipeline does not give it the M-bias files; those plots are in bismark/mbias/.
 
 ---
 
@@ -111,14 +111,14 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Li et al. 2009 — SAMtools
 
 - **DOI:** [10.1093/bioinformatics/btp352](https://doi.org/10.1093/bioinformatics/btp352) | **PMID:** 19505943 | **Citations:** ~53,700
-- **WGBS role:** BAM sorting, indexing, and filtering. Used for coordinate sorting after Bismark alignment and computing alignment statistics. Provides samtools flagstat for mapping rate assessment.
+- **WGBS role:** Coordinate-sorts and indexes the deduplicated Bismark BAM, and indexes the genome FASTA (samtools faidx) for MethylDackel. BAM filtering (samtools view) and samtools flagstat are manual steps described in references/03-dedup-filtering.md and 05-qc-metrics.md.
 
 ---
 
 ### Broad Institute — Picard MarkDuplicates
 
 - **URL:** [https://broadinstitute.github.io/picard/](https://broadinstitute.github.io/picard/)
-- **WGBS role:** PCR duplicate marking and removal. Critical for WGBS because PCR amplification of bisulfite-converted DNA is biased toward unmethylated molecules (which align better after conversion), making duplicates non-random. High duplication rates (>30%) indicate insufficient library complexity and can bias methylation estimates.
+- **WGBS role:** PCR duplicate marking and removal for aligners without their own deduplication, such as bwa-meth run by hand. This pipeline deduplicates with deduplicate_bismark; Picard is not in the image. Deduplication matters for WGBS because PCR amplification of bisulfite-converted DNA is biased toward unmethylated molecules (which align better after conversion), making duplicates non-random. Duplication rates above 30% indicate limited library complexity and can bias methylation estimates.
 
 ---
 
@@ -139,7 +139,7 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Amemiya et al. 2019 — ENCODE Blacklist
 
 - **DOI:** [10.1038/s41598-019-45839-z](https://doi.org/10.1038/s41598-019-45839-z) | **PMID:** 31249361 | **Citations:** ~1,372
-- **WGBS role:** Blacklist v2 filtering removes artifact-prone regions before downstream analysis. In WGBS, blacklisted regions can show aberrant methylation estimates due to alignment artifacts in repetitive sequences. Applied after methylation calling to filter bedMethyl output.
+- **WGBS role:** Blacklist v2 filtering removes artifact-prone regions before downstream analysis. In WGBS, blacklisted regions can show aberrant methylation estimates due to alignment artifacts in repetitive sequences. This pipeline does not apply it: filter the bedMethyl files downstream, for example with `bedtools intersect -v` (bedtools is not in the container image; it ships with the conda environment).
 
 ---
 

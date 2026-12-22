@@ -51,6 +51,10 @@ Adjust based on expected peak count:
 - `0.05` (5%): Moderate
 - `0.10` (10%): Permissive, more peaks
 
+The workflow rejects a `--seacr_threshold` outside 0-1. SEACR itself accepts
+`1` or `5`, reads them as "keep every region", and calls nearly every block of
+signal a peak, so a percentage typed where a fraction belongs is an error.
+
 ## SEACR Stringent vs Relaxed
 
 Run both modes to compare:
@@ -122,7 +126,8 @@ high-confidence peaks.
 
 The workflow applies `--blacklist` to the BAM only and never filters peak
 files. To filter the published peaks against both the blacklist and the
-CUT&RUN suspect list, run this yourself:
+CUT&RUN suspect list (see "CUT&RUN Suspect List" in `SKILL.md` for where to
+get it), run this yourself:
 
 ```bash
 bedtools intersect \

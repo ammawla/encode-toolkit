@@ -60,6 +60,7 @@ process TRIM_GALORE {
         --phred33 \\
         --length 20 \\
         --cores ${task.cpus} \\
+        --gzip \\
         --fastqc \\
         ${reads[0]} ${reads[1]}
     """
@@ -67,6 +68,7 @@ process TRIM_GALORE {
 
 process BWA_ALIGN {
     tag "${sample_id}"
+    publishDir "${params.outdir}/alignment", mode: 'copy', pattern: '*.raw.flagstat.txt'
     cpus 8
     memory { 16.GB * task.attempt }
 
@@ -76,6 +78,7 @@ process BWA_ALIGN {
 
     output:
     tuple val(sample_id), path("${sample_id}.sorted.bam"), path("${sample_id}.sorted.bam.bai"), emit: bam
+    path("${sample_id}.raw.flagstat.txt"), emit: flagstat
 
     script:
     // The index files are staged into the task directory, so use the prefix basename.
@@ -88,6 +91,8 @@ process BWA_ALIGN {
         | samtools sort -@ 4 -o ${sample_id}.sorted.bam
 
     samtools index ${sample_id}.sorted.bam
+    # Mapping rate comes from the unfiltered alignment: the filtered BAM keeps only mapped reads
+    samtools flagstat ${sample_id}.sorted.bam > ${sample_id}.raw.flagstat.txt
     """
 }
 
@@ -169,6 +174,12 @@ process HOTSPOT2 {
     # hotspot2.sh wants chromosome sizes as a sorted BED file with column 2 set to 0
     awk 'BEGIN {OFS="\\t"} {print \$1, 0, \$2}' ${chrom_sizes} | sort-bed - > chrom_sizes.bed
 
+    # When TMPDIR is set, hotspot2.sh keeps fixed temp-file names there, never removes them, and
+    # skips its first pass if they already exist. Give each task its own directory so a shared
+    # TMPDIR passed in from the host (Singularity forwards it) cannot mix up samples.
+    export TMPDIR="\$PWD/hs2_tmp"
+    mkdir -p "\$TMPDIR"
+
     # Usage: hotspot2.sh [options] in.bam outdir   (-c and -C are mandatory)
     hotspot2.sh \\
         -c chrom_sizes.bed \\
@@ -183,6 +194,8 @@ process HOTSPOT2 {
     unstarch ${base}.peaks.fdr${params.fdr}.narrowpeaks.starch > ${sample_id}.peaks.narrowPeak
     cp ${base}.SPOT.fdr${params.fdr}.txt ${sample_id}.SPOT.txt
     unstarch ${base}.allcalls.starch > ${sample_id}.allcalls.bed
+
+    rm -rf "\$TMPDIR"
     """
 }
 
@@ -237,16 +250,28 @@ process FOOTPRINTING {
     # unprivileged user the container runs as, so point it at the staged directory.
     export RGTDATA="\$PWD/${rgt_data}"
 
+    # RGT records the C library of the platform it was installed on. A data directory made on a
+    # macOS host points at a Mach-O library this Linux image cannot load, and HINT would only
+    # crash on it after the whole HMM pass.
+    if ! grep -qF 'path_c_rgt: lib/librgt_linux.so' "\$RGTDATA/data.config" || [ ! -f "\$RGTDATA/lib/librgt_linux.so" ]; then
+        echo "The RGT data directory was not set up for Linux (data.config does not point at lib/librgt_linux.so). Rebuild it inside the pipeline image; see SKILL.md." >&2
+        exit 1
+    fi
+
+    # HINT writes into --output-location without creating it. --dnase-seq without
+    # --bias-correction calls footprints from uncorrected signal; --paired-end only affects
+    # ATAC-seq mode, so it is not passed.
+    mkdir -p fp_out
     rgt-hint footprinting \\
         --dnase-seq \\
-        --paired-end \\
         --organism ${params.organism} \\
         --output-location fp_out/ \\
         --output-prefix ${sample_id} \\
         ${bam} \\
         ${peaks}
 
-    cp fp_out/${sample_id}.bed ${sample_id}.footprints.bed
+    # HINT ends every line with an extra TAB, which bedtools rejects; publish plain BED6
+    cut -f1-6 fp_out/${sample_id}.bed > ${sample_id}.footprints.bed
     """
 }
 
@@ -338,6 +363,7 @@ workflow {
     ch_multiqc = FASTQC_RAW.out.reports
         .mix(TRIM_GALORE.out.reports)
         .mix(TRIM_GALORE.out.fastqc)
+        .mix(BWA_ALIGN.out.flagstat)
         .mix(FILTER_DEDUP.out.flagstat)
         .mix(FILTER_DEDUP.out.dup_metrics)
         .mix(INSERT_SIZES.out.metrics)

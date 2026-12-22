@@ -33,7 +33,7 @@
 
 - **Citation:** Vierstra J, Lazar J, Sandstrom R, Halow J, Lee K, Bates D, Diegel M, Dunn D, Neri F, Haugen E, Rynes E, Reynolds A, Nelson J, Johnson A, Frerker M, Buckley M, Kaul R, Meuleman W, Stamatoyannopoulos JA. Global reference mapping of human transcription factor footprints. Nature, 583(7818):729-736, 2020.
 - **DOI:** [10.1038/s41586-020-2528-x](https://doi.org/10.1038/s41586-020-2528-x)
-- **PMID:** 32728250 | **PMC:** PMC7410830
+- **PMID:** 32728250 | **PMC:** PMC7410829
 - **Citations:** ~600
 - **Key findings:** Created a global reference map of TF footprints from 243 human cell types using deep DNase-seq (>200M reads per sample). Identified >4.5 million unique TF footprints genome-wide, demonstrating that ~2% of the genome is occupied by TFs at any given time. Established the analytical framework for digital genomic footprinting: bias-corrected DNase cleavage profiles around TF motifs, with bound sites showing a characteristic protection pattern (footprint) flanked by elevated cleavage. Published as part of ENCODE Phase 3, providing the reference standard for interpreting TF footprints from DNase-seq data.
 
@@ -64,11 +64,11 @@
 
 ### Li et al. 2019 — HINT-ATAC: TF footprinting from chromatin accessibility
 
-- **Citation:** Li Z, Schulz MH, Look T, Begus M, Zenke M, Costa IG. Identification of transcription factor binding sites using ATAC-seq. Genome Research, 29(11):1850-1858, 2019.
+- **Citation:** Li Z, Schulz MH, Look T, Begus M, Zenke M, Costa IG. Identification of transcription factor binding sites using ATAC-seq. Genome Biology, 20(1):45, 2019.
 - **DOI:** [10.1186/s13059-019-1642-2](https://doi.org/10.1186/s13059-019-1642-2)
-- **PMID:** 31649060
+- **PMID:** 30808370
 - **Citations:** ~300
-- **Key findings:** Introduced HINT-ATAC, a computational framework for TF footprinting from chromatin accessibility data (ATAC-seq and DNase-seq). HINT-ATAC models the enzymatic cleavage bias of both DNase I and Tn5 transposase, providing bias-corrected footprint scores that improve over raw cleavage signal. Supports both DNase-seq and ATAC-seq data with enzyme-specific bias correction models. Used in this pipeline's optional footprinting analysis step (`rgt-hint footprinting --dnase-seq`), producing a footprint BED that can be compared against the Vierstra et al. 2020 reference atlas.
+- **Key findings:** Introduced HINT-ATAC, a computational framework for TF footprinting from chromatin accessibility data (ATAC-seq and DNase-seq). HINT-ATAC models the enzymatic cleavage bias of both DNase I and Tn5 transposase, providing bias-corrected footprint scores that improve over raw cleavage signal. Supports both DNase-seq and ATAC-seq data with enzyme-specific bias correction models. Used in this pipeline's optional footprinting analysis step (`rgt-hint footprinting --dnase-seq`), which does not pass `--bias-correction` and so calls footprints from uncorrected DNase-seq signal, producing a footprint BED that can be compared against the Vierstra et al. 2020 reference atlas.
 
 ---
 

@@ -17,7 +17,10 @@ with short inserts.
 
 ## RNA-seq Specific QC Checks
 - **Poly-A tail contamination**: Adapter content plot may show poly-A sequences if
-  library inserts are shorter than read length. Trim Galore handles this automatically.
+  library inserts are shorter than read length. The workflow removes only the
+  auto-detected adapter; it does not trim poly-A stretches. If poly-A is a problem, run a
+  second pass by hand (`trim_galore --polyA` on the trimmed FASTQs, experimental in
+  0.6.10), or run cutadapt with an `A{n}` adapter.
 - **rRNA contamination**: High duplication rates combined with skewed GC content can
   indicate failed rRNA depletion. The workflow does not measure the rRNA rate; see the
   manual count in `05-qc-metrics.md`.
@@ -40,9 +43,13 @@ with short inserts.
 fastqc -t 4 -o qc_raw/ sample_R1.fastq.gz sample_R2.fastq.gz
 
 # Paired-end trimming with TruSeq adapters (auto-detected)
-trim_galore --paired --quality 20 --length 36 --fastqc \
+trim_galore --paired --gzip --quality 20 --length 36 --fastqc \
   --cores 4 -o trimmed/ sample_R1.fastq.gz sample_R2.fastq.gz
 ```
+
+`--gzip` makes Trim Galore compress its output even when the input FASTQs are plain text,
+so the trimmed reads always end in `.fq.gz`, the name the workflow and STAR's
+`--readFilesCommand zcat` expect. The workflow therefore accepts plain or gzipped FASTQ.
 
 ## Expected Output
 
@@ -63,7 +70,7 @@ sets of reports exist:
 | Adapter content | <5% after trimming | Verify adapter detection |
 | GC content | Unimodal, ~50% for human transcriptome | Check for contamination or rRNA |
 | Duplication rate | <60% (variable in RNA-seq) | High duplication is common for abundant transcripts |
-| Read count | >=30M PE reads recommended | May need more sequencing |
+| Read count | Enough to reach 30M aligned read pairs per replicate (ENCODE standard) | May need more sequencing |
 
 ## Troubleshooting
 - **High adapter content**: Short library inserts cause adapter read-through. Ensure
@@ -73,4 +80,5 @@ sets of reports exist:
   `qc/rseqc/<sample>.read_distribution.txt`.
 - **Very high duplication**: Some duplication is biological (highly expressed genes).
   True PCR duplicates are only a concern if NRF <0.5. Mark but do not remove duplicates
-  for RNA-seq quantification.
+  for RNA-seq quantification. The workflow does neither; Picard is not in the image (see
+  `05-qc-metrics.md`).

@@ -41,7 +41,7 @@ FASTQ -> Trim -> BWA-MEM align -> Filter/dedup -> Hotspot2 -> DHS peaks
 | Hotspot2 | 2.1.2 | DHS calling (ENCODE standard) | John et al. 2011 |
 | modwt | 1.0 | Wavelet smoothing used by Hotspot2 | Stam Lab |
 | bedtools | 2.31.0 | Genomic arithmetic | Quinlan & Hall 2010 |
-| BEDOPS | apt (Ubuntu 22.04) | `sort-bed` and `unstarch` for the Hotspot2 starch archives | Neph et al. 2012 |
+| BEDOPS | apt (Ubuntu 22.04) | `sort-bed`, `starch` and `unstarch` for the Hotspot2 starch archives (Debian installs `starch` as `bedops-starch`; the image links it back to `starch`) | Neph et al. 2012 |
 | HINT (RGT) | 1.0.2 | TF footprinting | Li et al. 2019 |
 | FastQC | 0.12.1 | Read quality | Andrews (Babraham) |
 | Trim Galore | 0.6.10 | Adapter and quality trimming | Krueger (Babraham) |
@@ -207,6 +207,7 @@ results/
     *_trimming_report.txt          # Trim Galore reports
     *_fastqc.{html,zip}            # FastQC on the trimmed reads
   alignment/
+    {sample}.raw.flagstat.txt      # samtools flagstat on the unfiltered BWA alignment (mapping rate)
     {sample}.filtered.bam          # Filtered, deduplicated, blacklist-free BAM
     {sample}.filtered.bam.bai
     {sample}.flagstat.txt          # samtools flagstat on the filtered BAM
@@ -248,9 +249,12 @@ coverage track, not the per-base cut-count bigWig Hotspot2 writes internally.
 
 The workflow produces everything the first four rows and the last row need:
 the SPOT score (`hotspots/{sample}.SPOT.txt`), the hotspot BED to count, the
-mapping and duplication rates (`alignment/{sample}.flagstat.txt` and
-`{sample}.dup_metrics.txt`), and the insert-size distribution
-(`qc/{sample}.insert_sizes.txt`). NRF, PBC1 and PBC2 are **not** computed;
+mapping rate (`alignment/{sample}.raw.flagstat.txt`, from the alignment before
+filtering), the duplication rate (`alignment/{sample}.dup_metrics.txt`), and the insert-size distribution
+(`qc/{sample}.insert_sizes.txt`). Do not read the mapping rate from
+`alignment/{sample}.flagstat.txt`: that file describes the filtered BAM, which
+keeps only mapped, properly paired reads, so it always reports about 100%.
+NRF, PBC1 and PBC2 are **not** computed;
 derive them manually from the alignment BAM as shown in
 `references/03-filtering.md`.
 
@@ -318,14 +322,26 @@ downstream step (see the `jaspar-motifs` skill).
 
 ### RGT Data Directory (footprinting)
 HINT reads genome sequence and annotation from an RGT data directory, which is several GB and
-is not part of the image. Create it once, then pass it with `--rgt_data`:
+is not part of the image. Create it once, then pass it with `--rgt_data`.
+
+Build it inside the pipeline image, not on the host. Installing RGT writes the data directory
+(`$RGTDATA`, or `~/rgtdata` when that is unset) and records the C library for the platform it
+was installed on; a directory made with `pip install RGT` on a macOS host points at a macOS
+library that the Linux image cannot load. Reinstalling RGT inside the image with `RGTDATA` set
+rewrites `data.config` and copies the Linux library into the target directory:
 
 ```bash
-pip install RGT==1.0.2            # creates ~/rgtdata with setupGenomicData.py
-cd ~/rgtdata && python setupGenomicData.py --hg38
+docker run --rm -v /ref:/ref -e RGTDATA=/ref/rgtdata encode-toolkit/pipeline-dnaseseq:1.0.0 \
+    bash -c 'pip3 install --no-deps --no-cache-dir --force-reinstall RGT==1.0.2 &&
+             cd /ref/rgtdata && python3 setupGenomicData.py --hg38'
 ```
 
-Then run with `--rgt_data ~/rgtdata`, or use `--skip_footprint` to stop after hotspot calling.
+The files are owned by root. Running the same command on an existing data directory keeps
+the downloaded genomes and replaces only the configuration and libraries. The workflow stops
+before footprinting, with a message, when `data.config` does not point at
+`lib/librgt_linux.so`.
+
+Then run with `--rgt_data /ref/rgtdata`, or use `--skip_footprint` to stop after hotspot calling.
 
 ### Blacklist Filtering
 `--blacklist` is required and the workflow removes blacklisted reads from the
@@ -346,9 +362,9 @@ This is what the workflow runs:
 
 ### HINT Footprinting (DNase-seq mode)
 ```bash
+mkdir -p footprints              # HINT does not create --output-location
 rgt-hint footprinting \
     --dnase-seq \
-    --paired-end \
     --organism hg38 \
     --output-location footprints/ \
     --output-prefix sample \
@@ -356,8 +372,15 @@ rgt-hint footprinting \
     sample.peaks.narrowPeak
 ```
 
-Use `--dnase-seq`, not `--atac-seq`: the two apply different cleavage-bias
-models, and the wrong one silently produces wrong footprints.
+The workflow then keeps the first six columns of `footprints/sample.bed` as
+`results/footprints/sample.footprints.bed`.
+
+Footprints are called from **uncorrected** DNase-seq signal: without
+`--bias-correction`, `--dnase-seq` uses HINT's default DNase HMM and applies no
+cleavage-bias model. `--paired-end` only affects ATAC-seq mode, so the workflow
+does not pass it. Use `--dnase-seq`, not `--atac-seq`: ATAC-seq mode uses a
+different HMM and applies the Tn5 bias table and read shifts, which silently
+produces wrong footprints on DNase-seq reads.
 
 ### Interpretation
 - Footprints are depressions in the DNase signal where a bound TF protects DNA
@@ -405,46 +428,54 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR000DNS", "assay_title": "DNase-seq", "biosample_summary": "K562", "status": "released"}
+    {"accession": "ENCSR429XWK", "assay_title": "DNase-seq", "biosample_summary": "Homo sapiens K562", "status": "released"}
   ],
-  "total": 8,
+  "total": 62,
   "limit": 25,
   "offset": 0,
-  "has_more": false,
-  "next_offset": null
+  "has_more": true,
+  "next_offset": 25
 }
 ```
 
 ### Step 2: List and download FASTQ files
 
 ```
-encode_list_files(experiment_accession="ENCSR000DNS", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR429XWK", file_format="fastq")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (the file records are under `files`; fields of each record abridged):
 ```json
-[
-  {"accession": "ENCFF500DN1", "file_format": "fastq", "output_type": "reads", "file_size_human": "2.6 GB", "biological_replicates": [1], "status": "released"},
-  {"accession": "ENCFF501DN2", "file_format": "fastq", "output_type": "reads", "file_size_human": "2.7 GB", "biological_replicates": [1], "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF308YOR", "file_format": "fastq", "output_type": "reads", "file_size_human": "917.3 MB", "biological_replicates": [1], "status": "released"},
+    {"accession": "ENCFF786LFZ", "file_format": "fastq", "output_type": "reads", "file_size_human": "1004.8 MB", "biological_replicates": [1], "status": "released"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
+ENCSR429XWK is one paired-end library of 36 bp reads, so the Hotspot2 center sites must be built for 36 bp.
+
 ```
-encode_download_files(file_accessions=["ENCFF500DN1", "ENCFF501DN2"], download_dir="/data/dnaseseq/fastq")
+encode_download_files(file_accessions=["ENCFF308YOR", "ENCFF786LFZ"], download_dir="/data/dnaseseq/fastq")
 ```
 
 ### Step 3: Name the FASTQs so a read-pair glob can find them, then run the pipeline
 
-ENCODE names every FASTQ after its accession (`ENCFF500DN1.fastq.gz`), with no `_R1`/`_R2`
+ENCODE names every FASTQ after its accession (`ENCFF308YOR.fastq.gz`), with no `_R1`/`_R2`
 in the name, so the two files of a pair share no prefix and the `--reads` glob cannot pair
 them. Link them into the shape the glob expects. Which mate an accession is comes from the
 ENCODE file record on encodeproject.org, which carries `paired_end` (1 or 2) and
-`paired_with`; the MCP file tools do not return those two fields:
+`paired_with`; the MCP file tools do not return those two fields. For ENCSR429XWK,
+ENCFF308YOR is `paired_end` 1 and ENCFF786LFZ is `paired_end` 2:
 
 ```bash
 cd /data/dnaseseq/fastq
-ln -s ENCFF500DN1.fastq.gz k562_rep1_R1.fastq.gz
-ln -s ENCFF501DN2.fastq.gz k562_rep1_R2.fastq.gz
+ln -s ENCFF308YOR.fastq.gz k562_rep1_R1.fastq.gz
+ln -s ENCFF786LFZ.fastq.gz k562_rep1_R2.fastq.gz
 ```
 
 ```bash
@@ -499,12 +530,13 @@ encode_search_experiments(assay_title="ATAC-seq", biosample_term_name="K562", or
 encode_get_facets(assay_title="DNase-seq", organism="Homo sapiens")
 ```
 
-Expected output (facet field names are the top-level keys):
+Expected output (facet field names are the top-level keys; abridged, counts as of September 2026):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "blood", "count": 45},
-    {"term": "brain", "count": 30}
+    {"term": "blood", "count": 1138},
+    {"term": "bodily fluid", "count": 1138},
+    {"term": "brain", "count": 825}
   ]
 }
 ```
@@ -512,34 +544,49 @@ Expected output (facet field names are the top-level keys):
 ### 2. Check for existing DHS peaks
 
 ```
-encode_list_files(experiment_accession="ENCSR000DNS", file_format="bed", output_type="peaks", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR429XWK", file_format="bed", output_type="peaks", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (the file records are under `files`; fields of each record abridged):
 ```json
-[
-  {"accession": "ENCFF800DHS", "file_format": "bed", "file_type": "bed narrowPeak", "output_type": "peaks", "assembly": "GRCh38", "file_size_human": "1.5 MB"}
-]
+{
+  "files": [
+    {"accession": "ENCFF321XEM", "file_format": "bed", "file_type": "bed bed3+", "output_type": "peaks", "assembly": "GRCh38", "file_size_human": "657.0 KB"},
+    {"accession": "ENCFF775SSF", "file_format": "bed", "file_type": "bed bed3+", "output_type": "peaks", "assembly": "GRCh38", "file_size_human": "837.2 KB"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
 ```
+
+The experiment also has a `hotspots` BED (`output_type="hotspots"`).
 
 ### 3. Track DNase-seq experiments
 
 ```
-encode_track_experiment(accession="ENCSR000DNS", notes="K562 DNase-seq for accessibility comparison with ATAC-seq")
+encode_track_experiment(accession="ENCSR429XWK", notes="K562 DNase-seq for accessibility comparison with ATAC-seq")
 ```
 
 Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`):
 ```json
 {
-  "tracking": {"accession": "ENCSR000DNS", "action": "tracked"},
+  "tracking": {"accession": "ENCSR429XWK", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE321788"}],
   "publications_found": 0,
   "publications": [],
   "pipelines_found": 1,
   "pipelines": [
-    {"title": "DNase-HS pipeline single-end - Version 2", "version": "2.0", "software": [{"name": "bwa", "version": "0.7.17"}], "status": "released"}
+    {"title": "Lab custom GRCh38", "version": "", "software": [{"name": "hotspot3", "version": "1.0.1"}, {"name": "footprint-tools", "version": "1.3.7"}], "status": "released"}
   ]
 }
 ```
+
+`auto_linked_references` appears when the experiment's ENCODE dbxrefs hold a GEO or PubMed ID that is not linked yet.
+
+"Lab custom GRCh38" is the submitting lab's own processing (the "DNase-seq Hotspot3 pipeline"),
+not the Hotspot2-based ENCODE pipeline this skill reimplements, so its peak files come from a
+different peak caller than this workflow's output.
 
 ## Integration
 
@@ -570,7 +617,7 @@ When reporting DNase-seq pipeline results:
 - **Hotspot counts**: Report total Hotspot2 DHS calls at the specified FDR threshold and the number remaining after blacklist filtering
 - **Signal-to-noise (SPOT score)**: Report the SPOT score prominently (>0.4 pass, 0.2-0.4 warning, <0.2 fail). This is the DNase-seq equivalent of FRiP
 - **Footprint depth**: If footprinting was performed, report the number of lines in `footprints/{sample}.footprints.bed` and note the sequencing depth (>100M reads recommended for reliable footprints)
-- **Key QC metrics**: Present mapping rate (>80%) and duplication rate (<30%) from `alignment/{sample}.flagstat.txt` and `alignment/{sample}.dup_metrics.txt`, and the insert size peak from the `IS` block of `qc/{sample}.insert_sizes.txt`. NRF (>0.8) and PBC1 (>0.9) are not produced by the workflow -- state that they were computed manually (`references/03-filtering.md`) or that they are unavailable
+- **Key QC metrics**: Present mapping rate (>80%) from `alignment/{sample}.raw.flagstat.txt` and duplication rate (<30%) from `alignment/{sample}.dup_metrics.txt`, and the insert size peak from the `IS` block of `qc/{sample}.insert_sizes.txt`. NRF (>0.8) and PBC1 (>0.9) are not produced by the workflow -- state that they were computed manually (`references/03-filtering.md`) or that they are unavailable
 - **Output paths**: Provide paths to hotspot BED files, narrowPeak files, signal bigWig tracks, and footprint results
 - **Mappability note**: Confirm which Hotspot2 mappability index was used and that it matches the read length
 - **Next steps**: Suggest `motif-analysis` for TF motif enrichment in DHS peaks, or `accessibility-aggregation` for merging DHS data across samples

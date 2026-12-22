@@ -34,8 +34,8 @@ RUN wget -q https://github.com/samtools/samtools/releases/download/1.19/samtools
     ./configure --prefix=/usr/local && make -j4 && make install && \
     cd .. && rm -rf samtools-1.19*
 
-# UCSC Kent tools
-RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64/bedGraphToBigWig \
+# UCSC Kent tools v479 (bedGraphToBigWig); the unversioned directory is rebuilt in place
+RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64.v479/bedGraphToBigWig \
     -O /usr/local/bin/bedGraphToBigWig && chmod +x /usr/local/bin/bedGraphToBigWig
 
 # Python tools: RSeQC, MultiQC, cutadapt (used by Trim Galore)

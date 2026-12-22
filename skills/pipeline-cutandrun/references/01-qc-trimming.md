@@ -32,7 +32,6 @@ trim_galore \
     --length 20 \
     --cores 4 \
     --fastqc \
-    --nextera \
     --output_dir trim_galore/ \
     sample_R1.fastq.gz \
     sample_R2.fastq.gz
@@ -44,15 +43,23 @@ trim_galore \
 |-----------|-------|--------|
 | `--quality 20` | Phred 20 | Standard quality cutoff |
 | `--length 20` | 20 bp | Keep short sub-nucleosomal fragments |
-| `--nextera` | Flag | CUT&RUN often uses Nextera adapters (check protocol) |
+| no adapter flag | Auto-detect | Trim Galore picks the TruSeq (Illumina) or Nextera adapter from the first reads; the workflow's default (`--adapter auto`) |
 | `--cores 4` | 4 | Parallel processing |
 
 ### Adapter Type Selection
 
 Check which adapter was used in library preparation:
-- **Nextera**: Most CUT&Tag protocols (use `--nextera` flag)
-- **Illumina TruSeq**: Some CUT&RUN protocols (default Trim Galore detection)
-- If unsure, let Trim Galore auto-detect (omit `--nextera`)
+- **Illumina TruSeq**: Most CUT&RUN protocols, where the released pA-MNase
+  fragments go through end repair and adapter ligation (e.g. NEBNext Ultra II,
+  as in Skene et al. 2018). Auto-detection finds it; `--illumina` forces it
+  (workflow: `--adapter illumina`)
+- **Nextera**: CUT&Tag and other Tn5-based protocols (`--nextera`; workflow:
+  `--adapter nextera`)
+- If unsure, let Trim Galore auto-detect (omit both flags; the workflow default)
+
+Forcing `--nextera` on a TruSeq library leaves the TruSeq adapter on every
+read that runs into it. The workflow runs Bowtie2 end-to-end, so many of those
+short fragments then fail to align or align wrongly.
 
 ## Post-Trimming Verification
 
@@ -99,4 +106,4 @@ trim_galore \
 ```
 
 The `--nextera` flag is especially important for CUT&Tag since Tn5 inserts
-Nextera-compatible adapters.
+Nextera-compatible adapters. In the workflow, pass `--adapter nextera`.

@@ -39,10 +39,12 @@ MAJOR_ONLY = {"openjdk"}
 UNVERSIONED_IN_IMAGE = {"openjdk": r"default-j(?:re|dk)"}
 UBUNTU = "comes from the ubuntu:22.04 archive in the image, which fixes its version"
 NOT_COMPARED = {
-    "numpy": "build constraint for MACS2's extension in the image; conda's MACS2 build brings its own",
     "r-base": f"interpreter; {UBUNTU} (SEACR needs base R only)",
     "bedops": UBUNTU,
-    "ucsc-bedgraphtobigwig": "UCSC publishes its binaries at an unversioned URL, so neither side can pin it",
+    "ucsc-bedgraphtobigwig": (
+        "UCSC's versioned binary directories and bioconda's releases share no version, "
+        "so the two sides cannot be compared"
+    ),
     "pigz": UBUNTU,
     "wget": UBUNTU,
     "curl": UBUNTU,

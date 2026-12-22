@@ -63,6 +63,10 @@ samtools index sample_sorted.bam
 samtools flagstat sample_sorted.bam > sample_flagstat.txt
 ```
 
+The workflow runs this on every sample and publishes it as
+`results/alignment/<sample>.raw.flagstat.txt`. Read the mapping rate from that
+file, not from `<sample>.flagstat.txt`, which describes the filtered BAM.
+
 Expected metrics:
 - **Mapping rate**: >80% (typically 85-95%)
 - **Properly paired**: >90% of mapped reads

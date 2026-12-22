@@ -34,8 +34,8 @@ RUN wget -q https://github.com/arq5x/bedtools2/releases/download/v2.31.0/bedtool
     make -j4 && cp bin/* /usr/local/bin/ && \
     cd .. && rm -rf bedtools2 bedtools-2.31.0.tar.gz
 
-# UCSC Kent tools
-RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64/bedGraphToBigWig \
+# UCSC Kent tools v479 (bedGraphToBigWig); the unversioned directory is rebuilt in place
+RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64.v479/bedGraphToBigWig \
     -O /usr/local/bin/bedGraphToBigWig && chmod +x /usr/local/bin/bedGraphToBigWig
 
 # Picard 3.1.1

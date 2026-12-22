@@ -58,8 +58,8 @@ RUN wget -q https://www.bioinformatics.babraham.ac.uk/projects/fastqc/fastqc_v0.
     unzip -q fastqc_v0.12.1.zip -d /opt/ && chmod +x /opt/FastQC/fastqc && \
     ln -s /opt/FastQC/fastqc /usr/local/bin/ && rm fastqc_v0.12.1.zip
 
-# UCSC Kent tools
-RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64/bedGraphToBigWig \
+# UCSC Kent tools v479 (bedGraphToBigWig); the unversioned directory is rebuilt in place
+RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64.v479/bedGraphToBigWig \
     -O /usr/local/bin/bedGraphToBigWig && chmod +x /usr/local/bin/bedGraphToBigWig
 
 WORKDIR /data

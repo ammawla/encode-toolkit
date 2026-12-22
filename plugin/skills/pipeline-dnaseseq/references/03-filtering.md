@@ -12,6 +12,9 @@ samtools view -b -h \
     -f 2 \
     sample_sorted.bam \
     | samtools sort -@ 4 -o sample_filtered.bam
+
+# The region query in the chrM step below needs an index
+samtools index sample_filtered.bam
 ```
 
 ### Filter Flags
@@ -20,12 +23,13 @@ samtools view -b -h \
 |------|---------|
 | `-q 30` | MAPQ >= 30 (uniquely mapped) |
 | `-F 4` | Remove unmapped |
+| `-F 8` | Remove reads whose mate is unmapped |
 | `-F 256` | Remove secondary alignments |
 | `-F 512` | Remove QC-failed reads |
 | `-F 1024` | Remove duplicates (after marking) |
 | `-f 2` | Keep only properly paired |
 
-Combined `-F 1804` removes unmapped + secondary + QC-fail + duplicates.
+Combined `-F 1804` removes unmapped + mate unmapped + secondary + QC-fail + duplicates.
 
 ## Remove Mitochondrial Reads
 
@@ -59,11 +63,13 @@ samtools index sample_dedup.bam
 
 ### Library Complexity Metrics
 
-From the Picard output, extract:
+From the Picard output, extract the columns by tab. Without an `@RG` read group
+(the alignment step does not add one) Picard reports the library as
+`Unknown Library`, and splitting on spaces would shift every column by one:
 
 ```bash
 grep -A 1 'LIBRARY' sample_dup_metrics.txt | tail -1 | \
-    awk '{
+    awk -F'\t' '{
         print "Total pairs:", $3;
         print "Unique pairs:", $3 - $7;
         print "Duplication rate:", $9;

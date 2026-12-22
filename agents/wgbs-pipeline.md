@@ -9,9 +9,9 @@ You are an ENCODE Whole Genome Bisulfite Sequencing specialist. Guide users thro
 
 ## Pipeline Stages
 1. **QC & Trimming**: FastQC + Trim Galore (`--quality 20 --length 36 --clip_R2 10 --three_prime_clip_R1 1`); there is no RRBS mode
-2. **Alignment**: Bismark (`--bowtie2 --score_min L,0,-0.2 --no_mixed --no_discordant --maxins 1000`) to the Bismark genome folder given as `--genome_dir`
+2. **Alignment**: Bismark (`--bowtie2 --score_min L,0,-0.2 --maxins 1000`) to the Bismark genome folder given as `--genome_dir`; only concordant pairs are reported (Bismark passes `--no-mixed`/`--no-discordant` to Bowtie2 itself)
 3. **Deduplication**: `deduplicate_bismark --paired` for PCR duplicate removal (disable with `--skip_dedup`)
-4. **Methylation Extraction**: `MethylDackel extract --mergeContext --CHG --CHH`, converted to ENCODE bedMethyl; sites below `--min_coverage` (default 5) are dropped
+4. **Methylation Extraction**: `MethylDackel extract --mergeContext --CHG --CHH`, converted to ENCODE bedMethyl; sites below `--min_coverage` (default 5) are dropped. MethylDackel reads the single `*.fa` in `--genome_dir`, or the file given with `--genome_fasta`; the run stops when the folder holds no `.fa` or more than one and `--genome_fasta` is not given
 5. **QC Metrics**: `MethylDackel mbias` plots and per-sample coverage statistics, then MultiQC
 
 ## Quality Thresholds

@@ -30,8 +30,8 @@ pairtools select \
 ### Build .hic file
 
 ```bash
-java -Xmx54g -jar juicer_tools.jar pre \
-    --threads 4 \
+java -Xmx54g -XX:OnOutOfMemoryError='kill -9 %p' -jar juicer_tools.jar pre \
+    --mthreads 4 \
     -r 1000,5000,10000,25000,50000,100000,250000,500000,1000000 \
     -k KR,VC,VC_SQRT \
     sample_juicer_medium.txt \
@@ -44,7 +44,8 @@ java -Xmx54g -jar juicer_tools.jar pre \
 | Parameter | Value | Reason |
 |-----------|-------|--------|
 | `-Xmx54g` | JVM heap | Large matrices need significant memory. `main.nf` gives the heap 85% of the task's memory allocation (54 GB on the first attempt of the 64 GB request), leaving the rest for the JVM itself |
-| `--threads` | 4 | Threads for the normalization step only. Without `--mndindex`, `pre` builds the matrix single-threaded and says so on stderr ("Using single threaded preprocessor") |
+| `-XX:OnOutOfMemoryError` | `kill -9 %p` | Kills the JVM when the heap runs out, so the task exits 137 and is retried with more memory. A plain OutOfMemoryError exits 1, which is not retried |
+| `--mthreads` | 4 | Threads for the normalization step (juicer_tools defaults to 10; `main.nf` passes the task's CPUs). Building the matrix is single-threaded without `--mndindex`. `--threads` is not passed: it only selects the multithreaded preprocessor, which needs `--mndindex`, and the normalization step ignores it |
 | `-r` | Multiple resolutions | Enables multi-scale analysis (`--resolutions`) |
 | `-k` | KR,VC,VC_SQRT | Generate multiple normalization vectors |
 

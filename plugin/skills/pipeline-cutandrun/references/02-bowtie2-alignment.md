@@ -98,11 +98,15 @@ bowtie2 --very-sensitive --no-mixed --no-discordant --dovetail \
     -I 10 -X 700 --threads 8 \
     -x combined_index \
     -1 R1.fq.gz -2 R2.fq.gz \
-    | samtools view -bS - > combined.bam
+    | samtools sort -@ 8 -o combined.bam -
+samtools index combined.bam
 
-# Separate by genome
-samtools view -b combined.bam chr1 chr2 ... chrX chrY > genome.bam
-samtools view -b combined.bam ecoli_chr > spikein.bam
+# Separate by genome: region queries need the index, and the contig names come
+# from each FASTA's index (E. coli K-12 is usually U00096.3 or NC_000913.3)
+samtools faidx genome.fa
+samtools faidx ecoli_K12.fa
+samtools view -b combined.bam $(cut -f1 genome.fa.fai) > genome.bam
+samtools view -b combined.bam $(cut -f1 ecoli_K12.fa.fai) > spikein.bam
 ```
 
 ## Spike-in Read Counts

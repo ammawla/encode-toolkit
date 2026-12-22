@@ -29,9 +29,16 @@ dependencies:
   # Utilities
   - pigz
   - pip
-  # bioconda only builds RGT for Python 3.7 and does not package F-Seq2, so both come from PyPI
+  # bioconda only builds RGT for Python 3.7 and does not package F-Seq2, so both come from PyPI.
+  # pip compiles F-Seq2 and RGT's hmmlearn and MOODS dependencies: the host needs a C/C++ compiler.
   - pip:
-      # Footprinting (HINT is part of RGT)
+      # RGT 1.0.2 imports numpy.mat (removed in NumPy 2); pinned as in the image
+      - numpy==1.26.4
+      - scipy==1.13.1
+      # Footprinting (HINT is part of RGT). RGT also drops its own, old bedGraphToBigWig into the
+      # environment's bin, on top of the conda one; run
+      #   conda install --force-reinstall ucsc-bedgraphtobigwig
+      # once after creating the environment so that a working binary is in place.
       - RGT==1.0.2
       # Feature density peak calling
       - fseq2==2.0.3

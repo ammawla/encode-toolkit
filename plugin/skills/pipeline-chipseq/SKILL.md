@@ -1,9 +1,9 @@
 ---
 name: pipeline-chipseq
-description: "Execute ENCODE ChIP-seq processing pipeline from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Use when users need to process ChIP-seq data following ENCODE standards, run peak calling with MACS2, perform IDR analysis, or generate signal tracks. Trigger on: ChIP-seq pipeline, run ChIP-seq, process ChIP-seq, MACS2 peak calling, IDR analysis, ChIP-seq FASTQ processing."
+description: "Execute a ChIP-seq processing pipeline that follows ENCODE standards, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Use when users need to process ChIP-seq data following ENCODE standards, run peak calling with MACS2, perform IDR analysis, or generate signal tracks. Trigger on: ChIP-seq pipeline, run ChIP-seq, process ChIP-seq, MACS2 peak calling, IDR analysis, ChIP-seq FASTQ processing."
 ---
 
-# ENCODE ChIP-seq Pipeline
+# ChIP-seq Pipeline (follows ENCODE standards)
 
 ## When to Use
 
@@ -12,8 +12,8 @@ description: "Execute ENCODE ChIP-seq processing pipeline from FASTQ to peaks an
 - User needs to process histone or TF ChIP-seq data following ENCODE standards
 - Example queries: "process my ChIP-seq FASTQs", "run the ENCODE ChIP-seq pipeline", "call peaks from ChIP-seq with MACS2 and IDR"
 
-Execute the ENCODE ChIP-seq processing pipeline from raw FASTQ files through peak calling,
-IDR analysis, and signal track generation. This skill provides a Nextflow DSL2
+Execute the pipeline-chipseq workflow from raw FASTQ files through peak calling, IDR
+analysis, and signal track generation. This skill provides a Nextflow DSL2
 implementation following ENCODE uniform analysis standards.
 
 ## Overview
@@ -93,11 +93,13 @@ with `-c`.
 There is no sample sheet. Inputs are globs, and every sample in a run shares one
 `--peak_type` and one `--genome`.
 
-**The `--reads` and `--control` globs must not match the same files.** A glob such as
-`'fastq/*_R{1,2}.fq.gz'` also matches `fastq/input_R{1,2}.fq.gz`, so the control library
-would be processed twice: once as a control and once as a ChIP sample, producing peak calls
-for the input itself and possibly feeding them to IDR. Use a distinct prefix
-(`'fastq/chip_*_R{1,2}.fq.gz'`) or keep controls in a separate directory.
+**The `--reads` and `--control` globs must match different files with different file
+names.** A glob such as `'fastq/*_R{1,2}.fq.gz'` also matches `fastq/input_R{1,2}.fq.gz`,
+and a separate directory is not enough either: `chip/rep1_R1.fq.gz` and
+`input/rep1_R1.fq.gz` share a name, and FastQC, Trim Galore and MultiQC name their outputs
+after the FASTQ file. The workflow stops at startup and lists the names when any FASTQ file
+name occurs more than once across the two globs. Use a distinct prefix
+(`'fastq/chip_*_R{1,2}.fq.gz'` and `'fastq/input_*_R{1,2}.fq.gz'`).
 
 ### Narrow vs Broad Peak Mode Decision
 
@@ -106,7 +108,10 @@ for the input itself and possibly feeding them to IDR. Use a distinct prefix
 | Narrow (`--peak_type narrow`) | H3K4me3, H3K4me1, H3K27ac, H3K9ac, all TFs, CTCF | `--qvalue 0.05 --call-summits` |
 | Broad (`--peak_type broad`) | H3K27me3, H3K36me3, H3K9me3, H3K79me2 | `--qvalue 0.05 --broad --broad-cutoff 0.1` |
 
-IDR runs only for `--peak_type narrow`. Broad runs produce no `peaks/idr/` output.
+IDR runs only for `--peak_type narrow`. Broad runs produce no `peaks/idr/` output. IDR does
+not use the q < 0.05 peaks: its input is a second, relaxed MACS2 call per sample
+(`-p 0.01`, top 500,000 peaks by p-value), because IDR needs ranked lists that reach into
+the noise (references/04-analysis.md).
 
 ## Parameters
 
@@ -122,7 +127,7 @@ IDR runs only for `--peak_type narrow`. Broad runs produce no `peaks/idr/` outpu
 | `--peak_type` | `narrow` | `narrow` or `broad`; one value for the whole run |
 | `--blacklist` | ENCODE Blacklist v2 URL for `--genome` | BED (or `.bed.gz`) of artifact regions removed from the BAM |
 | `--single_end` | `false` | Treat `--reads`/`--control` as single-end files |
-| `--skip_idr` | `false` | Skip the IDR step |
+| `--skip_idr` | `false` | Skip the IDR step and the relaxed MACS2 call that feeds it |
 | `--outdir` | `results` | Where results are published |
 
 ### Infrastructure parameters (`nextflow.config`)
@@ -148,13 +153,13 @@ manual steps documented in `references/05-qc-metrics.md`.
 
 | Metric | Threshold | Computed by | Source |
 |--------|-----------|-------------|--------|
-| Total sequenced reads | >=20M (TF), >=45M (histone) | workflow (FastQC, flagstat) | Landt 2012 |
+| Usable fragments per replicate | >=20M (TF, narrow histone), >=45M (broad histone) | workflow (`filtered/<sample>.final.flagstat.txt`) | ENCODE |
 | Mapping rate | >80% | workflow (`samtools flagstat`) | ENCODE |
 | Duplication rate | <30% | workflow (Picard `dup_metrics.txt`) | ENCODE |
 | IDR peaks at 0.05 | >20,000 (TF) | workflow (`peaks/idr/<sampleA>_vs_<sampleB>.idr_peaks.txt`) | ENCODE |
-| NRF (non-redundant fraction) | >=0.8 | manual | ENCODE |
-| PBC1 (PCR bottleneck coeff 1) | >=0.8 | manual | ENCODE |
-| PBC2 (PCR bottleneck coeff 2) | >=3 | manual | ENCODE |
+| NRF (non-redundant fraction) | >0.9 | manual | ENCODE |
+| PBC1 (PCR bottleneck coeff 1) | >0.9 | manual | ENCODE |
+| PBC2 (PCR bottleneck coeff 2) | >10 | manual | ENCODE |
 | NSC (normalized strand coeff) | >1.05 | manual (phantompeakqualtools) | phantompeakqualtools |
 | RSC (relative strand corr) | >0.8 | manual (phantompeakqualtools) | phantompeakqualtools |
 | FRiP (fraction reads in peaks) | >=1%, i.e. >=0.01 in the file | workflow (`qc/<sample>.frip_mqc.tsv`) | Landt 2012 |
@@ -173,6 +178,19 @@ borderline NRF but excellent FRiP may still be usable.
 
 ## Execution
 
+### Build the image
+
+The default `--container` image is not published to any registry, so build it once from
+this skill's directory before the first run:
+
+```bash
+docker build -t encode-toolkit/pipeline-chipseq:1.0.0 scripts/
+```
+
+Every profile starts from this local build: `local` uses it directly, the `slurm` command
+below converts it with `docker-daemon://`, and for `gcp`/`aws` you `docker tag` and
+`docker push` it to a registry you control and pass that name with `--container`.
+
 ### Quick Start (Local Docker)
 ```bash
 nextflow run scripts/main.nf \
@@ -183,13 +201,13 @@ nextflow run scripts/main.nf \
   --peak_type narrow \
   --bwa_index GRCh38_index \
   --chrom_sizes GRCh38.chrom.sizes \
-  --blacklist hg38-blacklist.v2.bed.gz \
   --outdir results/
 ```
 
-The `--reads` and `--control` globs use different prefixes so no FASTQ is picked up twice.
-`--blacklist` is optional; without it the workflow downloads the ENCODE Blacklist v2 for
-`--genome`.
+The `--reads` and `--control` globs use different prefixes so no FASTQ is picked up twice
+and no two FASTQ files share a name. Without `--blacklist` the workflow downloads the
+ENCODE Blacklist v2 for `--genome`; pass `--blacklist <file>` to use a local copy, and the
+run stops at startup if that file does not exist.
 
 ### SLURM HPC
 
@@ -279,17 +297,20 @@ results/
 ```
 
 Only one of `peaks/narrow/` and `peaks/broad/` exists per run, matching `--peak_type`.
-When `--control` is given, the control libraries also appear in `aligned/`, `filtered/` and
-`fastqc/` under a `CONTROL_<name>` prefix. They are not peak-called, so no
+When `--control` is given, the control libraries also appear in `aligned/` and `filtered/`
+under a `CONTROL_<name>` prefix, and in `fastqc/` and `trimmed/` under their own FASTQ file
+names (FastQC and Trim Galore name outputs after the file). They are not peak-called, so no
 `CONTROL_<name>.frip_mqc.tsv` is written.
 
 ## Common Pitfalls
 
 ### 1. Overlapping `--reads` and `--control` globs
-The most common silent failure. If both globs match the same FASTQ, the control is also
-treated as a ChIP sample: MACS2 calls peaks on the input library, IDR pairs those peaks
-with every real replicate, and a FRiP row is written for it. Nothing errors. Use
-non-overlapping globs.
+If both globs matched the same FASTQ, the control would also be treated as a ChIP sample:
+MACS2 would call peaks on the input library and IDR would pair them with every real
+replicate. The workflow therefore stops at startup when a FASTQ file name occurs more than
+once across `--reads` and `--control`, which also catches a control in another directory
+that has the same file name as a ChIP file. Use distinct prefixes such as `chip_` and
+`input_`.
 
 ### 2. Missing Input Control
 ChIP-seq is far more interpretable with a matched input (or IgG) control. Without one,
@@ -316,7 +337,8 @@ calculations (references/05-qc-metrics.md).
 ### 6. Blacklist Region Artifacts
 Repetitive and high-signal artifact regions inflate peak counts and FRiP. The workflow
 filters the BAM against the ENCODE blacklist (Amemiya et al. 2019) before peak calling.
-The hg38-blacklist.v2.bed contains ~900 regions covering ~40 Mb.
+The hg38-blacklist.v2.bed contains 636 regions covering ~227 Mb (most of it large
+centromeric/satellite high-signal blocks).
 
 ## Pipeline Scripts
 
@@ -330,7 +352,7 @@ The image is pinned to `linux/amd64`; on an arm64 host it runs under emulation.
 
 Tool versions in the image: BWA 0.7.18, samtools 1.19, bedtools 2.31.0, Picard 3.1.1
 (Java 17), Trim Galore 0.6.10 with cutadapt 4.6, FastQC 0.12.1, MACS2 2.2.9.1,
-IDR 2.0.4.2, MultiQC 1.21, deepTools 3.5.5, UCSC `bedGraphToBigWig`. The conda environment
+IDR 2.0.4.2, MultiQC 1.21, deepTools 3.5.5, UCSC `bedGraphToBigWig` v479. The conda environment
 `bioinformatics-installer/environments/chipseq-env.yml` pins the same versions of the
 tools it lists and adds `phantompeakqualtools=1.2.2`, which the image does not carry.
 
@@ -347,10 +369,11 @@ encode_search_experiments(
     biosample_type="tissue"
 )
 
-# Download ENCODE peaks for comparison
+# Download ENCODE peaks for comparison (histone ChIP-seq has replicated peaks, not IDR
+# thresholded peaks; single-replicate experiments have pseudoreplicated peaks instead)
 encode_batch_download(
     download_dir="/data/encode_reference/",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
     target="H3K27ac",
     organ="pancreas",
     assembly="GRCh38"
@@ -380,14 +403,16 @@ encode_batch_download(
   meaningless. There is still no pooled peak call, no pseudoreplicates, and no rescue
   or self-consistency ratio.
 
-## Walkthrough: Processing ENCODE H3K27ac ChIP-seq from FASTQ to Peaks
+## Walkthrough: Processing ENCODE H3K4me3 ChIP-seq from FASTQ to Peaks
 
-**Goal**: Process raw H3K27ac ChIP-seq FASTQ files through this pipeline to generate peak
-calls, IDR comparisons and signal tracks.
+**Goal**: Process the raw FASTQ files of an ENCODE H3K4me3 ChIP-seq experiment and its
+input control through this pipeline to generate peak calls, IDR comparisons and signal
+tracks.
 **Context**: BWA-MEM alignment, duplicate removal, blacklist filtering, MACS2 peak calling,
-FRiP, and one IDR comparison per pair of replicates.
+FRiP, and one IDR comparison per pair of replicates. ENCSR000AKA is H3K4me3 in GM12878,
+two biological replicates sequenced single-end at 36 bp, so the run uses `--single_end`.
 
-### Step 1: Find the experiment and download FASTQs
+### Step 1: Find the experiment and its control
 
 ```
 encode_get_experiment(accession="ENCSR000AKA")
@@ -398,73 +423,91 @@ Expected output (fields abridged; the full response also carries `files` and the
 {
   "accession": "ENCSR000AKA",
   "assay_title": "Histone ChIP-seq",
-  "target": "H3K27ac",
-  "biosample_summary": "GM12878",
+  "target": "H3K4me3",
+  "biosample_summary": "Homo sapiens GM12878",
   "bio_replicate_count": 2,
   "tech_replicate_count": 2,
-  "assembly": ["GRCh38"],
+  "possible_controls": ["ENCSR000AKJ"],
+  "assembly": ["GRCh38", "hg19"],
   "status": "released"
 }
 ```
 
+ENCSR000AKJ is the matched input (Control ChIP-seq, GM12878).
+
 ### Step 2: List FASTQ files
 
 ```
-encode_list_files(experiment_accession="ENCSR000AKA", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR000AKA", file_format="fastq", status="released")
 ```
 
-Expected output (a JSON array of files; fields abridged):
+Expected output (fields of each file abridged):
 ```json
-[
-  {"accession": "ENCFF001FQ1", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.3 GB"},
-  {"accession": "ENCFF002FQ2", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.4 GB"},
-  {"accession": "ENCFF003FQ3", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "2.1 GB"},
-  {"accession": "ENCFF004FQ4", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "2.2 GB"}
-]
+{
+  "files": [
+    {"accession": "ENCFF000AUB", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "1.8 GB"},
+    {"accession": "ENCFF000ASR", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "3.4 GB"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
-**Interpretation**: 2 biological replicates, two FASTQ files each. The listing does not say
-which file of a pair is read 1 and which is read 2 -- no `encode_*` tool reports that. Open
-each file's page on encodeproject.org, where `paired_end` is 1 or 2 and `paired_with` names
-the other accession. Both replicates are needed for the IDR step.
+Without `status="released"` the listing also returns an archived FASTQ (ENCFF000ATZ) and
+`total` is 3. The same call on the control lists ENCFF000ARK (replicate 1, 479.5 MB) and
+ENCFF000ARO (replicate 2, 410.4 MB):
+
+```
+encode_list_files(experiment_accession="ENCSR000AKJ", file_format="fastq", status="released")
+```
+
+**Interpretation**: 2 biological replicates, one single-end FASTQ each; both are needed for
+the IDR step. No `encode_*` tool reports run type or read length. Each file's page on
+encodeproject.org shows `run_type` (here `single-ended`, so there is no read-2 file to pair)
+and `read_length` (36 bp for the ChIP files, 51 bp for the control).
 
 ### Step 3: Download FASTQs
 
 ```
-encode_download_files(file_accessions=["ENCFF001FQ1", "ENCFF002FQ2", "ENCFF003FQ3", "ENCFF004FQ4"], download_dir="/data/chipseq/fastq")
+encode_download_files(file_accessions=["ENCFF000AUB", "ENCFF000ASR", "ENCFF000ARK", "ENCFF000ARO"], download_dir="/data/chipseq/fastq")
 ```
 
-### Step 4: Name the files so a read-pair glob can find them
+### Step 4: Name the files so the globs can find them
 
-ENCODE FASTQs are named by accession (`ENCFF123ABC.fastq.gz`) with no `_R1`/`_R2` in the
-name, so the `--reads` glob (`*_R{1,2}.fq.gz`) cannot pair them. Take the mate assignment
-from each file's page on encodeproject.org (`paired_end` is 1 or 2, `paired_with` names the
-other accession), then link them into the shape the glob expects:
+ENCODE FASTQs are named by accession (`ENCFF000AUB.fastq.gz`), so the ChIP and control
+files cannot be told apart by a glob. Link them under `chip_` and `input_` prefixes:
 
 ```bash
 cd /data/chipseq/fastq
-ln -s ENCFF001FQ1.fastq.gz chip_rep1_R1.fq.gz
-ln -s ENCFF002FQ2.fastq.gz chip_rep1_R2.fq.gz
-ln -s ENCFF003FQ3.fastq.gz chip_rep2_R1.fq.gz
-ln -s ENCFF004FQ4.fastq.gz chip_rep2_R2.fq.gz
+ln -s ENCFF000AUB.fastq.gz chip_rep1.fq.gz
+ln -s ENCFF000ASR.fastq.gz chip_rep2.fq.gz
+ln -s ENCFF000ARK.fastq.gz input_rep1.fq.gz
+ln -s ENCFF000ARO.fastq.gz input_rep2.fq.gz
 ```
 
-Do the same for the control library FASTQs using an `input_` prefix.
+With `--single_end` each file is one sample, named after the file (`chip_rep1`,
+`chip_rep2`). For paired-end data, take each file's mate from its page on encodeproject.org
+(`paired_end` is 1 or 2, `paired_with` names the other accession) and link the mates as
+`chip_rep1_R1.fq.gz` / `chip_rep1_R2.fq.gz`.
 
 ### Step 5: Run the ChIP-seq pipeline
 
 ```bash
 nextflow run scripts/main.nf \
   -profile local \
-  --reads '/data/chipseq/fastq/chip_*_R{1,2}.fq.gz' \
-  --control '/data/chipseq/fastq/input_*_R{1,2}.fq.gz' \
+  --reads '/data/chipseq/fastq/chip_*.fq.gz' \
+  --control '/data/chipseq/fastq/input_*.fq.gz' \
+  --single_end \
   --genome GRCh38 \
   --peak_type narrow \
   --bwa_index /data/reference/GRCh38_index \
   --chrom_sizes /data/reference/GRCh38.chrom.sizes \
-  --blacklist /data/reference/hg38-blacklist.v2.bed.gz \
   --outdir /data/chipseq/results
 ```
+
+H3K4me3 is a narrow mark. In single-end mode MACS2 runs with `-f BAM --nomodel`, so every
+read is extended to 200 bp (references/04-analysis.md).
 
 ### Step 6: Validate output quality
 
@@ -488,11 +531,11 @@ deeptools fingerprint. Commands are in `references/05-qc-metrics.md`.
 ```
 encode_log_derived_file(
   file_path="/data/chipseq/results/peaks/idr/chip_rep1_vs_chip_rep2.idr_peaks.txt",
-  source_accessions=["ENCFF001FQ1", "ENCFF002FQ2", "ENCFF003FQ3", "ENCFF004FQ4"],
-  description="IDR peaks from the ENCODE ChIP-seq pipeline skill, H3K27ac GM12878",
+  source_accessions=["ENCFF000AUB", "ENCFF000ASR", "ENCFF000ARK", "ENCFF000ARO"],
+  description="IDR peaks from the pipeline-chipseq workflow, H3K4me3 GM12878 (ENCSR000AKA, control ENCSR000AKJ)",
   file_type="idr_peaks",
   tool_used="pipeline-chipseq 1.0.0 (BWA 0.7.18, MACS2 2.2.9.1, IDR 2.0.4.2)",
-  parameters="--genome GRCh38 --peak_type narrow"
+  parameters="--genome GRCh38 --peak_type narrow --single_end"
 )
 ```
 
@@ -520,15 +563,15 @@ Expected output (one entry per experiment; fields abridged):
 {
   "results": [
     {
-      "accession": "ENCSR456LIV",
+      "accession": "ENCSR458WIH",
       "assay_title": "Histone ChIP-seq",
       "target": "H3K4me3",
-      "biosample_summary": "liver tissue male adult (54 years)",
+      "biosample_summary": "Homo sapiens liver tissue male adult (31 years)",
       "status": "released",
-      "assembly": ["GRCh38"]
+      "assembly": ["GRCh38", "hg19"]
     }
   ],
-  "total": 15,
+  "total": 12,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -538,13 +581,14 @@ Expected output (one entry per experiment; fields abridged):
 
 ### 2. Download FASTQ files for pipeline input
 
-`encode_download_files` takes *file* accessions, so list the files first:
+`encode_download_files` takes *file* accessions, so list the files first. ENCSR458WIH is
+unreplicated; its two FASTQs are single-end sequencing runs of replicate 1:
 
 ```
-encode_list_files(experiment_accession="ENCSR456LIV", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR458WIH", file_format="fastq")
 
 encode_download_files(
-  file_accessions=["ENCFF001REP1", "ENCFF002REP1"],
+  file_accessions=["ENCFF232HVV", "ENCFF858FGH"],
   download_dir="/data/chipseq/liver_h3k4me3"
 )
 ```
@@ -553,11 +597,11 @@ Expected output:
 ```json
 {
   "downloaded": [
-    {"accession": "ENCFF001REP1", "file_path": "/data/chipseq/liver_h3k4me3/ENCFF001REP1.fastq.gz", "file_size_human": "3.0 GB", "success": true, "md5_verified": true},
-    {"accession": "ENCFF002REP1", "file_path": "/data/chipseq/liver_h3k4me3/ENCFF002REP1.fastq.gz", "file_size_human": "3.1 GB", "success": true, "md5_verified": true}
+    {"accession": "ENCFF232HVV", "file_path": "/data/chipseq/liver_h3k4me3/ENCFF232HVV.fastq.gz", "file_size_human": "1.1 GB", "success": true, "md5_verified": true},
+    {"accession": "ENCFF858FGH", "file_path": "/data/chipseq/liver_h3k4me3/ENCFF858FGH.fastq.gz", "file_size_human": "1.4 GB", "success": true, "md5_verified": true}
   ],
   "errors": [],
-  "summary": {"total_requested": 2, "successful": 2, "failed": 0, "total_size_human": "6.1 GB"}
+  "summary": {"total_requested": 2, "successful": 2, "failed": 0, "total_size_human": "2.5 GB"}
 }
 ```
 
@@ -592,7 +636,7 @@ When reporting ChIP-seq pipeline results:
   peak calling, IDR, signal generation) with pass/fail indicators
 - **Key QC metrics from the run**: mapping rate and read counts (`samtools flagstat`,
   MultiQC), duplication rate (Picard `dup_metrics.txt`), FRiP
-  (`qc/<sample>.frip_mqc.tsv`, a fraction: >=0.01 meets the >=1% standard), peak counts
+  (`qc/<sample>.frip_mqc.tsv`, a fraction: >=0.01 meets the Landt 2012 >=1% guideline), peak counts
   per replicate, and the IDR peak count for each replicate pair. State plainly that
   NSC/RSC, NRF/PBC and the fingerprint plot were not computed unless the user ran the
   manual steps

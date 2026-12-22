@@ -2,7 +2,7 @@
 nextflow.enable.dsl=2
 
 // ============================================================================
-// ENCODE CUT&RUN Pipeline — FASTQ to Peaks and Signal Tracks
+// ENCODE Toolkit CUT&RUN pipeline — FASTQ to Peaks and Signal Tracks
 // Tools: Bowtie2, SEACR, MACS2, deepTools
 // ============================================================================
 
@@ -18,6 +18,7 @@ params.seacr_threshold = 0.01        // top fraction of signal kept when no --co
 params.control        = null         // IgG control BAM (filtered, deduplicated)
 params.peak_caller    = 'seacr'      // 'seacr', 'macs2', or 'both'
 params.macs2_gsize    = 'hs'         // MACS2 effective genome size ('hs', 'mm', or a number)
+params.adapter        = 'auto'       // 'auto' (Trim Galore detects it), 'illumina' (TruSeq), or 'nextera' (Tn5)
 params.skip_spikein   = false
 
 // ---- Processes ----
@@ -55,6 +56,10 @@ process TRIM_GALORE {
     path("*_fastqc.{html,zip}"), emit: fastqc
 
     script:
+    // CUT&RUN libraries are usually built with TruSeq adapters, CUT&Tag libraries with Nextera (Tn5)
+    // adapters. With 'auto' no adapter flag is passed and Trim Galore detects the adapter itself.
+    // --gzip keeps the output names *_val_{1,2}.fq.gz when the input FASTQs are not compressed.
+    def adapter_flag = params.adapter == 'auto' ? '' : "--${params.adapter}"
     """
     trim_galore \\
         --paired \\
@@ -62,7 +67,8 @@ process TRIM_GALORE {
         --phred33 \\
         --length 20 \\
         --cores ${task.cpus} \\
-        --nextera \\
+        ${adapter_flag} \\
+        --gzip \\
         --fastqc \\
         ${reads[0]} ${reads[1]}
     """
@@ -199,7 +205,7 @@ process COMPUTE_SCALE_FACTOR {
 
     # Scale every sample to the smallest non-zero spike-in count (factor = min / count).
     # A sample with no spike-in reads cannot be calibrated and is left unscaled (factor 1).
-    min_count=\$(awk -F'\\t' '\$2 > 0 {print \$2}' all_counts.txt | sort -n | head -1)
+    min_count=\$(awk -F'\\t' '\$2 > 0 && (m == "" || \$2 < m) {m = \$2} END {print m}' all_counts.txt)
     awk -F'\\t' -v min="\${min_count:-0}" 'BEGIN {OFS="\\t"} {
         factor = (\$2 > 0 && min > 0) ? min / \$2 : 1
         print \$1, \$2, factor
@@ -394,7 +400,7 @@ process MULTIQC {
 
     script:
     """
-    multiqc --title "ENCODE CUT&RUN Pipeline" --filename multiqc_report --force .
+    multiqc --title "ENCODE Toolkit CUT&RUN pipeline" --filename multiqc_report --force .
     """
 }
 
@@ -415,6 +421,15 @@ workflow {
     if (!(params.peak_caller in ['seacr', 'macs2', 'both'])) {
         error "Invalid --peak_caller '${params.peak_caller}': expected 'seacr', 'macs2', or 'both'"
     }
+    if (!(params.adapter in ['auto', 'illumina', 'nextera'])) {
+        error "Invalid --adapter '${params.adapter}': expected 'auto', 'illumina', or 'nextera'"
+    }
+    // SEACR reads any number of 1 or more as "keep every region", so a percentage typed
+    // where a fraction is expected (1 for 1%) would silently call nearly the whole genome.
+    def seacr_threshold = params.seacr_threshold.toString()
+    if (!(seacr_threshold.isNumber() && (seacr_threshold as Double) > 0 && (seacr_threshold as Double) < 1)) {
+        error "Invalid --seacr_threshold '${seacr_threshold}': expected a fraction between 0 and 1, e.g. 0.01 for the top 1%"
+    }
 
     def use_spikein = !params.skip_spikein && params.spikein_index
     def use_seacr   = params.peak_caller in ['seacr', 'both']
@@ -432,7 +447,15 @@ workflow {
     }
 
     // ---- Channels ----
-    ch_reads       = channel.fromFilePairs(params.reads, checkIfExists: true)
+    // size: -1 keeps a sample whose mate is missing or named differently, so it can be reported
+    // instead of being dropped without a message.
+    ch_reads       = channel.fromFilePairs(params.reads, checkIfExists: true, size: -1)
+        .map { sample_id, fastqs ->
+            if (fastqs.size() != 2) {
+                error "--reads: sample '${sample_id}' matched ${fastqs.size()} file(s), expected a pair (R1 and R2)"
+            }
+            [sample_id, fastqs]
+        }
     ch_bt2_index   = channel.fromPath("${params.bowtie2_index}*", checkIfExists: true).collect()
     ch_chrom_sizes = channel.fromPath(params.chrom_sizes, checkIfExists: true).collect()
     ch_blacklist   = channel.fromPath(params.blacklist, checkIfExists: true).collect()

@@ -116,13 +116,13 @@ total_peaks=$(wc -l < results/peaks/sample.seacr.stringent.bed)
 echo "Total peaks: $total_peaks"
 
 # Peak size distribution
-awk '{print $3-$2}' results/peaks/sample.seacr.stringent.bed | \
-    awk '{sum+=$1; n++; a[n]=$1} END {
-        asort(a);
-        print "Median peak size:", a[int(n/2)];
-        print "Mean peak size:", sum/n;
+awk '{print $3-$2}' results/peaks/sample.seacr.stringent.bed | sort -n | \
+    awk '{a[NR]=$1; sum+=$1} END {
+        median = (NR % 2) ? a[(NR+1)/2] : (a[NR/2] + a[NR/2+1]) / 2;
+        print "Median peak size:", median;
+        print "Mean peak size:", sum/NR;
         print "Min:", a[1];
-        print "Max:", a[n]
+        print "Max:", a[NR]
     }'
 ```
 

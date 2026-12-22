@@ -52,8 +52,8 @@ file, so MultiQC renders it as the section "Fraction of reads in peaks":
 | `reads_in_peaks` | Alignments of the final BAM overlapping a peak (`bedtools intersect -u`) |
 | `total_reads` | All alignments of the final BAM (`samtools view -c`) |
 
-FRiP here is a fraction, not a percentage: the ENCODE >=1% standard is >=0.01 in this
-file. Control libraries are not peak-called, so no `CONTROL_<name>.frip_mqc.tsv` is
+FRiP here is a fraction, not a percentage: the >=1% threshold of Landt et al. 2012 is
+>=0.01 in this file. Control libraries are not peak-called, so no `CONTROL_<name>.frip_mqc.tsv` is
 written.
 
 ## MultiQC Aggregated Report (workflow)
@@ -80,13 +80,13 @@ MACS2 output is not passed to MultiQC.
 | Metric | Tool | Threshold | Computed by the workflow? |
 |--------|------|-----------|---------------------------|
 | Total reads | FastQC, samtools flagstat | Record | yes |
-| Mapped reads | samtools flagstat | >=20M TF / >=45M histone | yes |
+| Usable fragments | samtools flagstat (`filtered/<sample>.final.flagstat.txt`) | >=20M TF and narrow histone / >=45M broad histone | yes |
 | Mapping rate | samtools flagstat | >80% | yes |
 | Duplication rate | Picard | <30% | yes |
 | IDR peaks | IDR | >20,000 (TF) | yes (narrow runs, one file per replicate pair) |
-| NRF | manual (see 03-filtering.md) | >=0.8 | no |
-| PBC1 | manual (see 03-filtering.md) | >=0.8 | no |
-| PBC2 | manual (see 03-filtering.md) | >=3 | no |
+| NRF | manual (see 03-filtering.md) | >0.9 | no |
+| PBC1 | manual (see 03-filtering.md) | >0.9 | no |
+| PBC2 | manual (see 03-filtering.md) | >10 | no |
 | NSC | phantompeakqualtools | >1.05 | no |
 | RSC | phantompeakqualtools | >0.8 | no |
 | FRiP | bedtools + samtools (`qc/<sample>.frip_mqc.tsv`) | >=0.01 (1%) | yes |
@@ -103,6 +103,7 @@ includes `phantompeakqualtools=1.2.2`.
 
 ```bash
 conda env create -f chipseq-env.yml && conda activate encode-chipseq
+mkdir -p tmp   # run_spp.R does not create its -tmpdir and fails if it is missing
 run_spp.R -c=results/filtered/sample.final.bam -savp=cc_plot.pdf -out=cc_scores.txt -tmpdir=tmp/
 # Output columns: filename, numReads, estFragLen, corr_estFragLen,
 #                 phantomPeak, corr_phantomPeak, argmin_corr, min_corr,

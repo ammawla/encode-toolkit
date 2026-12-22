@@ -1,6 +1,6 @@
 ---
 name: hic-pipeline
-description: Execute ENCODE Hi-C pipeline from FASTQ to contact matrices and loop calls using BWA, pairtools, Juicer, and HiCCUPS
+description: Run an ENCODE-standard Hi-C workflow (an independent Nextflow implementation, not the ENCODE DCC pipeline) from FASTQ to contact matrices and loop calls using BWA, pairtools, Juicer, and HiCCUPS
 ---
 
 # Hi-C Pipeline Agent
@@ -29,6 +29,6 @@ TAD calling, A/B compartments and cooltools output are not part of this workflow
 - BEDPE: HiCCUPS chromatin loop calls
 
 ## Tools
-Use `encode_search_experiments` with assay_title="Hi-C" (also "intact Hi-C", "in situ Hi-C", "Micro-C") to find data.
+Use `encode_search_experiments` with assay_title="intact Hi-C" (also "in situ Hi-C", "dilution Hi-C", "Hi-C", "capture Hi-C") to find data. ENCODE has no Micro-C experiments; the workflow can still process a user's own Micro-C FASTQs.
 
 Refer to the pipeline-hic skill for full Nextflow implementation.

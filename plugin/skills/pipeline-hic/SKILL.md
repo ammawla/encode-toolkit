@@ -1,6 +1,6 @@
 ---
 name: pipeline-hic
-description: "Execute ENCODE Hi-C pipeline from FASTQ to contact matrices and loop calls. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing Hi-C data, generating contact matrices, or calling loops. Trigger on: Hi-C pipeline, chromatin conformation, contact matrix, loop calling, TAD detection, Juicer, HiCCUPS, 3D genome."
+description: "Run an ENCODE-standard Hi-C workflow (an independent Nextflow implementation, not the ENCODE DCC pipeline) from FASTQ to contact matrices and loop calls. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing Hi-C data, generating contact matrices, or calling loops. Trigger on: Hi-C pipeline, chromatin conformation, contact matrix, loop calling, Juicer, HiCCUPS, 3D genome."
 ---
 
 # ENCODE Hi-C Pipeline: FASTQ to Contact Matrices and Loops
@@ -8,11 +8,12 @@ description: "Execute ENCODE Hi-C pipeline from FASTQ to contact matrices and lo
 ## When to Use
 
 - User wants to run a Hi-C processing pipeline from FASTQ to contact matrices and loop calls
-- User asks about "Hi-C pipeline", "contact matrix", "loop calling", "Juicer", "HiCCUPS", or "TAD detection"
+- User asks about "Hi-C pipeline", "contact matrix", "loop calling", "Juicer", or "HiCCUPS"
 - User needs to process Hi-C data for 3D genome structure analysis
 - Example queries: "process my Hi-C FASTQs", "generate contact matrices from Hi-C", "call chromatin loops with HiCCUPS"
 
-Execute the ENCODE Hi-C pipeline for chromatin conformation capture data,
+Run an ENCODE-standard Hi-C workflow (an independent Nextflow implementation, not
+the ENCODE DCC pipeline) for chromatin conformation capture data,
 producing multi-resolution contact matrices and loop calls.
 
 ## Pipeline Overview
@@ -40,7 +41,7 @@ skill) or a separate install.
 ### ENCODE Repository
 
 - **GitHub**: `ENCODE-DCC/hic-pipeline`
-- **Container**: built from `scripts/Dockerfile` in this skill (`docker build -t encode-toolkit/pipeline-hic:1.0.0 scripts/`); override with `--container`
+- **Container**: built from `scripts/Dockerfile` in this skill (`docker build -t encode-toolkit/pipeline-hic:1.0.0 scripts/`); override with `--container`. The image is pinned to `linux/amd64`; on an arm64 host it runs under emulation.
 - **WDL**: Available for Cromwell execution
 - **This skill**: Nextflow DSL2 reimplementation for portability
 
@@ -57,7 +58,7 @@ workflow runs.
 | cooler | 0.9.3 | .cool/.mcool generation | Abdennur & Mirny 2020 |
 | samtools | 1.19 | BAM operations | Li et al. 2009 |
 | FastQC | 0.12.1 | Read quality | Andrews (Babraham) |
-| MultiQC | 1.21 | Aggregated QC | Ewels et al. 2016 |
+| MultiQC | 1.21 | FastQC report (1.21 has no pairtools module) | Ewels et al. 2016 |
 
 The conda alternative (`hic-env.yml`) ships no juicer_tools jar, only a JRE, so
 `.hic` generation and HiCCUPS are unavailable on that route; conversely it
@@ -81,7 +82,8 @@ provides cooltools and bedtools, which the container image does not.
    other genomically labeled arrays" (Bioinformatics)
    DOI: 10.1093/bioinformatics/btz540
 
-5. **Amemiya et al. 2019** - "The ENCODE Blacklist" (Scientific Reports, ~1,372 citations)
+5. **Amemiya et al. 2019** - "The ENCODE Blacklist" (Scientific Reports, ~1,372 citations;
+   not applied by this workflow)
    DOI: 10.1038/s41598-019-45839-z
 
 ## Execution
@@ -152,8 +154,10 @@ error if it or the project/queue is missing.
 
 The RAM column is each step's first-attempt request. Every process asks for that
 much memory per attempt, so a task killed for exceeding it is retried with more
-(at most two retries, capped by `--max_memory`). Failures with any other exit
-status stop the run.
+(at most two retries, capped by `--max_memory`). The two Java steps (Juicer pre
+and HiCCUPS) give the heap 85% of the request and kill the JVM when the heap
+runs out, so they are retried the same way with a larger heap. Failures with
+any other exit status stop the run.
 
 ## Pipeline Parameters
 
@@ -166,7 +170,7 @@ status stop the run.
 | `--resolutions` | `1000,5000,10000,25000,50000,100000,250000,500000,1000000` | Matrix resolutions for `juicer_tools pre` and `cooler zoomify`: a comma-separated list of positive integers. The smallest value is the cooler base bin, and every other value must be a multiple of it; the workflow stops with an error otherwise |
 | `--hiccups_resolutions` | `5000,10000,25000` | Resolutions HiCCUPS calls loops at. Only 5000, 10000 and 25000 are accepted, and each must also be listed in `--resolutions`; the workflow stops with an error otherwise. Peak width (`-p`), window width (`-i`), merge radius (`-d`) and FDR (`-f`) follow Juicer's published per-resolution defaults, one value per resolution |
 | `--min_mapq` | `30` | Minimum MAPQ passed to `pairtools parse` |
-| `--hiccups_gpu` | `false` | Run HiCCUPS on an NVIDIA GPU. By default the CPU mode is used, which only searches within 8 Mb of the diagonal |
+| `--hiccups_gpu` | `false` | Run HiCCUPS without `--cpu`, in its GPU mode. The shipped image has no CUDA runtime, so this needs a CUDA-enabled image you build and pass with `--container`, plus GPU passthrough you add to the config (`--gpus all` in `docker.runOptions`, or `singularity.runOptions = '--nv'`); with the shipped image HiCCUPS stops with exit code 26 ("GPU/CUDA Installation Not Detected"). By default the CPU mode is used, which only searches within 8 Mb of the diagonal |
 | `--assembly` | `hg38` | Assembly name recorded in the `.mcool` metadata (`cooler cload --assembly`). The `.hic` file is built from the chrom.sizes file only |
 
 ### Infrastructure parameters (`nextflow.config`)
@@ -198,19 +202,19 @@ results/
     {sample}.hic                  # Juicer .hic file (primary output)
     {sample}.mcool                # Cooler multi-resolution matrix
   loops/
-    {sample}.hiccups_loops.bedpe  # HiCCUPS merged_loops.bedpe, renamed
+    {sample}.hiccups_loops.bedpe  # HiCCUPS merged_loops.bedpe, renamed (empty if no loops)
   qc/
     {sample}.contact_stats.txt    # pairtools stats on the selected UU pairs
   multiqc/
-    multiqc_report.html
+    multiqc_report.html           # FastQC only: MultiQC 1.21 has no pairtools module
   pipeline_info/
     timeline.html
     report.html
     trace.txt
 ```
 
-The UU-selected pairs file and the `pairtools stats` run on it are intermediate:
-only `qc/{sample}.contact_stats.txt` is published, not the selected pairs.
+The UU-selected pairs file is intermediate and is not published;
+`qc/{sample}.contact_stats.txt` holds the `pairtools stats` output for it.
 
 ### .hic File Format
 
@@ -275,7 +279,10 @@ The restriction enzyme determines fragment size and resolution:
 - **MboI/DpnII** (GATC): 4-cutter, ~256 bp average fragment -- higher resolution
 - **HindIII** (AAGCTT): 6-cutter, ~4 kb average fragment -- lower resolution
 - **Arima** (proprietary): Two enzymes, ~160 bp average -- highest resolution
-- Always verify which enzyme was used before interpreting resolution
+- **intact Hi-C** (most current ENCODE Hi-C) cuts with micrococcal nuclease or DNase I
+  rather than a restriction enzyme; ENCODE's in situ Hi-C is mostly MboI, some HindIII
+- Always verify which enzyme was used before interpreting resolution (the library's
+  fragmentation method on its encodeproject.org page)
 - The workflow itself is enzyme-agnostic: pairtools works at read-pair level and the `.hic`
   file is built without a restriction-site file, so there is no enzyme parameter to set
 
@@ -289,7 +296,9 @@ Different normalization methods yield different results:
 ### Resolution Depends on Depth
 Do not call features at resolutions unsupported by sequencing depth:
 - Calling 1 kb loops from 100M contacts will produce noise
-- Check the Juicer resolution QC to determine achievable resolution
+- Estimate the achievable resolution from the valid (UU) pair count with the table above;
+  the workflow computes no map-resolution metric (Juicer's `calculate_map_resolution.sh`
+  is not run)
 - HiCCUPS runs at the resolutions in `--hiccups_resolutions` (default 5 kb, 10 kb
   and 25 kb); each of them must also be listed in `--resolutions`, because HiCCUPS
   reads them out of the `.hic` file
@@ -308,9 +317,9 @@ After pipeline completion, log all outputs:
 
 ```python
 encode_log_derived_file(
-    file_path="/results/matrices/sample1.hic",
-    source_accessions=["ENCSR...", "ENCFF..."],
-    description="Hi-C contact matrix from ENCODE Hi-C pipeline",
+    file_path="/results/matrices/ENCSR742SAT.hic",
+    source_accessions=["ENCSR742SAT", "ENCFF931LZN", "ENCFF377VFH"],
+    description="Hi-C contact matrix from the pipeline-hic skill",
     file_type="hic",
     tool_used="BWA 0.7.18 + pairtools 1.1.2 + Juicer 2.20.00",
     parameters="--min_mapq 30, UU pairs only, KR/VC/VC_SQRT normalization, resolutions 1kb-1Mb"
@@ -329,22 +338,30 @@ Detailed step-by-step documentation is provided in the `references/` directory:
 
 ## Walkthrough: Processing ENCODE Hi-C from FASTQ to Contact Maps and Loops
 
-**Goal**: Process raw Hi-C FASTQ files through the ENCODE pipeline to generate contact matrices and chromatin loop calls.
+**Goal**: Process raw Hi-C FASTQ files through this workflow to generate contact matrices and chromatin loop calls.
 **Context**: Hi-C captures 3D chromatin organization. The pipeline uses BWA for chimeric read alignment, pairtools for pair processing, and Juicer/HiCCUPS for loop calling.
 
 ### Step 1: Find Hi-C experiment
 
+ENCODE files Hi-C under several assay titles: "intact Hi-C" (366 released
+experiments, the bulk of the current data), "in situ Hi-C" (129), "dilution Hi-C",
+"Hi-C" and "capture Hi-C" (a handful each). This workflow needs paired-end reads,
+and most "intact Hi-C" experiments, every tissue one among them, have single-ended
+FASTQs, so check `run_type` on the file's portal page first. This walkthrough uses
+an in situ Hi-C experiment with one read pair:
+
 ```
-encode_get_experiment(accession="ENCSR000AKA")
+encode_get_experiment(accession="ENCSR742SAT")
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR000AKA",
-  "assay_title": "Hi-C",
-  "biosample_summary": "GM12878",
-  "bio_replicate_count": 2,
+  "accession": "ENCSR742SAT",
+  "assay_title": "in situ Hi-C",
+  "biosample_summary": "Homo sapiens GM12878",
+  "bio_replicate_count": 1,
+  "assembly": ["GRCh38", "hg19"],
   "status": "released"
 }
 ```
@@ -352,18 +369,24 @@ Expected output:
 ### Step 2: List FASTQ files
 
 ```
-encode_list_files(experiment_accession="ENCSR000AKA", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR742SAT", file_format="fastq")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (file fields abridged):
 ```json
-[
-  {"accession": "ENCFF500HI1", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "34.2 GB", "status": "released"},
-  {"accession": "ENCFF501HI2", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "35.2 GB", "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF931LZN", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "5.8 GB", "status": "released"},
+    {"accession": "ENCFF377VFH", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "5.9 GB", "status": "released"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 **Interpretation**: Hi-C paired-end reads represent chimeric ligation junctions. Each read pair captures a 3D contact.
+This library was cut with MboI and sequenced 101 bp paired-end.
 
 ### Step 3: Name the files so a read-pair glob can find them
 
@@ -375,21 +398,30 @@ files into the shape the glob expects:
 
 ```bash
 mkdir -p fastq
-ln -s "$PWD/ENCFF500HI1.fastq.gz" fastq/ENCSR000AKA_R1.fastq.gz
-ln -s "$PWD/ENCFF501HI2.fastq.gz" fastq/ENCSR000AKA_R2.fastq.gz
+ln -s "$PWD/ENCFF931LZN.fastq.gz" fastq/ENCSR742SAT_R1.fastq.gz   # paired_end 1
+ln -s "$PWD/ENCFF377VFH.fastq.gz" fastq/ENCSR742SAT_R2.fastq.gz   # paired_end 2
 ```
+
+Every file pair the glob matches is processed as its own sample. When a replicate
+was sequenced on several lanes (several R1/R2 pairs), concatenate the R1 files and
+the R2 files in the same order (`cat` works on gzip files) before linking, or they
+are processed as separate samples.
 
 ### Step 4: Run the Hi-C pipeline
 
 ```bash
 nextflow run scripts/main.nf \
   -profile local \
-  --reads 'fastq/ENCSR000AKA_R{1,2}.fastq.gz' \
+  --reads 'fastq/*_R{1,2}.fastq.gz' \
   --bwa_index '/ref/bwa_index/GRCh38.fa' \
   --chrom_sizes '/ref/hg38.chrom.sizes' \
   --outdir results/ \
   -resume
 ```
+
+The sample name is the part of the file name before `_R1`/`_R2` (here
+`ENCSR742SAT`), and every output is named after it, for example
+`matrices/ENCSR742SAT.hic`.
 
 Key pipeline steps:
 1. FastQC on the raw reads
@@ -407,10 +439,14 @@ Use the QC threshold table above with `pairs/{sample}.parse_stats.txt`,
 
 ### Step 6: Identify significant loops
 
-Download loop calls for downstream analysis:
+The workflow's calls are in `loops/{sample}.hiccups_loops.bedpe`. To compare them
+with ENCODE's own loop calls for the same experiment:
 ```
-encode_list_files(experiment_accession="ENCSR000AKA", file_format="bedpe", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR742SAT", file_format="bedpe", output_type="loops", assembly="GRCh38")
 ```
+
+This returns two GRCh38 loop files, ENCFF560LOS (the preferred default) and
+ENCFF573WFI.
 
 ### Integration with downstream skills
 - Loop calls (BEDPE) feed into -> **hic-aggregation** for cross-tissue loop catalog
@@ -424,48 +460,55 @@ encode_list_files(experiment_accession="ENCSR000AKA", file_format="bedpe", assem
 
 ```
 encode_search_experiments(
-  assay_title="Hi-C",
+  assay_title="intact Hi-C",
   organ="heart"
 )
 ```
 
-Expected output:
+ENCODE's heart Hi-C is all "intact Hi-C"; the plain assay title "Hi-C" matches only
+the six experiments filed under that exact title, none of them heart.
+
+Expected output (first result shown, fields abridged):
 ```json
 {
   "results": [
     {
-      "accession": "ENCSR654HRT",
-      "assay_title": "Hi-C",
-      "biosample_summary": "heart left ventricle tissue male adult (51 years)",
+      "accession": "ENCSR967VFA",
+      "assay_title": "intact Hi-C",
+      "biosample_summary": "Homo sapiens heart left ventricle tissue male adult (43 years)",
       "status": "released"
     }
   ],
-  "total": 4,
+  "total": 32,
   "limit": 25,
   "offset": 0,
-  "has_more": false,
-  "next_offset": null
+  "has_more": true,
+  "next_offset": 25
 }
 ```
 
 ### 2. Get experiment details for pipeline configuration
 
 ```
-encode_get_experiment(accession="ENCSR654HRT")
+encode_get_experiment(accession="ENCSR967VFA")
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR654HRT",
-  "assay_title": "Hi-C",
-  "bio_replicate_count": 2,
-  "biosample_summary": "heart left ventricle tissue male adult (51 years)",
+  "accession": "ENCSR967VFA",
+  "assay_title": "intact Hi-C",
+  "bio_replicate_count": 1,
+  "biosample_summary": "Homo sapiens heart left ventricle tissue male adult (43 years)",
   "assembly": ["GRCh38"],
   "audit_error_count": 0,
-  "audit_warning_count": 1
+  "audit_warning_count": 0
 }
 ```
+
+Its two FASTQs (one per technical replicate) are single-ended reads, so they do not
+fit this workflow's `{1,2}` read-pair glob; ENCODE's processed `.hic`, loop and
+contact-domain files for it can be used directly instead.
 
 ## Integration
 
@@ -495,7 +538,7 @@ When reporting Hi-C pipeline results:
 - **Valid pair count**: Report the UU pair count and its fraction of all parsed pairs from `pairs/{sample}.parse_stats.txt`. UU is the only pair type this workflow carries forward
 - **Cis/trans ratio**: Report the cis/trans contact ratio (>1.5 pass) and long-range cis fraction (>20kb, >40% expected) from `qc/{sample}.contact_stats.txt`. These are the primary Hi-C quality indicators
 - **Contact matrix resolution**: Report the achievable resolution based on sequencing depth (e.g., "500M valid pairs supports 5kb resolution") and list the `--resolutions` actually generated
-- **Loop counts**: Report the number of loops in `loops/{sample}.hiccups_loops.bedpe` (the file starts with a `#chr1 ...` header line, so exclude it from the count). HiCCUPS searches the resolutions in `--hiccups_resolutions` (default 5 kb, 10 kb and 25 kb) and merges them into that single file; per-resolution files stay in the Nextflow work directory
+- **Loop counts**: Report the number of loops in `loops/{sample}.hiccups_loops.bedpe` (the file starts with two `#` lines, the `#chr1 ...` column header and `# juicer_tools version 2.20.00`, so count the other lines: `grep -vc '^#'`; an empty file means no loop passed the FDR). HiCCUPS searches the resolutions in `--hiccups_resolutions` (default 5 kb, 10 kb and 25 kb) and merges them into that single file; per-resolution files stay in the Nextflow work directory
 - **Matrix paths**: Provide paths to the .hic file (Juicebox-compatible) and .mcool file (cooler/HiGlass-compatible)
 - **Key QC metrics**: Present library complexity (unique/total >0.7, from `pairs/{sample}.dedup_stats.txt`) and the pair-type breakdown from `pairs/{sample}.parse_stats.txt` in a summary table
 - **Normalization**: Note that `.hic` carries KR, VC and VC_SQRT vectors (HiCCUPS uses KR) and the `.mcool` is ICE-balanced by `cooler zoomify --balance`

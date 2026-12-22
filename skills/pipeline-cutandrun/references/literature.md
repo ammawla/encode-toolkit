@@ -47,7 +47,7 @@
 
 - **Citation:** Meers MP, Tenenbaum D, Henikoff S. Peak calling by Sparse Enrichment Analysis for CUT&RUN chromatin profiling. Epigenetics & Chromatin, 12(1):42, 2019.
 - **DOI:** [10.1186/s13072-019-0287-4](https://doi.org/10.1186/s13072-019-0287-4)
-- **PMID:** 31300027 | **PMC:** PMC6626385
+- **PMID:** 31300027 | **PMC:** PMC6624997
 - **Citations:** ~800
 - **Key findings:** Introduced SEACR (Sparse Enrichment Analysis for CUT&RUN), a peak caller specifically designed for the sparse, low-background signal profile of CUT&RUN data. Unlike MACS2 (which models background as a Poisson distribution), SEACR uses the empirical distribution of signal in control (IgG) or target data to identify enriched regions without parametric assumptions. Offers two modes: stringent (peaks must exceed both the global threshold and a local enrichment test) and relaxed (global threshold only). When no IgG control is available, SEACR uses the top 1% of target signal as a threshold. Benchmarking showed SEACR produces fewer false positives than MACS2 on CUT&RUN data, particularly in regions with low but genuine enrichment.
 
@@ -59,11 +59,11 @@
 
 ### Nordin et al. 2023 — CUT&RUN suspect list
 
-- **Citation:** Nordin A, Zambanini G, Pagella P, Bhatt DK, Bjork P, Nilsson J, Mead P, Boyle AP. The CUT&RUN suspect list of problematic regions of the genome. Genome Biology, 24:185, 2023.
-- **DOI:** [10.1186/s13059-023-02960-3](https://doi.org/10.1186/s13059-023-02960-3)
-- **PMID:** 37580722 | **PMC:** PMC10424377
+- **Citation:** Nordin A, Zambanini G, Pagella P, Cantù C. The CUT&RUN suspect list of problematic regions of the genome. Genome Biology, 24(1):185, 2023.
+- **DOI:** [10.1186/s13059-023-03027-3](https://doi.org/10.1186/s13059-023-03027-3)
+- **PMID:** 37563719 | **PMC:** PMC10416431
 - **Citations:** ~50
-- **Key findings:** Identified genomic regions that produce artifactual signal in CUT&RUN and CUT&Tag experiments, distinct from the standard ENCODE blacklist. These "suspect" regions include areas with high MNase/Tn5 accessibility, specific repeat families, and regions prone to antibody-independent cleavage. The suspect list should be applied in addition to the ENCODE blacklist v2 (Amemiya et al. 2019) when filtering CUT&RUN/CUT&Tag peaks. Without suspect list filtering, up to 20% of called peaks may be artifacts, particularly for targets with moderate enrichment. This workflow applies only the single BED given as `--blacklist`, to the BAM; pass a merged blacklist + suspect list there, or filter the peaks manually.
+- **Key findings:** Identified genomic regions that produce artifactual signal in CUT&RUN and CUT&Tag experiments, distinct from the standard ENCODE blacklist. These "suspect" regions include areas with high MNase/Tn5 accessibility, specific repeat families, and regions prone to antibody-independent cleavage. The suspect list should be applied in addition to the ENCODE blacklist v2 (Amemiya et al. 2019) when filtering CUT&RUN/CUT&Tag peaks. The lists capture more than 80% of the peaks called in negative-control (no-antibody) experiments. This workflow applies only the single BED given as `--blacklist`, to the BAM; pass a merged blacklist + suspect list there, or filter the peaks manually.
 
 ---
 
@@ -71,7 +71,7 @@
 
 - **Citation:** Meers MP, Bryson TD, Henikoff JG, Henikoff S. Improved CUT&RUN chromatin profiling tools. eLife, 8:e46314, 2019.
 - **DOI:** [10.7554/eLife.46314](https://doi.org/10.7554/eLife.46314)
-- **PMID:** 31232687 | **PMC:** PMC6632061
+- **PMID:** 31232687 | **PMC:** PMC6598765
 - **Citations:** ~400
 - **Key findings:** Established the spike-in calibration framework for quantitative CUT&RUN. E. coli DNA carried over from pA-MNase production provides an internal standard: the ratio of spike-in reads between samples inversely correlates with target enrichment efficiency. Scale factors computed from spike-in counts enable quantitative comparison of signal intensity across samples and conditions. Demonstrated that spike-in normalization is essential for detecting global changes in histone modifications (e.g., drug treatments that globally increase or decrease a mark), which would be invisible with standard library-size normalization. This calibration approach is implemented in the pipeline's spike-in normalization step.
 
@@ -93,7 +93,7 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Zhang et al. 2008 — MACS2
 
 - **DOI:** [10.1186/gb-2008-9-9-r137](https://doi.org/10.1186/gb-2008-9-9-r137) | **PMID:** 18798982 | **Citations:** ~7,000
-- **CUT&RUN role:** Alternative peak caller for CUT&RUN data. MACS2 can be used instead of or alongside SEACR, but tends to overcall peaks due to CUT&RUN's low background. When using MACS2 on CUT&RUN data, use --nomodel and set appropriate --shift/--extsize parameters. Useful for comparison with ChIP-seq results processed with the same peak caller.
+- **CUT&RUN role:** Alternative peak caller for CUT&RUN data. MACS2 can be used instead of or alongside SEACR, but tends to overcall peaks due to CUT&RUN's low background. The workflow runs it with -f BAMPE --nomodel, so fragments come from the read pairs and --shift/--extsize do not apply; those matter only for single-end input. Useful for comparison with ChIP-seq results processed with the same peak caller.
 
 ---
 
@@ -107,7 +107,7 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Broad Institute — Picard MarkDuplicates
 
 - **URL:** [https://broadinstitute.github.io/picard/](https://broadinstitute.github.io/picard/)
-- **CUT&RUN role:** PCR duplicate marking. CUT&RUN typically has lower duplication rates than ChIP-seq because it requires less input material and fewer PCR cycles. Duplication rates >20% suggest overamplification.
+- **CUT&RUN role:** PCR duplicate marking. Low-input CUT&RUN libraries can show higher duplication than ChIP-seq. Below 20% is good, 20-40% is a warning, and above 40% suggests over-amplification (the QC table in `SKILL.md`).
 
 ---
 
@@ -121,7 +121,7 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Ramírez et al. 2016 — deepTools2
 
 - **DOI:** [10.1093/nar/gkw257](https://doi.org/10.1093/nar/gkw257) | **PMID:** 27079975 | **Citations:** ~6,100
-- **CUT&RUN role:** Generates spike-in normalized signal tracks (bigWig) using bamCoverage with the --scaleFactor parameter computed from spike-in read counts. Also used for fingerprint plots and heatmaps.
+- **CUT&RUN role:** Generates spike-in normalized signal tracks (bigWig) using bamCoverage with the --scaleFactor parameter computed from spike-in read counts. Fingerprint plots and heatmaps (plotFingerprint, computeMatrix) are manual follow-up steps; the workflow does not run them.
 
 ---
 
@@ -135,7 +135,7 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Ewels et al. 2016 — MultiQC
 
 - **DOI:** [10.1093/bioinformatics/btw354](https://doi.org/10.1093/bioinformatics/btw354) | **PMID:** 27312411 | **Citations:** ~6,800
-- **CUT&RUN role:** Aggregates QC metrics from FastQC, Bowtie2, Picard, SEACR, and spike-in statistics into a unified HTML report.
+- **CUT&RUN role:** Aggregates FastQC, Trim Galore/Cutadapt, Bowtie2, Picard MarkDuplicates, samtools flagstat and the FRiP table (`frip_mqc.tsv`) into one HTML report. SEACR peaks and spike-in scale factors are not included.
 
 ---
 

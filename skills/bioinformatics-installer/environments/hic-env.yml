@@ -12,8 +12,9 @@ dependencies:
   - bwa==0.7.18
   # Contact pair processing
   - pairtools==1.1.2
-  # Contact matrix storage and balancing
+  # Contact matrix storage and balancing. cooler 0.9.3 uses np.unicode_, which NumPy 2 removed.
   - cooler==0.9.3
+  - numpy==1.26.4
   # BAM processing
   - samtools==1.19
   # Interval operations
@@ -25,12 +26,11 @@ dependencies:
   - multiqc==1.21
   # Java runtime for Juicer
   - openjdk=17
-  # Python Hi-C packages
-  - pip
-  - pip:
-    - cooltools
-    - hic-straw
-    - pyGenomeTracks
+  # Python Hi-C packages, from bioconda: cooltools and hic-straw have no PyPI wheel for
+  # Python 3.10, so pip would have to compile them (hic-straw also needs the libcurl headers)
+  - cooltools
+  - hic-straw
+  - pygenometracks
   # Utilities
   - pigz
   - pbgzip

@@ -29,11 +29,12 @@ READS="$WORK/fq/*_R{1,2}.fastq.gz"
 REF="$WORK/ref"
 failures=0
 
-preview() {   # preview <pipeline> <label> <expected: pass|fail|error text> [nextflow args...]
-    # Any expectation other than pass or fail is text the run must fail with.
+preview() {   # preview <pipeline> <label> <expected: pass|error text> [nextflow args...]
+    # Any expectation other than pass is text the run must fail with, so a failure for an
+    # unrelated reason (a bad fixture, a compile error, another check) does not count.
     local pipeline=$1 label=$2 expected=$3 message=""; shift 3
     local scripts="$SKILLS_DIR/pipeline-$pipeline/scripts" status=pass
-    if [ "$expected" != pass ] && [ "$expected" != fail ]; then message=$expected; expected=fail; fi
+    if [ "$expected" != pass ]; then message=$expected; expected=fail; fi
     (cd "$WORK" && nextflow -q run "$scripts/main.nf" -c "$scripts/nextflow.config" -preview \
         --outdir "$WORK/out" "$@" > "$WORK/log.txt" 2>&1) || status=fail
     if [ -n "$message" ] && ! grep -qF -- "$message" "$WORK/log.txt"; then status="fail without '$message'"; fi
@@ -58,8 +59,8 @@ done
 
 echo "== nextflow run -preview =="
 preview atacseq "defaults" pass --reads "$READS" --blacklist "$REF/blacklist.bed"
-preview atacseq "unsupported genome is rejected" fail --reads "$READS" --genome hg19
-preview atacseq "single-end input is rejected" fail --reads "$READS" --blacklist "$REF/blacklist.bed" --single_end
+preview atacseq "unsupported genome is rejected" "Unsupported --genome 'hg19'" --reads "$READS" --genome hg19
+preview atacseq "single-end input is rejected" "needs paired-end reads" --reads "$READS" --blacklist "$REF/blacklist.bed" --single_end
 preview atacseq "explicit --bowtie2_index" pass --reads "$READS" --blacklist "$REF/blacklist.bed" \
     --bowtie2_index "$WORK/GRCh38_bowtie2_index"
 preview chipseq "samples with control" pass --reads "$READS" --control "$WORK/ctl/*_R{1,2}.fastq.gz" \
@@ -72,14 +73,14 @@ CUTANDRUN=(--reads "$READS" --bowtie2_index "$REF/genome" --chrom_sizes "$REF/ch
 preview cutandrun "minimal" pass "${CUTANDRUN[@]}"
 preview cutandrun "control + spike-in + both callers" pass "${CUTANDRUN[@]}" --spikein_index "$REF/spike" \
     --control "$REF/control.bam" --peak_caller both --seacr_mode both
-preview cutandrun "invalid --seacr_mode is rejected" fail "${CUTANDRUN[@]}" --seacr_mode bogus
+preview cutandrun "invalid --seacr_mode is rejected" "Invalid --seacr_mode 'bogus'" "${CUTANDRUN[@]}" --seacr_mode bogus
 DNASE=(--reads "$READS" --bwa_index "$REF/genome.fa" --chrom_sizes "$REF/chrom.sizes" --blacklist "$REF/blacklist.bed")
 preview dnaseseq "center sites + mappable + footprinting" pass "${DNASE[@]}" --hotspot_center_sites "$REF/center_sites.starch" \
     --hotspot_mappable "$REF/mappable.bed" --rgt_data "$REF/rgtdata"
 preview dnaseseq "skip footprinting needs no RGT data" pass "${DNASE[@]}" --hotspot_center_sites "$REF/center_sites.starch" \
     --skip_footprint
-preview dnaseseq "footprinting without --rgt_data is rejected" fail "${DNASE[@]}" --hotspot_center_sites "$REF/center_sites.starch"
-preview dnaseseq "missing center sites is rejected" fail "${DNASE[@]}" --skip_footprint
+preview dnaseseq "footprinting without --rgt_data is rejected" "Footprinting needs --rgt_data" "${DNASE[@]}" --hotspot_center_sites "$REF/center_sites.starch"
+preview dnaseseq "missing center sites is rejected" "Missing required parameter: --hotspot_center_sites" "${DNASE[@]}" --skip_footprint
 HIC=(--reads "$READS" --bwa_index "$REF/genome.fa" --chrom_sizes "$REF/chrom.sizes")
 preview hic "defaults" pass "${HIC[@]}"
 preview hic "custom resolutions, loops at 10 kb only" pass "${HIC[@]}" --resolutions 10000,50000,100000 \

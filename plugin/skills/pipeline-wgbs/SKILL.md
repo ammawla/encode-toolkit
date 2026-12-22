@@ -29,10 +29,12 @@ match pairs.
 
 ### ENCODE Repository
 
-- **GitHub**: `ENCODE-DCC/dna-me-pipeline`
+- **GitHub**: `ENCODE-DCC/wgbs-pipeline` is ENCODE's current (ENCODE4) WGBS pipeline: gemBS for
+  alignment and methylation extraction, written in WDL and run with Caper/Cromwell. The ENCODE3
+  pipeline, `ENCODE-DCC/dna-me-pipeline`, aligned with Bismark and ran on DNAnexus
 - **Container**: built from `scripts/Dockerfile` in this skill (`docker build -t encode-toolkit/pipeline-wgbs:1.0.0 scripts/`); override with `--container`
-- **WDL**: Available for Cromwell execution
-- **This skill**: Nextflow DSL2 reimplementation for portability
+- **This skill**: a Nextflow DSL2 workflow built on Bismark and MethylDackel. It is neither
+  ENCODE pipeline, so its calls will not match ENCODE's processed files exactly
 
 ## Core Tools and Versions
 
@@ -65,7 +67,7 @@ bedtools, which is not in the image.
 
 3. **Schultz et al. 2015** - "Human body epigenome maps reveal noncanonical DNA
    methylation variation" (Nature, ~1,500 citations)
-   DOI: 10.1038/nature14248
+   DOI: 10.1038/nature14465
 
 4. **Pedersen et al. 2014** - "Fast and accurate alignment of long bisulfite-seq reads"
    arXiv:1401.1129 (bwa-meth)
@@ -78,7 +80,11 @@ bedtools, which is not in the image.
 `--reads` and `--genome_dir` are both required; the workflow stops before the first task
 if either is missing. `--genome_dir` is a Bismark genome folder — the output of
 `bismark_genome_preparation`, which must still contain the genome `.fa`, because
-MethylDackel reads it from there.
+MethylDackel reads it from there. The folder must hold exactly one `*.fa`, and the workflow
+stops if it holds none or several: MethylDackel takes a single FASTA and would silently skip
+the contigs of the others. If the genome was prepared from one FASTA per chromosome, or a
+spike-in `.fa` sits next to the genome, pass the whole-genome FASTA with `--genome_fasta`.
+The workflow indexes the FASTA itself (`samtools faidx`), so the folder can be read-only.
 
 ### Quick Start (local, Docker)
 
@@ -138,6 +144,7 @@ project/queue is missing.
 | Bismark align | 8 | 48 GB | 8-16 hours |
 | Deduplication | 2 | 16 GB | 1-2 hours |
 | Sort + index | 4 | 8 GB | 1-2 hours |
+| Genome FASTA index (`samtools faidx`, once per run) | 1 | 2 GB | minutes |
 | MethylDackel (mbias, extract) | 2, 4 | 8 GB | 1-2 hours |
 | **Total** | **8** | **48 GB** | **12-24 hours** |
 
@@ -153,7 +160,8 @@ codes 130-145 and 104 (killed for exceeding a limit); any other failure stops th
 | Parameter | Default | Description |
 |-----------|---------|-------------|
 | `--reads` | required | Glob matching the paired FASTQ files, e.g. `'/data/fastq/*_R{1,2}.fastq.gz'`. Quote it |
-| `--genome_dir` | required | Bismark genome folder (`bismark_genome_preparation` output, including the genome `.fa`) |
+| `--genome_dir` | required | Bismark genome folder (`bismark_genome_preparation` output, including the genome `.fa`; exactly one `*.fa` unless `--genome_fasta` is given) |
+| `--genome_fasta` | the one `*.fa` in `--genome_dir` | Genome FASTA MethylDackel reads. Must be the genome Bismark was prepared from |
 | `--outdir` | `./results` | Directory results are published to |
 | `--min_coverage` | `5` | Minimum read count a site must reach to appear in the bedMethyl files. The MethylDackel bedGraphs are written unfiltered |
 | `--merge_context` | `true` | Merge the two strands of each CpG/CHG into one record (`MethylDackel --mergeContext`) |
@@ -175,9 +183,12 @@ Notes on what the workflow does and does not do:
 - **Aligner**: Bismark with Bowtie2. bwa-meth is described in `references/02-bismark-alignment.md`
   as a manual alternative; it is not an option of this workflow and is not in the image.
 - **Deduplication**: `deduplicate_bismark`. Picard is not installed and is not used.
-- **BAM filtering**: there is no MAPQ or flag filtering step. The BAM handed to
-  MethylDackel is the Bismark output, deduplicated and sorted. `references/03-dedup-filtering.md`
-  gives the manual filtering commands if you want them.
+- **BAM filtering**: there is no separate samtools filtering step. The BAM handed to
+  MethylDackel is the Bismark output, deduplicated and sorted. `MethylDackel extract` still
+  filters the calls with its defaults, which the workflow keeps: MAPQ >= 10, base Phred >= 5,
+  secondary, QC-fail, duplicate and supplementary alignments ignored (flags 0xF00), and
+  singletons and pairs without the properly-paired bit ignored.
+  `references/03-dedup-filtering.md` has a manual filter for stricter thresholds.
 - **Overlapping mates**: MethylDackel never counts both mates of an overlapping read pair, so
   there is no switch for it. `--merge_context` is a separate choice about per-CpG versus
   per-cytosine output.
@@ -266,8 +277,8 @@ reads. With `--merge_context false` the records are per cytosine rather than per
 | Duplication rate | <30% | 30-50% | >50% | `bismark/dedup_reports/*.deduplication_report.txt` |
 | Mean coverage of covered CpGs | >10x | 5-10x | <5x | `coverage/{sample}.coverage_stats.txt` |
 | Covered CpGs reaching >=5x | >80% | 60-80% | <60% | `coverage/{sample}.coverage_stats.txt` |
-| Bisulfite conversion rate | ≥98% | 95-98% | <95% | External; see `references/05-qc-metrics.md` |
-| Lambda spike-in conversion | ≥98% | 95-98% | <95% | External; requires a separate alignment |
+| Bisulfite conversion rate | ≥99% | 98-99% | <98% | External; see `references/05-qc-metrics.md` |
+| Lambda spike-in conversion | ≥99% | 98-99% | <98% | External; requires a separate alignment |
 
 ## Critical Pitfalls
 
@@ -306,8 +317,13 @@ inclusion bounds. Extraction itself excludes no read positions:
 - If the plots still show bias, re-run `MethylDackel extract` manually with `--OT`/`--OB`
   set to the suggested bounds. Note the argument order: `--OT A,B,C,D` *includes*
   positions A-B on read 1 and C-D on read 2, and the matching `--nOT a,b,c,d` *excludes*
-  a bases from the start of read 1, b from its end, c from the start of read 2 and d from
-  its end
+  a bases from the left of read 1's alignment, b from its right, c from the left of read
+  2's alignment and d from its right. Left and right are reference coordinates, not 5'/3':
+  for OT, read 2 is on the reverse strand, so its 5' end is slot 4 (`--nOT 0,0,0,10`).
+  `references/04-methylation-calling.md` has the OT and OB cases
+- MethylDackel 0.6.1 can reject a bounds string that contains a 0 (seen on a macOS build):
+  it prints "Invalid bounds string" to stderr, ignores the option and exits 0. After a
+  manual re-extraction, check stderr for that message and confirm the calls changed
 - `--maxDepth` is not an option of MethylDackel 0.6.1 and must not be passed
 
 ### Low Coverage Regions
@@ -353,15 +369,15 @@ Detailed step-by-step documentation is provided in the `references/` directory:
 ### Step 1: Find WGBS experiment
 
 ```
-encode_get_experiment(accession="ENCSR765JPC")
+encode_get_experiment(accession="ENCSR108ESU")
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR765JPC",
+  "accession": "ENCSR108ESU",
   "assay_title": "WGBS",
-  "biosample_summary": "liver tissue male adult (54 years)",
+  "biosample_summary": "Homo sapiens right lobe of liver tissue female adult (53 years)",
   "assembly": ["GRCh38"],
   "bio_replicate_count": 2,
   "tech_replicate_count": 2,
@@ -372,35 +388,50 @@ Expected output:
 ### Step 2: List FASTQ files
 
 ```
-encode_list_files(experiment_accession="ENCSR765JPC", file_format="fastq")
+encode_list_files(experiment_accession="ENCSR108ESU", file_format="fastq")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (an object whose `files` list holds the file records; fields abridged):
 ```json
-[
-  {"accession": "ENCFF300BS1", "file_format": "fastq", "output_type": "reads", "file_size_human": "45.0 GB", "biological_replicates": [1], "status": "released"},
-  {"accession": "ENCFF301BS2", "file_format": "fastq", "output_type": "reads", "file_size_human": "46.0 GB", "biological_replicates": [1], "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF174EZK", "file_format": "fastq", "output_type": "reads", "file_size_human": "55.3 GB", "biological_replicates": [1], "technical_replicates": ["1_1"], "status": "released"},
+    {"accession": "ENCFF538VML", "file_format": "fastq", "output_type": "reads", "file_size_human": "53.6 GB", "biological_replicates": [1], "technical_replicates": ["1_1"], "status": "released"},
+    {"accession": "ENCFF130ZSE", "file_format": "fastq", "output_type": "reads", "file_size_human": "35.1 GB", "biological_replicates": [2], "technical_replicates": ["2_1"], "status": "released"},
+    {"accession": "ENCFF270VWR", "file_format": "fastq", "output_type": "reads", "file_size_human": "35.3 GB", "biological_replicates": [2], "technical_replicates": ["2_1"], "status": "released"}
+  ],
+  "total": 4,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
-**Interpretation**: WGBS files are very large (~45GB per read file). Ensure adequate storage (>500GB for processing).
+**Interpretation**: WGBS files are very large (35-55 GB per read file here, about 180 GB for the
+four). Ensure adequate storage (>500GB for processing).
 
 ### Step 3: Download and name the FASTQs so a read-pair glob can find them
 
 ```
-encode_download_files(file_accessions=["ENCFF300BS1", "ENCFF301BS2"], download_dir="/data/wgbs/fastq")
+encode_download_files(
+    file_accessions=["ENCFF174EZK", "ENCFF538VML", "ENCFF130ZSE", "ENCFF270VWR"],
+    download_dir="/data/wgbs/fastq"
+)
 ```
 
-ENCODE names every FASTQ after its accession (`ENCFF300BS1.fastq.gz`), with no `_R1`/`_R2`
+ENCODE names every FASTQ after its accession (`ENCFF174EZK.fastq.gz`), with no `_R1`/`_R2`
 in the name, so the two files of a pair share no prefix and the `--reads` glob cannot pair
 them. Link them into the shape the glob expects. Which mate an accession is comes from the
 ENCODE file record on encodeproject.org, which carries `paired_end` (1 or 2) and
-`paired_with`; the MCP file tools do not return those two fields:
+`paired_with`; the MCP file tools do not return those two fields. Here ENCFF174EZK
+(`paired_end` 1) is paired with ENCFF538VML, and ENCFF130ZSE (`paired_end` 1) with
+ENCFF270VWR:
 
 ```bash
 cd /data/wgbs/fastq
-ln -s ENCFF300BS1.fastq.gz liver_rep1_R1.fastq.gz
-ln -s ENCFF301BS2.fastq.gz liver_rep1_R2.fastq.gz
+ln -s ENCFF174EZK.fastq.gz liver_rep1_R1.fastq.gz
+ln -s ENCFF538VML.fastq.gz liver_rep1_R2.fastq.gz
+ln -s ENCFF130ZSE.fastq.gz liver_rep2_R1.fastq.gz
+ln -s ENCFF270VWR.fastq.gz liver_rep2_R2.fastq.gz
 ```
 
 ### Step 4: Run the WGBS pipeline
@@ -429,7 +460,7 @@ Key pipeline steps:
 | Mapping rate | > 70% | Alignment success (Bismark report) |
 | Duplication rate | < 30% | Library complexity (dedup report) |
 | Covered CpGs at >= 10x | Enough for DMR calling | Statistical power (coverage stats) |
-| Bisulfite conversion | >= 98% | Library quality; measured outside this workflow |
+| Bisulfite conversion | >= 99% (98-99% is a warning) | Library quality; measured outside this workflow |
 
 ### Step 6: Identify differentially methylated regions
 
@@ -449,23 +480,23 @@ Feed per-CpG methylation into -> **methylation-aggregation** for cross-tissue co
 ```
 encode_search_experiments(
   assay_title="WGBS",
-  organ="brain"
+  organ="liver",
+  biosample_type="tissue"
 )
 ```
 
-Expected output:
+Expected output (fields abridged; the search defaults to human, released experiments):
 ```json
 {
   "results": [
     {
-      "accession": "ENCSR321BRN",
+      "accession": "ENCSR108ESU",
       "assay_title": "WGBS",
-      "biosample_summary": "brain tissue female adult (53 years)",
-      "organ": "brain",
+      "biosample_summary": "Homo sapiens right lobe of liver tissue female adult (53 years)",
       "status": "released"
     }
   ],
-  "total": 6,
+  "total": 2,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -478,7 +509,8 @@ Expected output:
 ```
 encode_search_files(
   assay_title="WGBS",
-  organ="brain",
+  organ="liver",
+  biosample_type="tissue",
   file_format="bed",
   output_type="methylation state at CpG",
   assembly="GRCh38"
@@ -490,22 +522,27 @@ Expected output (fields abridged):
 {
   "results": [
     {
-      "accession": "ENCFF567MET",
+      "accession": "ENCFF416CUZ",
       "file_format": "bed",
+      "file_type": "bed bed9+",
       "output_type": "methylation state at CpG",
       "assembly": "GRCh38",
-      "file_size": 886144860,
-      "file_size_human": "845.1 MB",
-      "experiment_accession": "ENCSR321BRN"
+      "file_size": 761624804,
+      "file_size_human": "726.3 MB",
+      "experiment_accession": "ENCSR713WYJ"
     }
   ],
-  "total": 3,
+  "total": 4,
   "limit": 25,
   "offset": 0,
   "has_more": false,
   "next_offset": null
 }
 ```
+
+`file_type` tells the two ENCODE processings apart: `bed bed9+` files come from the ENCODE4
+gemBS pipeline, `bed bedMethyl` files from the ENCODE3 Bismark pipeline. ENCSR108ESU has both
+for its first replicate (ENCFF080ETP and ENCFF577VGR).
 
 ## Integration
 
@@ -538,7 +575,7 @@ When reporting WGBS pipeline results:
 - **Global methylation level**: Report the genome-wide average CpG methylation percentage and note any non-CpG (CHG/CHH) methylation if relevant to the tissue. Both come from the Bismark report or from the bedGraphs
 - **bedMethyl output paths**: Provide paths to the CpG bedMethyl file and the CHG/CHH context files, and state the `--min_coverage` value they were filtered at
 - **M-bias assessment**: No read positions are excluded at extraction. Report MethylDackel's suggested bounds from `bismark/mbias/{sample}_mbias_report.txt`, and say whether a manual re-extraction with `--OT`/`--OB` was done
-- **Bisulfite conversion rate**: This workflow does not compute it. If a lambda/pUC19 spike-in was aligned separately, or the CHH percentage was used as a proxy, report the number and say which method produced it (≥98% pass, 95-98% warning, <95% fail)
+- **Bisulfite conversion rate**: This workflow does not compute it. If a lambda/pUC19 spike-in was aligned separately, or the CHH percentage was used as a proxy, report the number and say which method produced it (≥99% pass, 98-99% warning, <98% fail)
 - **Output summary**: Report covered CpG sites, sites passing the coverage filter, and the MultiQC report at `multiqc/multiqc_report.html`
 - **Next steps**: Suggest `methylation-aggregation` for cross-sample averaging and HMR/UMR/PMD identification
 

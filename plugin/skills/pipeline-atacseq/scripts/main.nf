@@ -63,11 +63,11 @@ process TRIM_GALORE {
     script:
     if (params.single_end)
         """
-        trim_galore --nextera --quality 20 --length 20 --fastqc --cores ${task.cpus} ${reads}
+        trim_galore --gzip --nextera --quality 20 --length 20 --fastqc --cores ${task.cpus} ${reads}
         """
     else
         """
-        trim_galore --paired --nextera --quality 20 --length 20 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
+        trim_galore --paired --gzip --nextera --quality 20 --length 20 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
         """
 }
 
@@ -193,9 +193,14 @@ process NFR_SELECTION {
     tuple val(sample_id), path("${sample_id}.mononuc.bam"),                                emit: mononuc
 
     script:
+    // alignmentSieve keeps fragments whose length lies within both bounds, inclusive. The NFR
+    // set therefore stops one below --nfr_max (<150 bp by default), and a fragment of exactly
+    // --nfr_max goes to the mono-nucleosome set only. The value is converted first because a
+    // params file can pass it as a string, and in Groovy "150" - 1 is "50".
+    def nfr_below = (params.nfr_max as Integer) - 1
     """
     alignmentSieve --bam ${bam} --outFile nfr_unsorted.bam \\
-      --maxFragmentLength ${params.nfr_max} --numberOfProcessors ${task.cpus}
+      --maxFragmentLength ${nfr_below} --numberOfProcessors ${task.cpus}
     samtools sort -@ ${task.cpus} -o ${sample_id}.nfr.bam nfr_unsorted.bam
     samtools index ${sample_id}.nfr.bam
 
@@ -213,10 +218,11 @@ process MACS2_CALLPEAK {
     tuple val(sample_id), path(bam), path(bai)
 
     output:
-    tuple val(sample_id), path("${sample_id}*narrowPeak"), emit: peaks
-    path("${sample_id}*.bdg"),                              emit: bdg
-    path("${sample_id}*.xls"),                              emit: xls
-    path("${sample_id}*_summits.bed"),                      emit: summits
+    tuple val(sample_id), path("${sample_id}_peaks.narrowPeak"),  emit: peaks
+    tuple val(sample_id), path("${sample_id}.relaxed.narrowPeak"), emit: relaxed
+    path("${sample_id}_*.bdg"),                                   emit: bdg
+    path("${sample_id}_peaks.xls"),                               emit: xls
+    path("${sample_id}_summits.bed"),                             emit: summits
 
     script:
     def gsize = genomeDefaults()[params.genome].gsize
@@ -225,6 +231,15 @@ process MACS2_CALLPEAK {
       -f BAMPE -g ${gsize} -n ${sample_id} \\
       --nomodel --keep-dup all --call-summits \\
       --qvalue 0.05 -B
+
+    # IDR input. IDR needs ranked lists that are not pre-thresholded, so, as in the ENCODE
+    # ATAC-seq pipeline, peaks are called again at p < 0.01 and the 300,000 with the highest
+    # -log10(p) (column 8) are kept. awk rather than head, so that sort never gets SIGPIPE.
+    macs2 callpeak -t ${bam} \\
+      -f BAMPE -g ${gsize} -n ${sample_id}.relaxed \\
+      --nomodel --keep-dup all --call-summits \\
+      -p 0.01
+    sort -k8,8gr ${sample_id}.relaxed_peaks.narrowPeak | awk 'NR <= 300000' > ${sample_id}.relaxed.narrowPeak
     """
 }
 
@@ -341,7 +356,7 @@ workflow {
 
     ch_reads  = channel.fromFilePairs(params.reads, size: params.single_end ? 1 : 2, checkIfExists: true)
     ch_genome = channel.fromPath(params.bowtie2_index ?: defaults.index, type: 'dir', checkIfExists: true)
-    ch_black  = channel.fromPath(blacklist)
+    ch_black  = channel.fromPath(blacklist, checkIfExists: true)
 
     // Stage 1: QC and Trimming
     FASTQC(ch_reads)
@@ -364,7 +379,7 @@ workflow {
     if (!params.skip_idr) {
         // IDR compares two replicates at a time, so every pair of samples is compared:
         // two samples give one comparison, three give three. One sample gives none.
-        ch_idr_pairs = MACS2_CALLPEAK.out.peaks
+        ch_idr_pairs = MACS2_CALLPEAK.out.relaxed
             .toSortedList { a, b -> a[0] <=> b[0] }
             .flatMap { samples ->
                 [samples, samples].combinations()

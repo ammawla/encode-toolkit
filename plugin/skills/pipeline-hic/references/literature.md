@@ -45,10 +45,10 @@
 
 ### Hitz et al. 2023 — The ENCODE Uniform Analysis Pipelines
 
-- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. Research Square (preprint), 2023.
-- **DOI:** [10.21203/rs.3.rs-311127/v1](https://doi.org/10.21203/rs.3.rs-311127/v1)
-- **Citations:** ~84
-- **Key findings:** Documents the official ENCODE Hi-C pipeline specification: BWA-MEM with `-SP5M` for chimeric Hi-C alignment, pairtools for pair classification and deduplication, Juicer tools for .hic file generation with KR normalization, cooler for .mcool generation, and HiCCUPS for loop calling. Specifies MAPQ >= 30 filtering, restriction site-aware pair classification, and multi-resolution matrix generation. Pipeline infrastructure uses Docker containers and WDL for reproducible execution.
+- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. bioRxiv (preprint), 2023.
+- **DOI:** [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623)
+- **Citations:** ~109
+- **Key findings:** Describes the ENCODE DCC's uniform processing pipelines, written in WDL with Docker images and run with Cromwell on local machines, HPC clusters or the cloud; the software versions, reference files and parameters of every processed file are recorded on the ENCODE Portal. ENCODE's own Hi-C pipeline (`ENCODE-DCC/hic-pipeline`) follows Juicer: BWA alignment, Juicer-style chimeric handling and deduplication, `.hic` files at MAPQ 1 and MAPQ 30, HiCCUPS loops, Arrowhead domains and DELTA. It does not use pairtools or cooler; those are this skill's own reimplementation choices.
 
 ---
 
@@ -56,7 +56,7 @@
 
 - **Citation:** Yardimci GG, Ozadam H, Sauria MEG, Ursu O, Yan KK, Yang T, Chakraborty A, Kaul A, Lajoie BR, Song F, Zhan Y, Ay F, Gerstein M, Kundaje A, Li Q, Taylor J, Yue F, Dekker J, Noble WS. Measuring the reproducibility and quality of Hi-C data. Genome Biology, 20:57, 2019.
 - **DOI:** [10.1186/s13059-019-1658-7](https://doi.org/10.1186/s13059-019-1658-7)
-- **PMID:** 30890173 | **PMC:** PMC6425651
+- **PMID:** 30890172 | **PMC:** PMC6423771
 - **Citations:** ~250
 - **Key findings:** Systematic evaluation of Hi-C data quality metrics and reproducibility. Established that cis/trans ratio, long-range cis fraction, and stratum-adjusted correlation coefficient (SCC) are the most informative quality metrics. Demonstrated that loop calling requires substantially deeper sequencing than compartment or TAD analysis. Recommended minimum depths for different analyses: 10M contacts for compartments, 50M for TADs, 500M+ for loops at 5-10kb resolution. These thresholds inform the QC standards in this pipeline.
 
@@ -72,7 +72,7 @@
 - **DOI:** [10.1016/j.cels.2016.07.002](https://doi.org/10.1016/j.cels.2016.07.002)
 - **PMID:** 27467249 | **PMC:** PMC5846465
 - **Citations:** ~2,000
-- **Key findings:** Introduced the Juicer pipeline and juicer_tools for Hi-C data processing. The ENCODE pipeline uses juicer_tools pre for generating .hic files from sorted pairs, with Knight-Ruiz (KR) balanced normalization as the default. Juicer_tools also provides HiCCUPS for loop calling and Arrowhead for domain annotation. The .hic format stores multi-resolution contact matrices with embedded normalization vectors, enabling interactive exploration in Juicebox.
+- **Key findings:** Introduced the Juicer pipeline and juicer_tools for Hi-C data processing. This skill's workflow uses juicer_tools pre for generating .hic files from sorted pairs, with Knight-Ruiz (KR) balanced normalization as the default. Juicer_tools also provides HiCCUPS for loop calling and Arrowhead for domain annotation. The .hic format stores multi-resolution contact matrices with embedded normalization vectors, enabling interactive exploration in Juicebox.
 
 ---
 
@@ -88,11 +88,11 @@
 
 ### Open2C — pairtools: pair-level Hi-C data processing
 
-- **Citation:** Open2C, Abdennur N, Abraham S, Fudenberg G, Flyamer IM, Galitsyna AA, Goloborodko A, Imakaev M, Oksuz BA, Venev SV. Pairtools: from sequencing data to chromosome-level 3D maps. PLoS Computational Biology, 20(5):e1012164, 2024.
+- **Citation:** Open2C, Abdennur N, Abraham S, Fudenberg G, Flyamer IM, Galitsyna AA, Goloborodko A, Imakaev M, Oksuz BA, Venev SV. Pairtools: From sequencing data to chromosome contacts. PLoS Computational Biology, 20(5):e1012164, 2024.
 - **DOI:** [10.1371/journal.pcbi.1012164](https://doi.org/10.1371/journal.pcbi.1012164)
-- **PMID:** 38753885
+- **PMID:** 38809952 | **PMC:** PMC11164360
 - **Citations:** ~50
-- **Key findings:** Pairtools provides a suite of command-line tools for processing Hi-C read pairs: parse (classify pairs from SAM), sort, dedup (remove PCR duplicates from pairs), select (filter by pair type), and stats (generate QC statistics). The ENCODE pipeline uses pairtools parse to classify read pairs into UU (both uniquely mapped), UR (one rescued), WW (walk/same-strand artifact), and other categories, followed by pairtools dedup to remove PCR duplicates. The .pairs format output is the standard intermediate format for Hi-C data before matrix generation.
+- **Key findings:** Pairtools provides a suite of command-line tools for processing Hi-C read pairs: parse (classify pairs from SAM), sort, dedup (remove PCR duplicates from pairs), select (filter by pair type), and stats (generate QC statistics). This skill's workflow (not the ENCODE pipeline) uses pairtools parse to classify read pairs into UU (both uniquely mapped), UR (one rescued), WW (complex walks, masked by --walks-policy mask), and other categories, then pairtools sort and dedup to remove PCR duplicates. The .pairs format output is the standard intermediate format for Hi-C data before matrix generation.
 
 ---
 
@@ -115,7 +115,7 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Li & Durbin 2009 — BWA: Burrows-Wheeler Aligner
 
 - **DOI:** [10.1093/bioinformatics/btp324](https://doi.org/10.1093/bioinformatics/btp324) | **PMID:** 19451168 | **Citations:** ~25,000
-- **Hi-C role:** Per-mate alignment of Hi-C reads. Unlike standard paired-end alignment, Hi-C reads are aligned independently because mates can map to distant genomic locations (chimeric ligation products). BWA-MEM is used with -SP flags to prevent rescue of discordant pairs. MAPQ >= 30 filtering removes ambiguously mapped reads.
+- **Hi-C role:** Both mates are aligned in a single `bwa mem -SP5M` call. -SP skips mate rescue and pairing, so chimeric ligation products whose mates map far apart are kept as they are, and -5M marks the 5'-most alignment as primary for pairtools. Reads below MAPQ 30 (`--min_mapq`) are dropped at `pairtools parse`.
 
 ---
 
@@ -129,14 +129,14 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Ewels et al. 2016 — MultiQC
 
 - **DOI:** [10.1093/bioinformatics/btw354](https://doi.org/10.1093/bioinformatics/btw354) | **PMID:** 27312411 | **Citations:** ~6,800
-- **Hi-C role:** Aggregates QC metrics from FastQC, BWA alignment, pairtools stats, and contact statistics into a unified HTML report. Provides batch-level assessment of pair type distributions and library quality.
+- **Hi-C role:** Aggregates the FastQC reports into one HTML report. MultiQC 1.21, the version in the image, has no pairtools module (it first appears in 1.24), so pairtools QC is read from `pairs/{sample}.parse_stats.txt`, `pairs/{sample}.dedup_stats.txt` and `qc/{sample}.contact_stats.txt` instead.
 
 ---
 
 ### Amemiya et al. 2019 — ENCODE Blacklist
 
 - **DOI:** [10.1038/s41598-019-45839-z](https://doi.org/10.1038/s41598-019-45839-z) | **PMID:** 31249361 | **Citations:** ~1,372
-- **Hi-C role:** Blacklist v2 filtering removes artifact-prone genomic regions from Hi-C contact matrices. Blacklisted regions can create spurious high-contact areas in matrices due to multi-mapping artifacts, affecting loop calling and compartment analysis.
+- **Hi-C role:** This workflow applies no blacklist. Blacklisted regions can create spurious high-contact areas in matrices due to multi-mapping artifacts, affecting loop calling and compartment analysis, so users who want Blacklist v2 regions removed must filter the pairs or mask the matrix bins downstream themselves.
 
 ---
 
