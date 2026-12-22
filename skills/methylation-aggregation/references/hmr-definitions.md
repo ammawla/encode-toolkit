@@ -12,7 +12,7 @@ DNA methylation landscapes contain three major domain types defined by their met
 - **Genomic location**: CpG islands, active promoters
 - **Biological function**: Marks active regulatory elements, especially promoters
 - **Identification**: Contiguous CpGs with <10% methylation, minimum 4 CpGs
-- **Reference**: Schultz et al. 2015 (Nature, ~1,500 citations) DOI: 10.1038/nature14248
+- **Reference**: Burger et al. 2013 (Nucleic Acids Research; MethylSeekR UMR/LMR segmentation)
 
 ### LMR — Low-Methylated Region
 - **Methylation level**: 10-50% average CpG methylation
@@ -60,13 +60,13 @@ HMR identification is highly sensitive to sequencing coverage:
 | MethPipe | HMRs | HMM-based, 2-state model | Song et al. 2013 |
 | MethylSeekR | UMRs, LMRs, PMDs | Segmentation with FDR | Burger et al. 2013 |
 | DMRcate | DMRs | Kernel smoothing | Peters et al. 2021 |
-| Roadmap method | UMRs, LMRs, PMDs | Thresholds + size | Schultz et al. 2015 |
+| Roadmap (Schultz et al. 2015) | DMRs, PMDs | The paper's own DMR and PMD calling | Schultz et al. 2015 |
 
 ### Recommended Approach (from Aggregation Skill)
 For union-based aggregation of ENCODE WGBS data:
 1. Call per-CpG methylation with >=5x coverage filter
 2. Compute weighted average across samples (coverage-weighted)
-3. Segment into UMR/LMR/PMD using Schultz 2015 thresholds
+3. Segment into UMR/LMR/PMD using the thresholds above
 4. For HMR union: a CpG detected as hypomethylated in ANY sample enters the union catalog
 
 ## Cross-Reference with ENCODE Marks
@@ -82,5 +82,5 @@ For union-based aggregation of ENCODE WGBS data:
 - Schultz et al. 2015 — Roadmap Epigenomics methylation landscape (Nature, ~1,500 cit)
 - Stadler et al. 2011 — LMRs at distal regulatory elements (Nature, ~1,200 cit)
 - Lister et al. 2009 — First whole-genome methylome, PMD discovery (Nature, ~5,000 cit)
-- Burger et al. 2013 — MethylSeekR UMR/LMR/PMD segmentation (Genome Biology)
+- Burger et al. 2013 — MethylSeekR UMR/LMR/PMD segmentation (Nucleic Acids Research)
 - Peters et al. 2021 — DMRcate differential methylation (NAR)

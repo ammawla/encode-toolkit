@@ -11,13 +11,13 @@ Bridge bulk ENCODE functional genomics data with cell-type-specific expression f
 
 **The question**: "Which specific cell types within my tissue drive the regulatory signals I see in bulk ENCODE data?"
 
-ENCODE provides deeply sequenced bulk functional genomics (ChIP-seq, ATAC-seq, Hi-C) across hundreds of biosamples. But bulk data from a tissue like "pancreas" is a mixture of acinar cells (~80%), duct cells (~10%), endocrine cells (~5%), and others. An H3K27ac peak in bulk pancreas could be driven by any of these cell types. CellxGene Census provides cell-type-resolved expression data from 50M+ single-cell observations across thousands of datasets, enabling deconvolution of bulk ENCODE signals.
+ENCODE provides deeply sequenced bulk functional genomics (ChIP-seq, ATAC-seq, Hi-C) across hundreds of biosamples. But bulk data from a tissue like "pancreas" is a mixture of acinar cells (~80%), duct cells (~10%), endocrine islet cells (~1-2%), and others. An H3K27ac peak in bulk pancreas could be driven by any of these cell types. CellxGene Census provides cell-type-resolved expression data from 50M+ single-cell observations across thousands of datasets, enabling deconvolution of bulk ENCODE signals.
 
 ### The Bulk-to-Single-Cell Bridge
 
 | Bulk ENCODE Signal | Single-Cell Question | CellxGene Answer |
 |-------------------|---------------------|-----------------|
-| H3K27ac peak near INS gene in pancreas | Which cell type expresses INS? | Beta cells (>500 TPM), not acinar (<1 TPM) |
+| H3K27ac peak near INS gene in pancreas | Which cell type expresses INS? | Beta cells (high INS counts in nearly every cell), not acinar cells (near zero) |
 | ATAC-seq peak in liver near ALB | Is this hepatocyte-specific? | Yes — ALB expressed only in hepatocytes |
 | Enhancer active in brain cortex | Neurons or glia? | CellxGene resolves excitatory neurons vs. astrocytes vs. oligodendrocytes |
 | Broad H3K27ac domain in blood | Which immune cell type? | Can distinguish T cells, B cells, monocytes, NK cells |
@@ -58,7 +58,7 @@ ENCODE provides deeply sequenced bulk functional genomics (ChIP-seq, ATAC-seq, H
 pip install cellxgene-census
 ```
 
-Requires Python 3.8+. The package uses TileDB-SOMA for efficient data access.
+Requires Python 3.10+ (cellxgene-census >= 1.16; on Python 3.8-3.9 pip installs an old 1.15.x release). The package uses TileDB-SOMA for efficient data access.
 
 ### Core API Pattern
 
@@ -91,10 +91,12 @@ encode_search_experiments(
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",  # "pseudoreplicated peaks" for single-replicate experiments
     assembly="GRCh38"
 )
 ```
+
+Histone ChIP-seq has no `IDR thresholded peaks`: the ENCODE histone pipeline does not run IDR. Most pancreas tissue experiments have a single replicate and only `pseudoreplicated peaks`, so repeat the call with that output type when `replicated peaks` returns nothing.
 
 From peaks, identify the nearest gene(s). You need the gene symbol or Ensembl ID.
 
@@ -119,16 +121,24 @@ with cellxgene_census.open_soma() as census:
         organism="Homo sapiens",
         var_value_filter=f"feature_name == '{gene_symbol}'",
         obs_value_filter="tissue_general == 'pancreas'",
-        obs_column_names=["cell_type", "tissue", "disease", "dataset_id"]
+        obs_column_names=["cell_type", "tissue", "disease", "dataset_id", "raw_sum"]
     )
 
+    # Census var has a default integer index; use gene symbols as column names
+    adata.var_names = adata.var["feature_name"].astype(str)
+
+    # X is the "raw" layer (UMI or read counts, not TPM). Normalize to counts
+    # per 10k (CP10K) with the per-cell total in obs["raw_sum"]; the matrix holds
+    # only the queried gene, so its row sums are not library sizes.
+    expr = adata.to_df().div(adata.obs["raw_sum"], axis=0) * 1e4
+
     # Summarize expression by cell type
-    expr_by_celltype = adata.to_df().join(adata.obs["cell_type"])
-    summary = expr_by_celltype.groupby("cell_type").agg(
-        mean_expr=(gene_symbol, "mean"),
+    expr_by_celltype = expr.join(adata.obs["cell_type"])
+    summary = expr_by_celltype.groupby("cell_type", observed=True).agg(
+        mean_cp10k=(gene_symbol, "mean"),
         pct_expressed=(gene_symbol, lambda x: (x > 0).mean() * 100),
         n_cells=(gene_symbol, "count")
-    ).sort_values("mean_expr", ascending=False)
+    ).sort_values("mean_cp10k", ascending=False)
 
     print(summary.head(10))
 ```
@@ -146,8 +156,12 @@ with cellxgene_census.open_soma() as census:
         organism="Homo sapiens",
         var_value_filter=gene_filter,
         obs_value_filter="tissue_general == 'pancreas'",
-        obs_column_names=["cell_type", "tissue", "disease"]
+        obs_column_names=["cell_type", "tissue", "disease", "raw_sum"]
     )
+
+    adata.var_names = adata.var["feature_name"].astype(str)
+    expr = adata.to_df().div(adata.obs["raw_sum"], axis=0) * 1e4  # CP10K
+    mean_cp10k = expr.join(adata.obs["cell_type"]).groupby("cell_type", observed=True).mean()
 ```
 
 ### Query by Cell Ontology Term
@@ -208,9 +222,9 @@ IF gene is expressed in MULTIPLE cell types:
     -> Bulk ENCODE peak could be from any contributing cell type
     -> Need additional evidence (cell-type-specific TF, scATAC-seq) to resolve
 
-IF gene is expressed at low levels in the dominant cell type:
-    -> Bulk signal may be weak despite real expression
-    -> Example: A gene at 100 TPM in beta cells (2% of pancreas) shows ~2 TPM in bulk
+IF gene is expressed only in a rare cell type:
+    -> Bulk signal is diluted by that cell type's fraction and may be weak despite real expression
+    -> Example: a gene expressed only in beta cells (~1% of pancreas cells) reaches roughly 1% of its beta-cell level in bulk
 
 IF gene is NOT expressed in any cell type in the tissue:
     -> ENCODE peak near that gene likely regulates a DIFFERENT gene
@@ -220,14 +234,15 @@ IF gene is NOT expressed in any cell type in the tissue:
 ### Estimating Bulk Signal Contribution
 
 ```python
-# Simple deconvolution estimate
-# If beta cells = 2% of pancreas, and INS = 500 TPM in beta cells:
-# Expected bulk signal contribution = 0.02 * 500 = 10 TPM
-# This matches GTEx pancreas INS ~400 TPM (higher due to actual beta cell fraction ~5-10%)
+# Rough relative contribution: cell-type fraction x mean per-cell expression.
+# Use it to rank which cell types drive a bulk signal, not to predict bulk TPM:
+# single-cell CP10K and bulk TPM are different units, and dropout, capture
+# efficiency and cell size make the product approximate.
 
-cell_fraction = 0.05  # estimated fraction of cell type in tissue
-sc_expression = 500   # TPM in the specific cell type
-estimated_bulk = cell_fraction * sc_expression
+cell_fraction = 0.01  # estimated fraction of the cell type in the tissue
+mean_cp10k = 487.3    # mean CP10K in that cell type (from the summary above)
+relative_contribution = cell_fraction * mean_cp10k
+# Compare relative_contribution across cell types; the largest dominates the bulk signal
 ```
 
 ## Step 5: Cross-Reference with ENCODE scATAC-seq
@@ -256,12 +271,12 @@ When both ENCODE scATAC-seq and CellxGene scRNA-seq are available for the same t
 
 ### Cell-Type Expression Summary Table
 
-| Cell Type | N Cells | Mean Expression | % Expressing | ENCODE Biosample Available | Bulk Contribution |
-|-----------|---------|----------------|-------------|---------------------------|-------------------|
-| type B pancreatic cell | 12,456 | 487.3 | 92% | pancreatic beta cell (limited) | ~24 TPM (5% fraction) |
-| acinar cell | 45,678 | 0.1 | 2% | pancreas tissue (bulk) | ~0.08 TPM |
-| ductal cell | 8,901 | 0.0 | 0% | — | 0 TPM |
-| alpha cell | 9,234 | 0.0 | 0% | — | 0 TPM |
+| Cell Type | N Cells | Mean CP10K | % Expressing | ENCODE Biosample Available | Relative Contribution (fraction x mean CP10K) |
+|-----------|---------|-----------|-------------|---------------------------|-----------------------------------------------|
+| type B pancreatic cell | 12,456 | 487.3 | 92% | pancreatic beta cell (limited) | ~4.9 (1% of cells) |
+| acinar cell | 45,678 | 0.1 | 2% | pancreas tissue (bulk) | ~0.08 (80% of cells) |
+| ductal cell | 8,901 | 0.0 | 0% | — | 0 |
+| alpha cell | 9,234 | 0.0 | 0% | — | 0 |
 
 ### Key Numbers to Report
 
@@ -295,9 +310,9 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR500LNG", "assay_title": "ATAC-seq", "biosample_summary": "lung", "organ": "lung", "status": "released"}
+    {"accession": "ENCSR682ETE", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens left lung tissue female child (16 years)", "organ": "lung", "status": "released"}
   ],
-  "total": 14,
+  "total": 15,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -348,9 +363,9 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR600SCA", "assay_title": "snATAC-seq", "biosample_summary": "lung", "organ": "lung", "status": "released"}
+    {"accession": "ENCSR816NWE", "assay_title": "snATAC-seq", "biosample_summary": "Homo sapiens left lung tissue nuclear fraction female child (16 years)", "organ": "lung", "status": "released"}
   ],
-  "total": 4,
+  "total": 18,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -358,7 +373,7 @@ Expected output:
 }
 ```
 
-**Interpretation**: 4 snATAC-seq experiments available in lung. Compare cell-type accessibility profiles from snATAC-seq with the bulk ATAC-seq to validate deconvolution estimates.
+**Interpretation**: 18 released snATAC-seq experiments in human lung. Compare cell-type accessibility profiles from snATAC-seq with the bulk ATAC-seq to validate deconvolution estimates.
 
 ### Integration with downstream skills
 - Cell-type composition informs **compare-biosamples** interpretation of tissue differences
@@ -377,9 +392,9 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR700SCR", "assay_title": "scRNA-seq", "biosample_summary": "brain", "organ": "brain", "status": "released"}
+    {"accession": "ENCSR137RHZ", "assay_title": "scRNA-seq", "biosample_summary": "Homo sapiens pyramidal neuron male adult (27 years)", "organ": "brain", "status": "released"}
   ],
-  "total": 22,
+  "total": 2,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -396,36 +411,42 @@ Expected output:
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 22},
-    {"term": "blood", "count": 15},
-    {"term": "lung", "count": 8}
+    {"term": "blood", "count": 13},
+    {"term": "bodily fluid", "count": 13},
+    {"term": "brain", "count": 3}
   ]
 }
 ```
 
 ### 3. Compare bulk vs single-cell experiments
+
+Both experiments must be tracked first with `encode_track_experiment`; otherwise the tool returns an error.
+
 ```
-encode_compare_experiments(accession1="ENCSR500LNG", accession2="ENCSR600SCA")
+encode_compare_experiments(accession1="ENCSR682ETE", accession2="ENCSR816NWE")
 ```
 
 Expected output:
 ```json
 {
   "experiment_1": {
-    "accession": "ENCSR500LNG",
+    "accession": "ENCSR682ETE",
     "assay": "ATAC-seq",
-    "biosample": "lung"
+    "biosample": "Homo sapiens left lung tissue female child (16 years)"
   },
   "experiment_2": {
-    "accession": "ENCSR600SCA",
+    "accession": "ENCSR816NWE",
     "assay": "snATAC-seq",
-    "biosample": "lung"
+    "biosample": "Homo sapiens left lung tissue nuclear fraction female child (16 years)"
   },
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
   "compatible_aspects": [
     "Same organism: Homo sapiens",
-    "Same organ: lung"
+    "Same assembly: GRCh38",
+    "Same biosample type: tissue",
+    "Same organ: lung",
+    "Same lab: Michael Snyder, Stanford"
   ],
   "issues": [],
   "warnings": [
@@ -450,10 +471,10 @@ Expected output:
 
 When reporting CellxGene expression context:
 
-- **Expression table**: Present a table with columns: cell_type, mean_expression, pct_expressing, n_cells, and tissue_source for the queried gene(s)
+- **Expression table**: Present a table with columns: cell_type, mean_cp10k, pct_expressed, n_cells, and tissue_source for the queried gene(s)
 - **Dataset metadata**: Report the CellxGene Census version/snapshot date, organism, tissue filter applied, and whether disease samples were included or excluded
 - **Key fields to include**: Gene symbol, Ensembl ID, tissue of origin, number of datasets contributing, and total cells queried
-- **Always report**: Whether expression values are raw counts or normalized (log1p), the `obs_value_filter` used, and any cell type ontology terms (CL IDs) for reproducibility
+- **Always report**: Whether expression values are raw counts or normalized, and which normalization (e.g., CP10K from `raw_sum`, log1p), the `obs_value_filter` used, and any cell type ontology terms (CL IDs) for reproducibility
 - **Context to provide**: Note that cross-dataset expression comparisons are affected by protocol differences (10x v2 vs v3 vs Smart-seq2) and that presence/absence is more robust than quantitative levels across studies
 - **Next steps**: Suggest `single-cell-encode` for ENCODE-specific scRNA-seq data, or `gtex-expression` for complementary bulk tissue expression context
 

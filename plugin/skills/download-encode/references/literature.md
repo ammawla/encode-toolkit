@@ -74,8 +74,10 @@ essential for selecting the correct files.
   - File status lifecycle: uploaded > in progress > released > archived/revoked
   - Batch download manifests and cloud access (s3://encode-public, gs://encode-public)
 
-  The download skill uses preferred_default=True to select IDR thresholded peaks for
-  ChIP-seq, optimal peaks for ATAC-seq, and gene quantifications for RNA-seq. The audit
+  The download skill uses preferred_default=True to select ENCODE's recommended files: IDR
+  thresholded peaks for TF ChIP-seq, pseudoreplicated or replicated peaks for histone
+  ChIP-seq and ATAC-seq, signal p-value bigWigs for ChIP-seq and ATAC-seq signal, and gene
+  quantifications for RNA-seq. The audit
   system surfaces quality concerns that the skill reports to users.
 
 ---
@@ -104,9 +106,12 @@ decisions about which files to use.
   - NRF >= 0.8 (non-redundant fraction, library complexity)
 
   Also established IDR framework: optimal peaks (IDR < 0.05) represent reproducible binding.
-  The IDR thresholded peak file (preferred_default for most ChIP-seq) balances sensitivity
-  and specificity. When downloading peaks, prefer IDR thresholded > pooled peaks > individual
-  replicate peaks. Different expectations apply for sharp-peak TFs vs. broad histone marks.
+  ENCODE applies IDR to TF ChIP-seq and ATAC-seq; the IDR thresholded peak file is
+  preferred_default for most TF ChIP-seq experiments. Histone ChIP-seq peaks are selected by
+  replicate overlap instead (replicated or pseudoreplicated peaks), so almost no histone
+  experiment has IDR thresholded peaks. When downloading TF peaks, prefer IDR thresholded >
+  pooled peaks > individual replicate peaks. Different expectations apply for sharp-peak TFs
+  vs. broad histone marks.
 
 ---
 
@@ -117,17 +122,19 @@ decisions about which files to use.
 - **DOI:** [10.1038/s41598-019-45839-z](https://doi.org/10.1038/s41598-019-45839-z)
 - **PMID:** 31249361 | **PMC:** PMC6597582
 - **Citations:** ~1,400
-- **Key findings:** Defined the ENCODE Blacklist v2 — 910 genomic regions in GRCh38 (~0.5%
-  of genome, ~15 Mb) producing artifact signal from:
+- **Key findings:** Defined the ENCODE Blacklist v2 — 636 regions in GRCh38 (hg38-blacklist.v2,
+  ~227 Mb including large low-mappability regions) producing artifact signal from:
   - Collapsed repetitive sequences
   - Satellite DNA arrays
   - Assembly gaps and errors
 
   These regions can contain >50% of signal in input/control samples, creating false-positive
-  peaks. ENCODE processed files (peaks, signal tracks) are already blacklist-filtered, but
-  raw data (FASTQ, unfiltered BAM) are not. Official blacklist accessions:
-  - ENCFF356LFX (human GRCh38)
-  - ENCFF547MET (mouse mm10)
+  peaks. ENCODE's pipeline-processed peak files are blacklist-filtered, but its signal
+  tracks (bigWig) and raw data (FASTQ, unfiltered BAM) are not. The v2 lists are distributed from the Boyle Lab
+  GitHub repository (github.com/Boyle-Lab/Blacklist). The ENCODE portal's own exclusion-list
+  annotation (ENCSR636HFF) is a different set of files:
+  - ENCFF356LFX (human GRCh38, 910 regions, ~72 Mb)
+  - ENCFF547MET (mouse mm10, 164 regions)
 
   The download skill warns users to apply blacklist filtering to raw data. Failure to filter
   is the most common source of false-positive peaks in published ChIP-seq and ATAC-seq.
@@ -157,8 +164,8 @@ quality.
   - Assembly standards: hg19 for Roadmap, GRCh38 for ENCODE Phase 3
 
   When downloading data from both sources, coordinate liftOver is required before merging.
-  The download skill validates assembly consistency and warns when mixing GRCh38 and hg19
-  coordinates. Users should prioritize experiments matching these reference assay
+  The download skill tells users to set the assembly filter and never to mix GRCh38 and hg19
+  coordinates; the download tools themselves do not check this. Users should prioritize experiments matching these reference assay
   combinations for ChromHMM compatibility.
 
 ---

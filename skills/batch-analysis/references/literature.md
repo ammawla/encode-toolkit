@@ -37,8 +37,7 @@
 
 - **Citation:** Goh WWB, Wang W, Wong L. Why batch effects matter in omics
   data, and how to avoid them. Trends in Biotechnology, 35(6):498-507, 2017.
-- **DOI:** [10.1016/j.tibtech.2017.02.012](https://doi.org/10.1016/j.tibtech.2
-  017.02.012)
+- **DOI:** [10.1016/j.tibtech.2017.02.012](https://doi.org/10.1016/j.tibtech.2017.02.012)
 - **PMID:** 28351613
 - **Citations:** ~400
 - **Key findings:** Comprehensive review categorizing batch effects by source
@@ -95,8 +94,7 @@
 - **Citation:** Johnson WE, Li C, Rabinovic A. Adjusting batch effects in
   microarray expression data using empirical Bayes methods. Biostatistics,
   8(1):118-127, 2007.
-- **DOI:** [10.1093/biostatistics/kxj037](https://doi.org/10.1093/biostatistic
-  s/kxj037)
+- **DOI:** [10.1093/biostatistics/kxj037](https://doi.org/10.1093/biostatistics/kxj037)
 - **PMID:** 16632515
 - **Citations:** ~5,000
 - **Key findings:** Introduced ComBat (Combating Batch effects), which uses an
@@ -145,7 +143,7 @@
 
 ---
 
-### Zhang et al. 2020 — Harmony: fast and flexible batch correction for scRNA-seq
+### Korsunsky et al. 2019 — Harmony: fast and flexible batch correction for scRNA-seq
 
 - **Citation:** Korsunsky I, Millard N, Fan J, Slowikowski K, Zhang F, Wei K,
   Baglaenko Y, Brenner M, Loh PR, Raychaudhuri S. Fast, sensitive and accurate

@@ -20,38 +20,37 @@ Integrates GTEx tissue-specific gene expression data with ENCODE regulatory elem
 
 ### Step 1: Query GTEx for Tissue-Specific Expression
 
-Query the GTEx gene expression endpoint for each gene. GTEx requires Ensembl gene IDs, so resolve symbols first via the reference endpoint.
+Query the GTEx median expression endpoint for each gene. The expression endpoints take a versioned GENCODE ID (`gencodeId`) that matches the dataset; an unversioned ID returns an empty `data` list, not an error. The reference endpoint resolves a gene symbol to that ID (GENCODE v26, used by `gtex_v8`, by default).
 
 ```python
 import requests
 
-genes = {
-    "INS":  "ENSG00000254647",
-    "GCG":  "ENSG00000115263",
-    "SST":  "ENSG00000157005",
-    "PDX1": "ENSG00000139515"
-}
+API = "https://gtexportal.org/api/v2"
 
-for symbol, ensembl_id in genes.items():
-    resp = requests.get("https://gtexportal.org/api/v2/expression/geneExpression",
-                        params={"geneId": ensembl_id, "datasetId": "gtex_v8"})
+for symbol in ["INS", "GCG", "SST", "PDX1"]:
+    ref = requests.get(f"{API}/reference/gene", params={"geneId": symbol})
+    gencode_id = ref.json()["data"][0]["gencodeId"]  # e.g. "ENSG00000254647.6" for INS
+    resp = requests.get(f"{API}/expression/medianGeneExpression",
+                        params={"gencodeId": gencode_id, "datasetId": "gtex_v8"})
     data = resp.json()["data"]
     top = sorted(data, key=lambda x: x["median"], reverse=True)[:3]
-    print(f"\n{symbol} ({ensembl_id}) -- top 3 tissues:")
+    print(f"\n{symbol} ({gencode_id}) -- top 3 tissues:")
     for entry in top:
         print(f"  {entry['tissueSiteDetailId']}: {entry['median']:.1f} TPM")
 ```
 
 ### Step 2: Interpret Expression Patterns
 
-| Gene | Top Tissue | TPM | 2nd Tissue | TPM | Expressed in >1 tissue? |
-|------|-----------|-----|-----------|-----|------------------------|
-| INS  | Pancreas  | 387.2 | Minor_Salivary_Gland | 0.4 | No (tissue-specific, tau > 0.95) |
-| GCG  | Pancreas  | 98.6 | Small_Intestine_Terminal_Ileum | 42.3 | Yes (gut L-cells produce GLP-1) |
-| SST  | Pancreas  | 48.1 | Brain_Hypothalamus | 31.7 | Yes (neuroendocrine) |
-| PDX1 | Pancreas  | 19.4 | Small_Intestine_Terminal_Ileum | 3.2 | Weak secondary expression |
+GTEx v8 median TPM:
 
-INS is almost exclusively pancreatic -- any regulatory element near INS in a non-pancreatic tissue warrants skepticism. GCG and SST have biologically meaningful expression outside pancreas, so enhancers near these genes in gut or brain are expected. PDX1 is a transcription factor expressed at moderate levels; its regulatory elements should show active promoter marks (H3K4me3) in islets.
+| Gene | Top Tissue | TPM | 2nd Tissue | TPM | Expressed (>1 TPM) in more than one tissue? |
+|------|-----------|-----|-----------|-----|------------------------|
+| INS  | Pancreas  | 2325.3 | Adrenal_Gland | 0.5 | No (pancreas only; tau 1.00) |
+| GCG  | Pancreas  | 268.8 | Small_Intestine_Terminal_Ileum | 62.1 | Yes, 3 tissues (gut L-cells produce GLP-1) |
+| SST  | Brain_Hypothalamus | 309.2 | Brain_Putamen_basal_ganglia | 205.6 | Yes, 19 tissues (pancreas is 4th at 184.2) |
+| PDX1 | Pancreas  | 9.2 | Cells_EBV-transformed_lymphocytes | 0.5 | No (pancreas only) |
+
+INS is almost exclusively pancreatic -- any regulatory element near INS in a non-pancreatic tissue warrants skepticism. GCG and SST have biologically meaningful expression outside pancreas: GCG in the ileum and colon, and SST, a neuroendocrine gene, highest in brain and stomach. Enhancers near these genes in gut or brain are therefore expected. PDX1 is a transcription factor expressed at a lower level (9.2 TPM) but only in pancreas; its regulatory elements should show active promoter marks (H3K4me3) in islets.
 
 ### Step 3: Cross-Reference with ENCODE Regulatory Data
 
@@ -61,7 +60,7 @@ Check what ENCODE data exists for pancreas to pair with GTEx expression.
 encode_get_facets(organ="pancreas")
 ```
 
-Available pancreas data includes Histone ChIP-seq (38 experiments), ATAC-seq (6), total RNA-seq (12), and DNase-seq (4). This is sufficient to build a regulatory profile around each gene.
+Available pancreas data includes Histone ChIP-seq (73 experiments), DNase-seq (31), total RNA-seq (11), and ATAC-seq (10). This is sufficient to build a regulatory profile around each gene.
 
 ```
 encode_search_experiments(
@@ -76,10 +75,10 @@ Apply the validation logic: active ENCODE enhancer + GTEx expression > 1 TPM = c
 
 | Gene | Pancreas TPM | ENCODE H3K27ac near locus? | ENCODE ATAC-seq open? | Verdict |
 |------|-------------|---------------------------|----------------------|---------|
-| INS  | 387.2       | Strong peaks at promoter + upstream enhancers | Open chromatin confirmed | Concordant -- active regulatory landscape matches high expression |
-| GCG  | 98.6        | Peaks at promoter, fewer enhancers than INS | Open at promoter | Concordant -- fewer enhancers consistent with lower expression |
-| SST  | 48.1        | Moderate peaks | Accessible | Concordant |
-| PDX1 | 19.4        | Active promoter, distal enhancers | Open | Concordant -- TF expression is typically lower than hormone genes |
+| INS  | 2325.3      | Strong peaks at promoter + upstream enhancers | Open chromatin confirmed | Concordant -- active regulatory landscape matches high expression |
+| GCG  | 268.8       | Peaks at promoter, fewer enhancers than INS | Open at promoter | Concordant -- fewer enhancers consistent with lower expression |
+| SST  | 184.2       | Moderate peaks | Accessible | Concordant |
+| PDX1 | 9.2         | Active promoter, distal enhancers | Open | Concordant -- TF expression is typically lower than hormone genes |
 
 All four genes show concordance between GTEx expression and ENCODE regulatory activity in pancreas. If any gene showed high GTEx expression but no ENCODE enhancer signal, it would suggest either incomplete ENCODE coverage or promoter-driven regulation (check H3K4me3 instead of H3K27ac).
 
@@ -87,7 +86,7 @@ All four genes show concordance between GTEx expression and ENCODE regulatory ac
 
 - **1 TPM threshold**: Below this, expression is difficult to distinguish from noise in bulk RNA-seq. However, genes expressed only in rare cell types (e.g., delta cells are ~5% of islets) may appear low in bulk GTEx but be highly expressed at single-cell resolution. Use the `cellxgene-context` skill for cell-type deconvolution.
 - **Tissue mapping**: GTEx "Pancreas" is whole pancreas (~95% exocrine). Islet genes like INS still dominate because beta cells express INS at extremely high levels per cell. Always note this caveat when reporting bulk TPM for endocrine genes.
-- **eQTLs**: Query `https://gtexportal.org/api/v2/eqtl/singleTissueEqtl` with the gene and tissue to find variants that regulate expression. Intersect eQTL positions with ENCODE peak files for functional variant prioritization.
+- **eQTLs**: Query `https://gtexportal.org/api/v2/association/singleTissueEqtl` with the versioned `gencodeId`, `tissueSiteDetailId` and `datasetId` to find variants that regulate expression (INS in `gtex_v8` Pancreas has one, `chr11_1341591_CCACA_C_b38`). Intersect eQTL positions with ENCODE peak files for functional variant prioritization.
 
 ## Related Skills
 
@@ -95,7 +94,7 @@ All four genes show concordance between GTEx expression and ENCODE regulatory ac
 - **regulatory-elements** -- Characterize the ENCODE enhancers and promoters near expressed genes.
 - **variant-annotation** -- Combine GTEx eQTLs with ENCODE peaks for variant prioritization.
 - **cross-reference** -- Link ENCODE experiments to GTEx, GEO, and other external databases.
-- **ensembl-annotation** -- Convert gene symbols to Ensembl IDs required by GTEx API.
+- **ensembl-annotation** -- Gene annotation and ID conversion beyond GTEx (GTEx's own `/reference/gene` endpoint resolves symbols to the versioned GENCODE IDs its API needs).
 
 ---
 

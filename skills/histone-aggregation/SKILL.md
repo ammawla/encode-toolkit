@@ -19,7 +19,7 @@ Build a comprehensive map of histone mark binding for a tissue/cell type by merg
 
 **The question**: "Does my tissue have this histone mark, and at what genomic locations?"
 
-This is a **detection/cataloging** question, not a differential one. Once a histone mark passes noise thresholds (ENCODE IDR, quality metrics), detection is binary — the mark is either bound or not. If detected in one donor but not another, that region is still a real binding site. Individual variation and technical differences (lab, depth, antibody lot) explain *absence*, not that *presence* is spurious.
+This is a **detection/cataloging** question, not a differential one. Once a histone mark passes noise thresholds (ENCODE replicated or pseudoreplicated peak calls, quality metrics), detection is binary — the mark is either bound or not. If detected in one donor but not another, that region is still a real binding site. Individual variation and technical differences (lab, depth, antibody lot) explain *absence*, not that *presence* is spurious.
 
 **Therefore: we want the UNION of all detections, not a consensus.**
 
@@ -27,9 +27,9 @@ This is a **detection/cataloging** question, not a differential one. Once a hist
 - **ChIP-Atlas** (Oki et al. 2018, EMBO Reports, 597 citations): Integrated >70,000 public ChIP-seq datasets using union of all peak calls
 - **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Created unified chromatin state annotations by integrating all peaks across 1,128 ChIP-seq experiments
 - **ENCODE Blacklist** (Amemiya et al. 2019, Scientific Reports, 1,372 citations): Defined the comprehensive set of problematic genomic regions to filter from all functional genomics analyses. Essential quality step. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
-- **Perna et al. 2024** (BMC Genomics): Found top 25% signalValue peaks most consistent across different processing pipelines — use as per-sample noise filter
-- **ChIP-R** (Newell et al. 2020, 26 citations): Rank-product method for combining peaks from multiple replicates without BAMs, works directly on narrowPeak files
-- **MSPC** (Jalili et al. 2021, BMC Bioinformatics): Rescues weak-but-real binding sites that IDR discards by exploiting replicates to lower calling thresholds — more sensitive alternative for union-based approaches
+- **Per-sample signalValue filter** (heuristic): keep the top 75% of peaks by signalValue (i.e. drop the bottom quartile) as a per-sample noise filter. The source previously cited for it, "Perna et al. 2024, BMC Genomics", is not in PubMed or Crossref, so treat the cut-off as unverified (see `references/literature.md`)
+- **ChIP-R** (Newell et al. 2021, Genomics): Rank-product method for combining peaks from multiple replicates without BAMs, works directly on narrowPeak files
+- **MSPC** (Jalili et al. 2015, Bioinformatics): Rescues weak-but-real binding sites that IDR discards by exploiting replicates to lower calling thresholds — more sensitive alternative for union-based approaches
 - **Hecht et al. 2023** (PLoS Comp Bio): Probability-of-Being-Signal (PBS) approach for cross-dataset comparison with differing read depths
 
 ## Step 1: Find All Available Experiments
@@ -65,22 +65,25 @@ For each experiment, check quality before including:
 encode_get_experiment(accession="ENCSR...")
 ```
 
+`encode_get_experiment` returns the number of audit flags at each level (ERROR, NOT_COMPLIANT, WARNING, INTERNAL_ACTION), the biological and technical replicate counts, and the file list. It does not return sequencing depth, QC metric values, antibody characterization or the text of the audits. Read those on the experiment's page at encodeproject.org (audit panel and quality metrics), or record them as not verified.
+
 ### Include if:
-- Audit status: no ERROR flags (WARNING is acceptable)
-- Has IDR thresholded peaks (passed replicate concordance)
-- Sequencing depth meets ENCODE standards (10M+ for narrow marks, 20M+ for broad)
+- Audit counts: no ERROR flags (WARNING is acceptable) — checkable from `encode_get_experiment`
+- Has a histone peak file: `replicated peaks` (2+ biological replicates) or `pseudoreplicated peaks` (single replicate)
+- Sequencing depth meets current ENCODE standards (20M+ usable fragments per replicate for narrow marks, 45M+ for broad marks) — from the experiment page
 
 ### Exclude if:
 - ERROR audit flags
-- Only pseudoreplicated peaks (no IDR = did not pass reproducibility)
-- Known antibody issues (check audit details)
+- Known antibody issues (from the audit details on the experiment page)
+
+Single-replicate experiments, common for tissues, have only `pseudoreplicated peaks`. Keep them: the union approach does not require replication. `bio_replicate_count` tells you which experiments they are if you want to flag them.
 
 Track all included experiments:
 ```
 encode_track_experiment(accession="ENCSR...")
 ```
 
-## Step 3: Download IDR Thresholded NarrowPeak Files
+## Step 3: Download Replicated or Pseudoreplicated NarrowPeak Files
 
 For each passing experiment, get the peak files:
 
@@ -88,17 +91,18 @@ For each passing experiment, get the peak files:
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",  # "pseudoreplicated peaks" for single-replicate experiments
     assembly="GRCh38"
 )
 ```
 
-**File selection priority:**
-1. **IDR thresholded peaks** (gold standard — passed replicate concordance)
-2. **Optimal IDR peaks** (pooled replicates — most complete set)
-3. **Replicated peaks** (alternative peak caller output)
+**File selection priority (one file per experiment):**
+1. **Replicated peaks** (2+ biological replicates: peaks from the pooled replicates that are also found in each replicate)
+2. **Pseudoreplicated peaks** (single replicate: peaks that are also found in both pseudoreplicates, i.e. random halves of the reads)
 
-Prefer `preferred_default=True` files when available.
+The ENCODE histone ChIP-seq pipeline does not run IDR (it is enabled only for TF ChIP-seq), so `output_type="IDR thresholded peaks"` returns almost no histone files. The pipeline's peak files for every histone mark, broad ones included, are `bed narrowPeak`.
+
+`preferred_default=True` narrows the list to ENCODE's default files, but a replicated experiment often has both its replicated and its pseudoreplicated file flagged, so choose by `output_type`.
 
 Download all selected files:
 ```
@@ -108,6 +112,8 @@ encode_download_files(
     organize_by="flat"
 )
 ```
+
+Files are saved under their ENCODE names as gzipped narrowPeak, e.g. `ENCFF123ABC.bed.gz`.
 
 Validate the downloaded files before filtering. `--format` must match the file
 (narrowPeak has 10 columns, broadPeak 9); gzipped inputs are read directly.
@@ -130,15 +136,19 @@ gunzip -k hg38-blacklist.v2.bed.gz
 bedtools intersect -a sample.narrowPeak -b hg38-blacklist.v2.bed -v > sample.filtered.narrowPeak
 ```
 
-### 4b. SignalValue Filtering (Perna et al. 2024)
-Filter each sample's peaks to retain those above the 25th percentile signalValue (column 7 in narrowPeak). The top 75% of peaks by signalValue are the most reliable across processing pipelines:
+### 4b. SignalValue Filtering
+Filter each sample's peaks to retain those at or above the 25th percentile signalValue (column 7 in narrowPeak), i.e. keep the top 75% of peaks by signalValue. This is a heuristic noise filter (see `references/signal-filtering.md`). Samples with fewer than 1,000 peaks are not filtered, per the policy in that reference:
 ```bash
 # Calculate the 25th percentile of the signalValue DISTRIBUTION for this sample
-# (This is a true quantile, not 25% of the range)
+# (This is a true quantile, not 25% of the range); keep sets under 1,000 peaks whole
 TOTAL=$(wc -l < sample.filtered.narrowPeak)
-LINE_25=$(echo "$TOTAL" | awk '{printf "%d", $1 * 0.25}')
-THRESHOLD=$(sort -k7,7n sample.filtered.narrowPeak | awk -v line="$LINE_25" 'NR==line{print $7}')
-awk -v t="$THRESHOLD" '$7 >= t' sample.filtered.narrowPeak > sample.qfiltered.narrowPeak
+if [ "$TOTAL" -lt 1000 ]; then
+    cp sample.filtered.narrowPeak sample.qfiltered.narrowPeak
+else
+    LINE_25=$(echo "$TOTAL" | awk '{printf "%d", $1 * 0.25}')
+    THRESHOLD=$(sort -k7,7n sample.filtered.narrowPeak | awk -v line="$LINE_25" 'NR==line{print $7}')
+    awk -v t="$THRESHOLD" '$7 >= t' sample.filtered.narrowPeak > sample.qfiltered.narrowPeak
+fi
 ```
 
 **Note**: This is a per-sample filter. Each experiment has different signal distributions. Do NOT apply a universal threshold across samples.
@@ -194,12 +204,12 @@ bedtools merge \
 
 **Why count_distinct matters**: Without it, a sample with 3 overlapping peaks inflates the count to 3 instead of 1, making the confidence annotation wrong.
 
-**Note on broad marks**: H3K27me3, H3K9me3, and H3K36me3 are typically called as **broadPeak** (not narrowPeak) in ENCODE. When downloading, check for `output_type="replicated peaks"` with `file_type="bed broadPeak"`. BroadPeak has the same first 9 columns as narrowPeak minus the summit column.
+**Note on broad marks**: ENCODE calls every histone mark, H3K27me3, H3K9me3 and H3K36me3 included, with MACS2 in narrow mode, so broad-mark files are `bed narrowPeak` with `output_type="replicated peaks"` or `"pseudoreplicated peaks"`. Filtering on `file_type="bed broadPeak"` returns (almost) nothing for these marks; rebuild domains from the narrow calls with the `-d` gap above. BroadPeak files from other sources have the same first 9 columns as narrowPeak minus the summit column.
 
-### 5d. Alternative: bedtools multiIntersect
-If you want to know WHICH samples support each region:
+### 5d. Alternative: bedtools multiinter
+If you want to know WHICH samples support each region (inputs must be sorted with `sort -k1,1 -k2,2n`):
 ```bash
-bedtools multiIntersect \
+bedtools multiinter \
     -i sample1.qfiltered.narrowPeak sample2.qfiltered.narrowPeak ... \
     -header \
     -names sample1 sample2 ... \
@@ -273,20 +283,20 @@ Report to the user:
 
 8. **Peak summits are lost after merge**: NarrowPeak column 10 encodes the peak summit position (offset from start). `bedtools merge` discards this. If downstream analysis requires summit positions (e.g., motif analysis), extract summits before merging and map back afterward.
 
-9. **CUT&RUN/CUT&Tag data need a separate suspect list**: The ENCODE blacklist was designed for ChIP-seq. Nordin et al. 2023 (Genome Biology) showed CUT&RUN has its own problematic regions. If incorporating CUT&RUN/CUT&Tag data, apply both the ENCODE blacklist AND the CUT&RUN suspect list.
+9. **CUT&RUN/CUT&Tag data need a separate suspect list**: The ENCODE blacklist was designed for ChIP-seq. Nordin et al. 2023 (Genome Biology) showed CUT&RUN has its own problematic regions. ENCODE has no CUT&RUN or CUT&Tag experiments, so this applies to your own or other public data: if incorporating CUT&RUN/CUT&Tag data, apply both the ENCODE blacklist AND the CUT&RUN suspect list.
 
 ## Histone Mark Interpretation
 
-For detailed biological meaning of each histone mark (writers, erasers, readers, contradictions, cancer-specific states), consult the comprehensive reference at `references/histone-marks-reference.md` (co-located in this skill's references directory). This catalog covers 21 individual marks, ChromHMM combinatorial states, functional categories, and 37 key papers.
+For detailed biological meaning of each histone mark (writers, erasers, readers, contradictions, cancer-specific states), consult the comprehensive reference at `references/histone-marks-reference.md` (co-located in this skill's references directory). This catalog covers 21 individual marks, ChromHMM combinatorial states, functional categories, and 74 references.
 
 Key mark-type considerations for aggregation:
 - **Narrow marks** (H3K4me3, H3K27ac, H3K4me1, H3K9ac): Use narrowPeak files, standard merge
-- **Broad marks** (H3K27me3, H3K9me3, H3K36me3): Use broadPeak files when available; narrowPeak underestimates domain size
+- **Broad marks** (H3K27me3, H3K9me3, H3K36me3): ENCODE provides these as narrowPeak only, which fragments domains; merge with a `-d` gap (1000-5000 bp) to rebuild them
 - **Context-dependent marks** (H3K4me1): Meaning depends on co-occurring marks — H3K4me1+H3K27ac = active enhancer, H3K4me1+H3K27me3 = poised enhancer, H3K4me1 alone = primed enhancer (Creyghton et al. 2010, Rada-Iglesias et al. 2011)
 
-## Walkthrough: Building a Consensus H3K27ac Map for Pancreatic Islets
+## Walkthrough: Building a Consensus H3K27ac Map for Pancreas
 
-**Goal**: Aggregate H3K27ac peaks from 5 ENCODE experiments into a union peak set for pancreatic islets.
+**Goal**: Aggregate H3K27ac peaks from the ENCODE pancreas tissue experiments into a union peak set.
 **Context**: User wants to identify all genomic regions with active enhancer marks across multiple donors.
 
 ### Step 1: Find all H3K27ac experiments for pancreas
@@ -295,7 +305,8 @@ Key mark-type considerations for aggregation:
 encode_search_experiments(
   assay_title="Histone ChIP-seq",
   organ="pancreas",
-  target="H3K27ac"
+  target="H3K27ac",
+  biosample_type="tissue"
 )
 ```
 
@@ -303,10 +314,10 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR111PAN", "biosample_summary": "pancreas tissue male adult (44 years)"},
-    {"accession": "ENCSR222PAN", "biosample_summary": "pancreas tissue female adult (51 years)"}
+    {"accession": "ENCSR520BIM", "biosample_summary": "Homo sapiens body of pancreas tissue male adult (37 years)"},
+    {"accession": "ENCSR029SIG", "biosample_summary": "Homo sapiens pancreas tissue female child (16 years)"}
   ],
-  "total": 5,
+  "total": 12,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -314,15 +325,18 @@ Expected output:
 }
 ```
 
-### Step 2: Download IDR-thresholded peaks for each experiment
+The 12 experiments come from 12 donors and three labs (Bernstein, Ren, Costello). Without `biosample_type="tissue"` the search also returns the Panc1 cell line experiment (13 in total).
+
+### Step 2: Find replicated peak files for each experiment
 
 ```
 encode_search_files(
   assay_title="Histone ChIP-seq",
   organ="pancreas",
   target="H3K27ac",
+  biosample_type="tissue",
   file_format="bed",
-  output_type="IDR thresholded peaks",
+  output_type="replicated peaks",
   assembly="GRCh38"
 )
 ```
@@ -331,10 +345,11 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCFF100PK1", "output_type": "IDR thresholded peaks", "file_size_human": "1.2 MB"},
-    {"accession": "ENCFF200PK2", "output_type": "IDR thresholded peaks", "file_size_human": "1.5 MB"}
+    {"accession": "ENCFF292JKC", "experiment_accession": "ENCSR520BIM", "output_type": "replicated peaks", "file_size_human": "2.0 MB"},
+    {"accession": "ENCFF906FPM", "experiment_accession": "ENCSR029SIG", "output_type": "replicated peaks", "file_size_human": "1.2 MB"},
+    {"accession": "ENCFF412SNU", "experiment_accession": "ENCSR520BIM", "output_type": "replicated peaks", "file_size_human": "1.7 MB"}
   ],
-  "total": 5,
+  "total": 3,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -342,13 +357,21 @@ Expected output:
 }
 ```
 
+Only the two experiments with two biological replicates (ENCSR520BIM, ENCSR029SIG) have replicated peaks; ENCSR520BIM has two such files from two pipeline runs (ENCFF292JKC from 2016, ENCFF412SNU from 2020), which is why the total is 3. The other ten are single-replicate: repeat the search with `output_type="pseudoreplicated peaks"` for them, keep one file per experiment, and download the files with `encode_download_files` (Step 3 above).
+
 ### Step 3: Merge into union peak set with bedtools
 
+Each downloaded file is `ENCFFxxxxxx.bed.gz`, one per experiment. Tag every peak with its file accession, then count distinct files per region (as in Step 5):
+
 ```bash
-cat *.bed | sort -k1,1 -k2,2n | bedtools merge -i - -c 4,5 -o count,mean > union_h3k27ac_pancreas.bed
+for f in ENCFF*.bed.gz; do
+    gzip -dc "$f" | awk -v sid="${f%.bed.gz}" 'BEGIN{OFS="\t"} {$4=sid; print}'
+done | sort -k1,1 -k2,2n | bedtools merge -i - -c 4,7 -o count_distinct,max > union_h3k27ac_pancreas.bed
 ```
 
-**Interpretation**: Peaks present in ≥3 of 5 experiments are high-confidence tissue enhancers. Singleton peaks may reflect donor-specific or noise peaks.
+Column 4 is the number of experiments with a peak in the region; column 5 is the highest signalValue. On real data, run the Step 4 blocklist and signalValue filters on each file first and loop over the filtered files instead.
+
+**Interpretation**: Regions found in ≥50% of the experiments (≥6 of 12, or of however many pass the Step 2 quality gate) are high-confidence tissue enhancers. Singleton regions may reflect donor-specific or noise peaks.
 
 ## Code Examples
 
@@ -360,7 +383,7 @@ encode_search_files(
   organ="liver",
   target="H3K4me3",
   file_format="bed",
-  output_type="IDR thresholded peaks",
+  output_type="replicated peaks",
   assembly="GRCh38"
 )
 ```
@@ -368,8 +391,8 @@ encode_search_files(
 Expected output:
 ```json
 {
-  "results": [{"accession": "ENCFF999LIV", "output_type": "IDR thresholded peaks", "assembly": "GRCh38"}],
-  "total": 8,
+  "results": [{"accession": "ENCFF636VXP", "output_type": "replicated peaks", "assembly": "GRCh38"}],
+  "total": 10,
   "limit": 25,
   "offset": 0,
   "has_more": false,

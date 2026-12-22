@@ -22,7 +22,7 @@ Help the user annotate ENCODE peak calls with genomic features and functional en
 | Yu et al. (2015) | Bioinformatics | ChIPseeker: R/Bioconductor package for ChIP peak annotation, comparison, and visualization | [10.1093/bioinformatics/btv145](https://doi.org/10.1093/bioinformatics/btv145) | ~3,200 |
 | McLean et al. (2010) | Nature Biotechnology | GREAT: Genomic Regions Enrichment of Annotations Tool; assigns biological meaning to cis-regulatory regions using basal+extension gene association | [10.1038/nbt.1630](https://doi.org/10.1038/nbt.1630) | ~2,800 |
 | Zhu et al. (2010) | BMC Bioinformatics | ChIPpeakAnno: Bioconductor package for ChIP-seq/ChIP-chip annotation; pioneered peak-gene association | [10.1186/1471-2105-11-237](https://doi.org/10.1186/1471-2105-11-237) | ~1,200 |
-| Tanigawa et al. (2022) | PLOS Computational Biology | rGREAT: R/Bioconductor interface to GREAT; enables programmatic enrichment analysis | [10.1371/journal.pcbi.1010378](https://doi.org/10.1371/journal.pcbi.1010378) | ~80 |
+| Gu & Hübschmann (2023) | Bioinformatics | rGREAT: R/Bioconductor package for functional enrichment on genomic regions; runs online GREAT jobs or a local GREAT analysis | [10.1093/bioinformatics/btac745](https://doi.org/10.1093/bioinformatics/btac745) | ~180 |
 | Amemiya et al. (2019) | Scientific Reports | ENCODE Blacklist: artifact regions to exclude before annotation to avoid spurious gene associations | [10.1038/s41598-019-45839-z](https://doi.org/10.1038/s41598-019-45839-z) | ~1,372 |
 
 ## Prerequisites: Obtaining ENCODE Peaks
@@ -40,9 +40,8 @@ encode_search_experiments(
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
-    assembly="GRCh38",
-    preferred_default=True
+    output_type="replicated peaks",  # "pseudoreplicated peaks" for single-replicate experiments
+    assembly="GRCh38"
 )
 
 encode_download_files(
@@ -50,6 +49,8 @@ encode_download_files(
     download_dir="/data/peak_annotation/"
 )
 ```
+
+Histone ChIP-seq has no IDR step: ENCODE's histone pipeline reports `replicated peaks` (peaks found in both replicates) and `pseudoreplicated peaks` (the only set for single-replicate experiments, and often the file ENCODE marks `preferred_default`), so `output_type="IDR thresholded peaks"` returns nothing for almost every histone experiment. Use `IDR thresholded peaks` for TF ChIP-seq and ATAC-seq.
 
 **Pre-annotation filtering**: Always remove blacklisted regions before annotation:
 
@@ -68,6 +69,7 @@ library(ChIPseeker)
 library(TxDb.Hsapiens.UCSC.hg38.knownGene)
 library(org.Hs.eg.db)
 library(clusterProfiler)
+library(ggplot2)  # theme_minimal(), ggtitle() and ggsave() below
 
 # Load peak file
 peaks <- readPeakFile("H3K27ac_peaks_clean.narrowPeak")
@@ -104,7 +106,7 @@ ChIPseeker classifies each peak into one genomic feature based on priority:
 
 Each peak receives exactly one annotation based on the highest-priority feature it overlaps.
 
-**Promoter sub-categories**: ChIPseeker can further subdivide promoter peaks:
+**Promoter sub-categories**: When the TSS region spans at least 2 kb, ChIPseeker splits promoter peaks into 1-kb distance bins ("Promoter (<=1kb)", "Promoter (1-2kb)", "Promoter (2-3kb)") automatically. The order in which overlapping features are assigned is set with `genomicAnnotationPriority`:
 
 ```r
 peakAnno <- annotatePeak(
@@ -113,7 +115,7 @@ peakAnno <- annotatePeak(
     annoDb = "org.Hs.eg.db",
     level = "gene",
     tssRegion = c(-3000, 3000),
-    # Subdivide promoter into bins
+    # Feature priority when a peak overlaps several features (this is the default order)
     genomicAnnotationPriority = c(
         "Promoter", "5UTR", "3UTR", "Exon", "Intron", "Downstream", "Intergenic"
     )
@@ -155,9 +157,10 @@ ggsave("chromosome_coverage.pdf", width = 12, height = 6)
 
 **TSS-Centered Heatmap**:
 ```r
-# Tag matrix around TSS
+# Tag matrix around TSS (+/- 3 kb)
+promoter <- getPromoters(TxDb = txdb, upstream = 3000, downstream = 3000)
 tagMatrix <- getTagMatrix(peaks, windows = promoter)
-tagHeatmap(tagMatrix, xlim = c(-3000, 3000), color = "#FF8000")
+tagHeatmap(tagMatrix)
 ```
 
 ### 1d. Extracting Annotated Gene Lists
@@ -232,19 +235,18 @@ For quick analysis, use the GREAT web interface at https://great.stanford.edu:
 
 1. Upload BED file of peaks (hg38 assembly)
 2. Select "Basal plus extension" association rule (default)
-3. Select ontologies: GO, MSigDB Hallmark, Mouse Phenotype
+3. Select ontologies: GO Biological Process, GO Molecular Function, Mouse Phenotype, Human Phenotype (GREAT 4 dropped the MSigDB, pathway, gene expression, regulatory motif and gene family ontologies; for MSigDB Hallmark use the local `great(..., gene_sets = "msigdb:h")` analysis in 2d)
 4. Review enrichment tables and association plots
 
 ### 2c. rGREAT: Programmatic R Interface
 
-For reproducible, scriptable analysis, use the rGREAT package (Tanigawa et al. 2022):
+For reproducible, scriptable analysis, use the rGREAT package (Gu & Hübschmann 2023):
 
 ```r
 library(rGREAT)
 
-# Submit job to GREAT server
-# For GREAT v4.0.4 with local computation:
-peaks_gr <- import("H3K27ac_peaks_clean.narrowPeak")
+# Submit job to the GREAT server (online; the regions are sent to great.stanford.edu)
+peaks_gr <- ChIPseeker::readPeakFile("H3K27ac_peaks_clean.narrowPeak")
 
 great_job <- submitGreatJob(
     peaks_gr,
@@ -255,7 +257,8 @@ great_job <- submitGreatJob(
 # Retrieve enrichment results
 go_bp <- getEnrichmentTables(great_job, ontology = "GO Biological Process")
 go_mf <- getEnrichmentTables(great_job, ontology = "GO Molecular Function")
-msigdb <- getEnrichmentTables(great_job, ontology = "MSigDB Hallmark")
+hp <- getEnrichmentTables(great_job, ontology = "Human Phenotype")
+# availableOntologies(great_job) lists the rest; GREAT 4 has no MSigDB ontologies (see 2d)
 
 # View top results
 head(go_bp[[1]], 20)
@@ -382,7 +385,7 @@ great_lost <- submitGreatJob(lost_peaks, species = "hg38")
 ```
 Step 1: Download ENCODE peaks
     encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac")
-    encode_list_files(..., output_type="IDR thresholded peaks", assembly="GRCh38")
+    encode_list_files(..., output_type="replicated peaks", assembly="GRCh38")  # or "pseudoreplicated peaks"
     encode_download_files(...)
 
 Step 2: Pre-filter peaks
@@ -396,7 +399,7 @@ Step 3: ChIPseeker annotation
 
 Step 4: GREAT functional enrichment
     submitGreatJob() or local great() analysis
-    Review GO, MSigDB, and phenotype enrichments
+    Review GO and phenotype enrichments (MSigDB only from local great())
     Plot region-gene association statistics
 
 Step 5: Compare conditions (if applicable)
@@ -409,7 +412,7 @@ Step 6: Document provenance
         file_path="/data/peak_annotations.csv",
         source_accessions=["ENCSR..."],
         description="ChIPseeker annotation of H3K27ac peaks in pancreatic islets",
-        tool_used="ChIPseeker v1.34.0, TxDb.Hsapiens.UCSC.hg38.knownGene",
+        tool_used="ChIPseeker v1.48.0, TxDb.Hsapiens.UCSC.hg38.knownGene",
         parameters="tssRegion=c(-3000,3000), level=gene"
     )
 ```
@@ -420,7 +423,7 @@ Step 6: Document provenance
 
 2. **Promoter definition affects interpretation**: ChIPseeker defaults to TSS +/- 3kb as the "promoter" region. This is a generous definition that captures distal promoter elements. For a more conservative analysis, use `tssRegion = c(-1000, 1000)` (TSS +/- 1kb), which restricts promoter annotation to core promoter elements. The choice significantly affects what fraction of peaks are classified as "promoter" vs "distal intergenic" -- a 3kb window typically doubles the promoter fraction compared to 1kb. Report which definition you used.
 
-3. **GREAT version matters**: GREAT v4 (current) and earlier versions use different gene association rules and ontology databases. Results from GREAT v3 and v4 are not directly comparable. Always specify the GREAT version in methods. When using rGREAT, set `version = "4.0.4"` explicitly to ensure reproducibility. The basal domain and extension distances differ between versions, which changes which genes are associated with each peak.
+3. **GREAT version matters**: GREAT v4 (current) and earlier versions use different gene sets and ontology databases. Results from GREAT v3 and v4 are not directly comparable. Always specify the GREAT version in methods. When using rGREAT, set `version = "4.0.4"` explicitly to ensure reproducibility. The gene set that defines the regulatory domains and the available ontologies differ between versions (GREAT 4 dropped the MSigDB and pathway ontologies), which changes which genes are associated with each peak; the default basal-plus-extension distances (5 kb upstream, 1 kb downstream, up to 1 Mb extension) are the same.
 
 4. **Multiple peaks per gene vs gene-level summary**: ChIPseeker annotates each peak independently, so a single gene can appear multiple times (once for each associated peak). When converting to gene lists for enrichment analysis, deduplicate gene names. GREAT handles this differently by computing enrichment at the region level, accounting for the number of genomic regions associated with each gene. Be aware that these two approaches can produce different gene lists from the same peak set.
 
@@ -448,15 +451,15 @@ encode_search_files(
   organ="pancreas",
   target="H3K27ac",
   file_format="bed",
-  output_type="IDR thresholded peaks",
+  output_type="replicated peaks",
   assembly="GRCh38"
 )
 ```
 
-Expected output:
+Expected output (ENCFF906FPM is the replicated peak set of ENCSR029SIG; add `output_type="pseudoreplicated peaks"` to include single-replicate experiments):
 ```json
 {
-  "results": [{"accession": "ENCFF567PAN", "output_type": "IDR thresholded peaks", "file_size_human": "1.8 MB"}],
+  "results": [{"accession": "ENCFF906FPM", "output_type": "replicated peaks", "file_size_human": "1.2 MB"}],
   "total": 5,
   "limit": 25,
   "offset": 0,
@@ -465,11 +468,11 @@ Expected output:
 }
 ```
 
-### Step 2: Download and track the experiment
+### Step 2: Download the peak file
 
 ```
 encode_download_files(
-  file_accessions=["ENCFF567PAN"],
+  file_accessions=["ENCFF906FPM"],
   download_dir="/data/peaks/pancreas_h3k27ac"
 )
 ```
@@ -477,7 +480,8 @@ encode_download_files(
 ### Step 3: Run ChIPseeker annotation in R
 ```R
 library(ChIPseeker)
-peaks <- readPeakFile("ENCFF567PAN.bed")
+library(TxDb.Hsapiens.UCSC.hg38.knownGene)
+peaks <- readPeakFile("ENCFF906FPM.bed.gz")
 peakAnno <- annotatePeak(peaks, TxDb=TxDb.Hsapiens.UCSC.hg38.knownGene)
 # -> Distribution: Promoter (23%), Intron (38%), Intergenic (29%), Exon (10%)
 ```
@@ -485,6 +489,7 @@ peakAnno <- annotatePeak(peaks, TxDb=TxDb.Hsapiens.UCSC.hg38.knownGene)
 ### Step 4: Run GO enrichment on peak-associated genes
 ```R
 library(clusterProfiler)
+library(org.Hs.eg.db)
 genes <- as.data.frame(peakAnno)$geneId
 ego <- enrichGO(genes, OrgDb=org.Hs.eg.db, ont="BP")
 # -> Top terms: "insulin secretion", "glucose homeostasis", "pancreas development"
@@ -502,16 +507,16 @@ encode_search_files(
   organ="liver",
   target="H3K4me3",
   file_format="bed",
-  output_type="IDR thresholded peaks",
+  output_type="replicated peaks",
   assembly="GRCh38"
 )
 ```
 
-Expected output:
+Expected output (the liver organ slim includes HepG2; ENCFF276NZQ is from ENCSR575RRX):
 ```json
 {
-  "results": [{"accession": "ENCFF890LIV", "output_type": "IDR thresholded peaks", "assembly": "GRCh38", "file_size_human": "0.9 MB"}],
-  "total": 4,
+  "results": [{"accession": "ENCFF276NZQ", "output_type": "replicated peaks", "assembly": "GRCh38", "file_size_human": "855.4 KB"}],
+  "total": 10,
   "limit": 25,
   "offset": 0,
   "has_more": false,

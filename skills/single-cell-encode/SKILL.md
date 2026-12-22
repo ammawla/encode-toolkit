@@ -19,7 +19,7 @@ Help the user find and work with ENCODE single-cell genomics data, understand qu
 
 | # | Reference | Key Contribution |
 |---|-----------|-----------------|
-| 1 | Mawla & Huising 2019, Endocrinology, DOI:10.1210/en.2018-01037 (~200 cit) | Cross-study scRNA-seq meta-analysis revealing that only ~1-2% of heterogeneity-driving genes replicate across studies; TIN-based quality assessment; detection-limit awareness framework. PMC6609986. |
+| 1 | Mawla & Huising 2019, Diabetes, DOI:10.2337/dbi18-0019 (~200 cit) | Cross-study scRNA-seq meta-analysis revealing that only ~1-2% of heterogeneity-driving genes replicate across studies; TIN-based quality assessment; detection-limit awareness framework. PMID 31221802, PMC6609986. |
 | 2 | Regev et al. 2017, eLife, DOI:10.7554/eLife.27041 (~1,200 cit) | Human Cell Atlas white paper defining the vision for comprehensive single-cell reference maps of all human cells. Establishes community standards for cell atlas construction. |
 | 3 | Stuart et al. 2019, Cell, DOI:10.1016/j.cell.2019.05.031 (~7,000 cit) | Seurat v3 — CCA-based anchor identification for cross-dataset integration. The most widely used scRNA-seq integration framework. |
 | 4 | Luecken & Theis 2019, Mol Syst Biol, DOI:10.15252/msb.20188746 (~1,500 cit) | Current best practices for scRNA-seq analysis: QC, normalization, batch correction, feature selection, dimensionality reduction, clustering, and differential expression. |
@@ -33,8 +33,9 @@ Help the user find and work with ENCODE single-cell genomics data, understand qu
 
 | Assay | What It Measures | Key Outputs | Typical Files in ENCODE |
 |-------|-----------------|-------------|------------------------|
-| scRNA-seq | Single-cell gene expression | Cell-type-specific transcriptomes | FASTQ, gene quantifications (TSV), filtered count matrices, h5ad |
-| scATAC-seq | Single-cell chromatin accessibility | Cell-type-specific regulatory elements | FASTQ, fragments (TSV), aggregate peaks (BED), cell-barcode assignments |
+| scRNA-seq | Single-cell gene expression | Cell-type-specific transcriptomes | FASTQ, per-library gene quantifications (TSV), sparse gene count matrices (tar), h5ad |
+| snRNA-seq | Single-nucleus gene expression | Cell-type-specific transcriptomes | FASTQ, BAM, sparse gene count matrices (tar), h5ad (few experiments); no TSV quantifications |
+| snATAC-seq | Single-nucleus chromatin accessibility | Cell-type-specific regulatory elements | FASTQ, BAM, fragments (tar), aggregate peaks (narrowPeak, few experiments), sparse peak count matrix (h5ad, few experiments) |
 
 ## Step 1: Search for Single-Cell Data in ENCODE
 
@@ -86,32 +87,37 @@ Use `encode_list_files` to see what is available per experiment:
 ```
 encode_list_files(
     experiment_accession="ENCSR...",
-    assembly="GRCh38",
-    preferred_default=True
+    assembly="GRCh38"
 )
 ```
 
+Do not add `preferred_default=True` here: for droplet experiments it keeps only the `... of all reads` matrices and drops the `... of unique reads` matrices and the h5ad files.
+
 Typical file hierarchy:
 - **FASTQ** (`output_type="reads"`): Raw sequencing reads with cell barcodes and UMIs
-- **Gene quantifications** (`output_type="gene quantifications"`, format TSV): Count matrices (genes x cells) after ENCODE uniform pipeline processing
-- **Filtered counts** (`output_type="sparse gene count matrix of unique reads"`, format tar): Cell-filtered sparse matrices ready for analysis; the `unfiltered sparse gene count matrix of unique reads` keeps every barcode
-- **h5ad**: AnnData format when available (convenient for Scanpy workflows)
+- **Gene quantifications** (`output_type="gene quantifications"`, format TSV): Per-library RSEM output (`rsem.genes.results`), one file per library. They all belong to Wold lab scRNA-seq experiments whose libraries are single cells or small cell pools, so each file is one expression profile, not a genes x cells matrix
+- **Filtered counts** (`output_type="sparse gene count matrix of unique reads"`, format tar): Cell-filtered sparse matrices ready for analysis; the `unfiltered sparse gene count matrix of unique reads` keeps every barcode, and the `... of all reads` variants also count multi-mapping reads
+- **h5ad** (`output_type="sparse gene count matrix"`): AnnData format when available (convenient for Scanpy workflows); only a few experiments have one
+
+snRNA-seq experiments have no TSV gene quantifications. Use their sparse gene count matrices (tar) or, where present, the h5ad file.
 
 ### scATAC-seq Files
 
 ```
 encode_list_files(
     experiment_accession="ENCSR...",
-    file_format="bed",
+    output_type="fragments",
     assembly="GRCh38"
 )
 ```
 
 Typical file hierarchy:
 - **FASTQ** (`output_type="reads"`): Raw reads with cell barcodes
-- **Fragments** (TSV/BED): Fragment files with cell-barcode assignments — the primary input for ArchR/Signac
-- **Peaks** (BED narrowPeak): Aggregate peak calls across all cells (pseudo-bulk)
-- **Cell assignments**: Barcode-to-cluster or barcode-to-cell-type mapping files
+- **Fragments** (`output_type="fragments"`, format tar): Fragment files with cell-barcode assignments, packaged as a tar archive (for example `fragments.tar.gz`) — the primary input for ArchR/Signac. A `file_format="bed"` filter does not return them
+- **Peaks** (`output_type="peaks"`, BED/bigBed narrowPeak): Aggregate peak calls across all cells (pseudo-bulk); only a few experiments have them
+- **Sparse peak count matrix** (`output_type="sparse peak count matrix"`, format h5ad): Cell x peak counts; only a few experiments have one
+
+ENCODE does not distribute barcode-to-cluster or barcode-to-cell-type assignment files; derive cell labels yourself (for example, by label transfer from an scRNA-seq reference).
 
 **Key difference**: scATAC-seq data is extremely sparse at the single-cell level. Most analyses operate on the fragment file, not on per-cell peak calls.
 
@@ -317,7 +323,7 @@ Link any relevant publications or external datasets:
 encode_link_reference(
     experiment_accession="ENCSR...",
     reference_type="pmid",
-    reference_id="31305906",
+    reference_id="31221802",
     description="Mawla & Huising 2019 - cross-study scRNA-seq reproducibility framework"
 )
 ```
@@ -386,69 +392,39 @@ Before combining any single-cell datasets, verify each item:
 encode_get_facets(assay_title="scRNA-seq", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (facets abridged):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 22},
-    {"term": "blood", "count": 15},
-    {"term": "lung", "count": 8},
-    {"term": "heart", "count": 6},
-    {"term": "liver", "count": 4},
-    {"term": "kidney", "count": 3}
+    {"term": "blood", "count": 13},
+    {"term": "bodily fluid", "count": 13},
+    {"term": "brain", "count": 3},
+    {"term": "ear", "count": 1},
+    {"term": "eye", "count": 1}
+  ],
+  "status": [
+    {"term": "archived", "count": 34},
+    {"term": "released", "count": 7}
   ]
 }
 ```
 
-**Interpretation**: Brain has the most scRNA-seq data (22 experiments). Brain's cellular diversity makes it ideal for single-cell analysis.
+**Interpretation**: ENCODE has few human scRNA-seq experiments (41, of which 34 are archived and 7 released; facet counts include archived experiments). Most of ENCODE's human single-cell data are single-nucleus assays: 136 released snRNA-seq and 319 released snATAC-seq experiments, and heart has the most of both (75 snRNA-seq, 101 snATAC-seq). The steps below use heart.
 
 ### Step 2: Find scATAC-seq experiments for the same tissue
 
 ```
-encode_search_experiments(assay_title="snATAC-seq", organ="brain", organism="Homo sapiens")
+encode_search_experiments(assay_title="snATAC-seq", organ="heart", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR700SCA", "assay_title": "snATAC-seq", "organ": "brain", "biosample_summary": "brain tissue male adult (54 years)", "status": "released"},
-    {"accession": "ENCSR701CTX", "assay_title": "snATAC-seq", "organ": "brain", "biosample_summary": "cerebral cortex tissue female adult (53 years)", "status": "released"}
+    {"accession": "ENCSR960IDI", "assay_title": "snATAC-seq", "organ": "heart", "biosample_summary": "Homo sapiens heart left ventricle tissue nuclear fraction male adult (69 years)", "status": "released"},
+    {"accession": "ENCSR701JAT", "assay_title": "snATAC-seq", "organ": "heart", "biosample_summary": "Homo sapiens heart left ventricle tissue nuclear fraction male adult (65 years)", "status": "released"}
   ],
-  "total": 12,
-  "limit": 25,
-  "offset": 0,
-  "has_more": false,
-  "next_offset": null
-}
-```
-
-### Step 3: Download single-cell data files
-
-```
-encode_list_files(experiment_accession="ENCSR700SCA", file_format="h5ad", assembly="GRCh38")
-```
-
-Expected output (a JSON array of file records; fields abridged):
-```json
-[
-  {"accession": "ENCFF800H5A", "output_type": "gene quantifications", "file_format": "h5ad", "assembly": "GRCh38", "file_size": 335544320, "file_size_human": "320.0 MB", "status": "released"}
-]
-```
-
-### Step 4: Compare with bulk ENCODE experiments
-
-```
-encode_search_experiments(assay_title="ATAC-seq", organ="brain", organism="Homo sapiens")
-```
-
-Expected output:
-```json
-{
-  "results": [
-    {"accession": "ENCSR800BLK", "assay_title": "ATAC-seq", "organ": "brain", "biosample_summary": "brain tissue male adult (54 years)", "status": "released"}
-  ],
-  "total": 32,
+  "total": 101,
   "limit": 25,
   "offset": 0,
   "has_more": true,
@@ -456,7 +432,45 @@ Expected output:
 }
 ```
 
-**Interpretation**: Compare scATAC-seq cell-type clusters with bulk ATAC-seq peaks. Cell types that dominate the tissue (e.g., neurons) will contribute most to the bulk signal. Rare cell types (e.g., microglia) may have unique regulatory elements invisible in bulk data.
+### Step 3: Download single-cell data files
+
+```
+encode_list_files(experiment_accession="ENCSR960IDI", output_type="fragments", assembly="GRCh38")
+```
+
+Expected output (file record fields abridged):
+```json
+{
+  "files": [
+    {"accession": "ENCFF157PSM", "output_type": "fragments", "file_format": "tar", "assembly": "GRCh38", "file_size": 2830564683, "file_size_human": "2.6 GB", "status": "released"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
+```
+
+### Step 4: Compare with bulk ENCODE experiments
+
+```
+encode_search_experiments(assay_title="ATAC-seq", organ="heart", organism="Homo sapiens")
+```
+
+Expected output (fields abridged):
+```json
+{
+  "results": [
+    {"accession": "ENCSR848TMJ", "assay_title": "ATAC-seq", "organ": "heart", "biosample_summary": "Homo sapiens heart left ventricle tissue male adult (69 years)", "status": "released"}
+  ],
+  "total": 45,
+  "limit": 25,
+  "offset": 0,
+  "has_more": true,
+  "next_offset": 25
+}
+```
+
+**Interpretation**: Compare scATAC-seq cell-type clusters with bulk ATAC-seq peaks. Abundant cell types (e.g., cardiomyocytes, fibroblasts) contribute most to the bulk signal. Rare cell types (e.g., macrophages) may have unique regulatory elements invisible in bulk data.
 
 ### Step 5: Integrate with external single-cell atlases
 
@@ -476,34 +490,40 @@ Use → **cellxgene-context** to access the CellxGene Census for additional sing
 encode_get_facets(assay_title="snATAC-seq", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (facets abridged):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 12},
-    {"term": "blood", "count": 8},
-    {"term": "lung", "count": 5},
-    {"term": "heart", "count": 3}
+    {"term": "heart", "count": 101},
+    {"term": "blood", "count": 33},
+    {"term": "bodily fluid", "count": 33},
+    {"term": "endocrine gland", "count": 31},
+    {"term": "intestine", "count": 27}
   ]
 }
 ```
 
 ### 2. Compare single-cell and bulk experiments
+
+Both experiments must be tracked first with `encode_track_experiment` (example 3).
+
 ```
-encode_compare_experiments(accession1="ENCSR700SCA", accession2="ENCSR800BLK")
+encode_compare_experiments(accession1="ENCSR960IDI", accession2="ENCSR848TMJ")
 ```
 
 Expected output:
 ```json
 {
-  "experiment_1": {"accession": "ENCSR700SCA", "assay": "snATAC-seq", "biosample": "brain tissue male adult (54 years)"},
-  "experiment_2": {"accession": "ENCSR800BLK", "assay": "ATAC-seq", "biosample": "brain tissue male adult (54 years)"},
+  "experiment_1": {"accession": "ENCSR960IDI", "assay": "snATAC-seq", "biosample": "Homo sapiens heart left ventricle tissue nuclear fraction male adult (69 years)"},
+  "experiment_2": {"accession": "ENCSR848TMJ", "assay": "ATAC-seq", "biosample": "Homo sapiens heart left ventricle tissue male adult (69 years)"},
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
   "compatible_aspects": [
     "Same organism: Homo sapiens",
     "Same assembly: GRCh38",
-    "Same organ: brain"
+    "Same biosample type: tissue",
+    "Same organ: heart",
+    "Same lab: Michael Snyder, Stanford"
   ],
   "issues": [],
   "warnings": [
@@ -514,17 +534,28 @@ Expected output:
 
 ### 3. Track single-cell experiments
 ```
-encode_track_experiment(accession="ENCSR700SCA", notes="Brain scATAC-seq for cell-type-specific regulatory analysis")
+encode_track_experiment(accession="ENCSR960IDI", notes="Heart left ventricle snATAC-seq for cell-type-specific regulatory analysis")
 ```
 
-Expected output:
+Expected output (software list abridged):
 ```json
 {
-  "tracking": {"accession": "ENCSR700SCA", "action": "tracked"},
+  "tracking": {"accession": "ENCSR960IDI", "action": "tracked"},
   "publications_found": 0,
   "publications": [],
-  "pipelines_found": 0,
-  "pipelines": []
+  "pipelines_found": 1,
+  "pipelines": [
+    {
+      "title": "Lab custom GRCh38",
+      "version": "",
+      "software": [
+        {"name": "Bowtie 2", "version": "2.4.4"},
+        {"name": "MACS", "version": "2.2.7.1"},
+        {"name": "ArchR", "version": "1.0.1"}
+      ],
+      "status": "released"
+    }
+  ]
 }
 ```
 
@@ -543,13 +574,13 @@ Expected output:
 
 ## Related Skills
 
-- **scrna-meta-analysis**: Deep cross-study meta-analysis workflow following Mawla et al. 2019 framework with full batch correction, reproducibility assessment, and pseudobulk DE. Use when combining multiple scRNA-seq datasets.
+- **scrna-meta-analysis**: Deep cross-study meta-analysis workflow following Mawla & Huising 2019 framework with full batch correction, reproducibility assessment, and pseudobulk DE. Use when combining multiple scRNA-seq datasets.
 - **quality-assessment**: Evaluate ENCODE experiment quality metrics (FRiP, NSC, RSC, audit flags). Apply to both single-cell and bulk experiments before analysis.
 - **compare-biosamples**: Compare data availability across tissues and cell types. Use to find which organs have both single-cell and bulk data for integrated analysis.
 - **integrative-analysis**: Plan multi-omic integration across ENCODE experiments. Use when combining single-cell data with bulk histone, TF ChIP-seq, or methylation data.
 - **multi-omics-integration**: Deep multi-omic regulatory landscape (enhancers, ChromHMM, TF networks). Single-cell data provides the cell type resolution needed for cell type-specific multi-omics.
 - **regulatory-elements**: Discover enhancers, promoters, and insulators from ENCODE data. Cell-type-specific elements identified here can be cross-referenced with scATAC-seq accessibility.
-- **histone-aggregation**: Pseudo-bulk peaks from scATAC-seq/scCUT&Tag are inputs for histone aggregation.
+- **histone-aggregation**: Pseudo-bulk peaks from the user's own scCUT&Tag data (ENCODE has no CUT&Tag experiments) are inputs for histone aggregation.
 - **accessibility-aggregation**: Pseudo-bulk ATAC peaks from scATAC-seq feed into accessibility aggregation.
 - **variant-annotation**: Cell type-resolved scATAC-seq peaks are valuable for variant annotation in heterogeneous tissues.
 - **disease-research**: Single-cell data is critical for resolving cell type-specific disease mechanisms.

@@ -153,8 +153,8 @@ These landmark studies established the field of genome-wide histone modification
 | **ChromHMM states** | Quiescent/Low, Heterochromatin |
 
 **Key papers:**
-- Wen B et al. (2009) *Genome Res* 19:1639-1645. [DOI: 10.1101/gr.092643.109](https://doi.org/10.1101/gr.092643.109) -- Described LOCKs (large organized chromatin K9 modifications) domains.
-- Padeken J et al. (2022) *Nat Rev Mol Cell Biol* 23:623-640. [DOI: 10.1038/s41580-022-00483-2](https://doi.org/10.1038/s41580-022-00483-2) (~314 cit.) -- Comprehensive review of H3K9 methylation in tissue differentiation.
+- Wen B et al. (2009) *Nat Genet* 41:246-250. [DOI: 10.1038/ng.297](https://doi.org/10.1038/ng.297) -- Described LOCKs (large organized chromatin K9 modifications) domains.
+- Padeken J et al. (2022) *Nat Rev Mol Cell Biol* 23:623-640. [DOI: 10.1038/s41580-022-00483-w](https://doi.org/10.1038/s41580-022-00483-w) (~314 cit.) -- Comprehensive review of H3K9 methylation in tissue differentiation.
 
 ---
 
@@ -171,7 +171,7 @@ These landmark studies established the field of genome-wide histone modification
 **Key papers:**
 - Rea S et al. (2000) *Nature* 406:593-599. [DOI: 10.1038/35020506](https://doi.org/10.1038/35020506) (~3,500 cit.) -- Identified SUV39H1 as the first histone methyltransferase; established H3K9me3 as HP1 binding platform.
 - Lachner M et al. (2001) *Nature* 410:116-120. [DOI: 10.1038/35065132](https://doi.org/10.1038/35065132) (~2,000 cit.) -- Showed HP1 chromodomain specifically recognizes H3K9me3.
-- Padeken J et al. (2022) *Nat Rev Mol Cell Biol* 23:623-640. [DOI: 10.1038/s41580-022-00483-2](https://doi.org/10.1038/s41580-022-00483-2) (~314 cit.) -- Comprehensive review of H3K9me and its HMTs.
+- Padeken J et al. (2022) *Nat Rev Mol Cell Biol* 23:623-640. [DOI: 10.1038/s41580-022-00483-w](https://doi.org/10.1038/s41580-022-00483-w) (~314 cit.) -- Comprehensive review of H3K9me and its HMTs.
 - Keenan CR et al. (2024) *Genome Res* 34:556-571. -- Suv39h-catalyzed H3K9me3 critical for euchromatic genome organization; loss paradoxically represses euchromatic genes.
 
 **Contradictions:** While H3K9me3 is considered purely repressive, Keenan et al. (2024) showed that loss of SUV39H1/2-mediated H3K9me3 leads to paradoxical downregulation of euchromatic genes, suggesting that heterochromatin domains provide structural scaffolding that supports gene expression in adjacent euchromatin.
@@ -208,10 +208,10 @@ These landmark studies established the field of genome-wide histone modification
 | **ChromHMM states** | Strong Transcription, Weak Transcription |
 
 **Key papers:**
-- Bannister AJ et al. (2005) *Nature* 438:1181-1185. [DOI: 10.1038/nature04219](https://doi.org/10.1038/nature04219) (~800 cit.) -- Demonstrated Set2-mediated H3K36me in gene bodies during elongation.
-- Yoh SM et al. (2008) *Genes Dev* 22:3422-34. [DOI: 10.1101/gad.1710608](https://doi.org/10.1101/gad.1710608) (~249 cit.) -- Iws1:Spt6:CTD complex controls SETD2 recruitment and H3K36me3 deposition.
-- Almeida SF et al. (2011) *Nat Struct Mol Biol* 18:977-983. [DOI: 10.1038/nsmb.2108](https://doi.org/10.1038/nsmb.2108) (~248 cit.) -- Splicing enhances SETD2 recruitment; intron-containing genes preferentially marked.
-- Xiao C et al. (2021) *Clin Epigenetics* 13:44. [DOI: 10.1186/s13148-021-01038-5](https://doi.org/10.1186/s13148-021-01038-5) -- Review of H3K36me3 roles in cancer.
+- Bannister AJ et al. (2005) *J Biol Chem* 280:17732-17736. [DOI: 10.1074/jbc.M500796200](https://doi.org/10.1074/jbc.M500796200) -- First map of H3K36me2/me3 across metazoan genes: high on active genes, peaking toward the 3' end of the transcribed region.
+- Yoh SM et al. (2008) *Genes Dev* 22:3422-34. [DOI: 10.1101/gad.1720008](https://doi.org/10.1101/gad.1720008) (~249 cit.) -- Iws1:Spt6:CTD complex controls SETD2 recruitment and H3K36me3 deposition.
+- de Almeida SF et al. (2011) *Nat Struct Mol Biol* 18:977-983. [DOI: 10.1038/nsmb.2123](https://doi.org/10.1038/nsmb.2123) (~248 cit.) -- Splicing enhances SETD2 recruitment; intron-containing genes preferentially marked.
+- Xiao C et al. (2021) *Clin Epigenetics* 13:199. [DOI: 10.1186/s13148-021-01187-2](https://doi.org/10.1186/s13148-021-01187-2) -- Review of H3K36me3 roles in cancer.
 
 **Important for ENCODE:** H3K36me3 is one of the 5 core ChromHMM marks. SETD2 loss-of-function mutations are frequent in clear cell renal carcinoma, pediatric high-grade gliomas (H3.3K36M oncohistone), and other cancers.
 
@@ -326,7 +326,7 @@ These landmark studies established the field of genome-wide histone modification
 | **ChromHMM states** | Transcription (when profiled in expanded models) |
 
 **Key papers:**
-- Rice JC et al. (2002) *Genes Dev* 16:2225-30. [DOI: 10.1101/gad.986602](https://doi.org/10.1101/gad.986602) (~257 cit.) -- H4K20me1 is mitotic-specific, deposited by PR-Set7, inversely correlated with H4K16ac.
+- Rice JC et al. (2002) *Genes Dev* 16:2225-30. [DOI: 10.1101/gad.1014902](https://doi.org/10.1101/gad.1014902) (~257 cit.) -- H4K20me1 is mitotic-specific, deposited by PR-Set7, inversely correlated with H4K16ac.
 - Barski et al. (2007) *Cell* 129:823-37. [DOI: 10.1016/j.cell.2007.05.009](https://doi.org/10.1016/j.cell.2007.05.009) -- H4K20me1 genome-wide linked to gene activation.
 
 **Contradictions:** H4K20me1 can be found in both active and repressed contexts. Its deposition during mitosis suggests a role in epigenetic memory through cell division rather than direct transcriptional regulation.
@@ -343,7 +343,7 @@ These landmark studies established the field of genome-wide histone modification
 
 **Key papers:**
 - Wang et al. (2008) *Nat Genet* 40:897-903. [DOI: 10.1038/ng.154](https://doi.org/10.1038/ng.154) -- Part of the active chromatin module.
-- Loyola A et al. (2006) *Mol Cell* 24:309-316. [DOI: 10.1016/j.molcel.2006.09.009](https://doi.org/10.1016/j.molcel.2006.09.009) -- H4K5ac+H4K12ac as histone deposition marks.
+- Loyola A et al. (2006) *Mol Cell* 24:309-316. [DOI: 10.1016/j.molcel.2006.08.019](https://doi.org/10.1016/j.molcel.2006.08.019) -- Modifications carried by new, non-nucleosomal histones before chromatin assembly (studied on the H3.1 and H3.3 variants).
 - Das ND et al. (2023) *BMC Genomics* 24. -- H4K5acK8ac defines super-enhancers distinct from those identified by H3K27ac alone.
 
 ---
@@ -373,7 +373,7 @@ These landmark studies established the field of genome-wide histone modification
 **Key papers:**
 - Shogren-Knaak M et al. (2006) *Science* 311:844-847. [DOI: 10.1126/science.1124000](https://doi.org/10.1126/science.1124000) (~1,000 cit.) -- H4K16ac inhibits 30nm fiber formation (in vitro reconstitution).
 - Fraga MF et al. (2005) *Nat Genet* 37:391-400. [DOI: 10.1038/ng1531](https://doi.org/10.1038/ng1531) (~2,000 cit.) -- Global loss of H4K16ac (and H4K20me3) is a hallmark of cancer.
-- Rice JC et al. (2002) *Genes Dev* 16:2225-30. [DOI: 10.1101/gad.986602](https://doi.org/10.1101/gad.986602) -- H4K16ac in early S-phase inversely correlated with H4K20me1 at mitosis.
+- Rice JC et al. (2002) *Genes Dev* 16:2225-30. [DOI: 10.1101/gad.1014902](https://doi.org/10.1101/gad.1014902) -- H4K16ac in early S-phase inversely correlated with H4K20me1 at mitosis.
 
 **Cancer relevance:** Loss of H4K16ac is one of the earliest and most consistent epigenetic changes in cancer (Fraga et al. 2005). It is often accompanied by loss of H4K20me3 and hypomethylation of repetitive DNA.
 
@@ -387,7 +387,7 @@ These landmark studies established the field of genome-wide histone modification
 | **Writers** | HAT1, CBP/p300 |
 
 **Key papers:**
-- Ye J et al. (2005) *Mol Cell* 20:199-209. [DOI: 10.1016/j.molcel.2005.08.029](https://doi.org/10.1016/j.molcel.2005.08.029) -- H4K91ac affects nucleosome stability and chromatin assembly.
+- Ye J et al. (2005) *Mol Cell* 18:123-130. [DOI: 10.1016/j.molcel.2005.02.031](https://doi.org/10.1016/j.molcel.2005.02.031) -- H4K91ac affects nucleosome stability and chromatin assembly.
 
 ---
 
@@ -404,7 +404,7 @@ These landmark studies established the field of genome-wide histone modification
 
 **Key papers:**
 - Barski et al. (2007) *Cell* 129:823-37. [DOI: 10.1016/j.cell.2007.05.009](https://doi.org/10.1016/j.cell.2007.05.009) -- H2A.Z at functional regulatory elements.
-- Ku M et al. (2012) *Genes Dev* 26:1326-1338. [DOI: 10.1101/gad.187609.112](https://doi.org/10.1101/gad.187609.112) -- H2A.Z enriched at bivalent promoters in ESCs.
+- Ku M et al. (2012) *Genome Biol* 13:R85. [DOI: 10.1186/gb-2012-13-10-r85](https://doi.org/10.1186/gb-2012-13-10-r85) -- H2A.Z enriched at bivalent promoters in ESCs.
 - Jin C et al. (2009) *Nat Genet* 41:941-945. [DOI: 10.1038/ng.409](https://doi.org/10.1038/ng.409) -- H2A.Z+H3.3 double-variant nucleosomes mark active regulatory elements.
 
 ---
@@ -542,7 +542,7 @@ The foundational 15-state model that became the standard. Used 9 chromatin marks
 | H3K4me1 (not me3) | Enhancer-specific vs. promoter-specific | Heintzman et al. 2007 Nat Genet [DOI: 10.1038/ng1966](https://doi.org/10.1038/ng1966) |
 | H3K27ac distinguishes active | Active enhancer = H3K4me1+H3K27ac | Creyghton et al. 2010 PNAS [DOI: 10.1073/pnas.1016071107](https://doi.org/10.1073/pnas.1016071107) |
 | p300/CBP binding | Co-activator occupancy marks enhancers | Visel A et al. 2009 Nature [DOI: 10.1038/nature07730](https://doi.org/10.1038/nature07730) |
-| eRNA transcription | Active enhancers produce bidirectional non-coding RNAs | Kim TK et al. 2010 Nature [DOI: 10.1038/nature09014](https://doi.org/10.1038/nature09014) |
+| eRNA transcription | Active enhancers produce bidirectional non-coding RNAs | Kim TK et al. 2010 Nature [DOI: 10.1038/nature09033](https://doi.org/10.1038/nature09033) |
 | Cell-type specificity | Enhancer marks are highly cell-type specific | Ernst et al. 2011 Nature [DOI: 10.1038/nature09906](https://doi.org/10.1038/nature09906) |
 
 ### Poised/Bivalent Elements
@@ -556,7 +556,7 @@ The foundational 15-state model that became the standard. Used 9 chromatin marks
 | Resolution on differentiation | Resolve to H3K4me3-only (active) or H3K27me3-only (repressed) | Mikkelsen et al. 2007 Nature |
 | Poised enhancers | H3K4me1+H3K27me3 at developmental enhancers in ESCs | Rada-Iglesias et al. 2011 Nature [DOI: 10.1038/nature09692](https://doi.org/10.1038/nature09692) |
 | Same-allele co-occurrence | Sequential ChIP confirmed both marks on same nucleosome/allele | Bernstein et al. 2006 Cell |
-| Protection function | H3K4me3 at bivalent promoters protects from DNA methylation | Kumar et al. 2021 Genome Res [DOI: 10.1101/gr.266924.120](https://doi.org/10.1101/gr.266924.120) |
+| Protection function | H3K4me3 at bivalent promoters protects from DNA methylation | Kumar et al. 2021 Genome Res [DOI: 10.1101/gr.275736.121](https://doi.org/10.1101/gr.275736.121) |
 | Not strictly ESC-specific | Bivalent domains found in progenitor cells too, though enriched in ESCs | Harikumar & Meshorer 2015 EMBO Rep |
 
 ### Super-Enhancers
@@ -570,7 +570,7 @@ The foundational 15-state model that became the standard. Used 9 chromatin marks
 | Cell identity genes | Associated with genes controlling cell type identity | Hnisz et al. 2013 Cell [DOI: 10.1016/j.cell.2013.09.053](https://doi.org/10.1016/j.cell.2013.09.053) |
 | Sensitivity to perturbation | Disproportionately affected by BET inhibitors (JQ1) | Loven et al. 2013 Cell [DOI: 10.1016/j.cell.2013.03.036](https://doi.org/10.1016/j.cell.2013.03.036) (~2,700 cit.) |
 | Cancer relevance | Cancer cells acquire super-enhancers at oncogenes | Hnisz et al. 2013 Cell |
-| Beyond H3K27ac | H4K5acK8ac defines additional super-enhancers missed by H3K27ac alone | Das et al. 2023 BMC Genomics |
+| Beyond H3K27ac | H4K5acK8ac defines additional super-enhancers missed by H3K27ac alone | Das & Chang 2023, *BMC Genomics* (10.1186/s12864-023-09659-w) |
 | Phase separation | Super-enhancers may form phase-separated condensates | Sabari et al. 2018 Science [DOI: 10.1126/science.aar3958](https://doi.org/10.1126/science.aar3958) |
 
 **Controversy:** The super-enhancer concept has been debated. Some argue they are simply clusters of typical enhancers and the term implies a mechanistic distinction that may not exist. Pott & Lieb (2015) *Nat Genet* 47:8-12 argued that individual constituents of super-enhancers can function independently.
@@ -601,7 +601,7 @@ Two distinct silencing mechanisms use different histone marks:
 | H3K36me3 gradient | Increases from 5' to 3'; co-transcriptional via SETD2 | Bannister et al. 2005 Nature |
 | H3K79me2 | Gene body mark via DOT1L; requires H2BK120ub | Steger et al. 2008 Mol Cell Biol |
 | Cryptic transcription prevention | H3K36me3 recruits HDACs to prevent spurious initiation | Carrozza MJ et al. 2005 Cell [DOI: 10.1016/j.cell.2005.10.023](https://doi.org/10.1016/j.cell.2005.10.023) |
-| Gene body DNA methylation | H3K36me3 recruits DNMT3B for intragenic CpG methylation | Baubec T et al. 2015 Nature [DOI: 10.1038/nature14456](https://doi.org/10.1038/nature14456) |
+| Gene body DNA methylation | H3K36me3 recruits DNMT3B for intragenic CpG methylation | Baubec T et al. 2015 Nature [DOI: 10.1038/nature14176](https://doi.org/10.1038/nature14176) |
 
 ### Insulator/Boundary Elements
 
@@ -612,7 +612,7 @@ Two distinct silencing mechanisms use different histone marks:
 | Feature | Description | Key Reference |
 |---------|-------------|---------------|
 | CTCF binding | Zinc-finger protein that defines TAD boundaries | Dixon JR et al. 2012 Nature [DOI: 10.1038/nature11082](https://doi.org/10.1038/nature11082) (~4,000 cit.) |
-| CTCF essential for TADs | Auxin-mediated CTCF depletion eliminates TADs | Nora EP et al. 2017 Cell [DOI: 10.1016/j.cell.2017.09.026](https://doi.org/10.1016/j.cell.2017.09.026) (~1,437 cit.) |
+| CTCF essential for TADs | Auxin-mediated CTCF depletion eliminates TADs | Nora EP et al. 2017 Cell [DOI: 10.1016/j.cell.2017.05.004](https://doi.org/10.1016/j.cell.2017.05.004) (~1,437 cit.) |
 | Cohesin co-occupancy | CTCF+cohesin define chromatin loops | Rao SSP et al. 2014 Cell [DOI: 10.1016/j.cell.2014.11.021](https://doi.org/10.1016/j.cell.2014.11.021) (~5,000 cit.) |
 | Boundary marks | CTCF sites enriched in Barski et al. 2007 dataset | Barski et al. 2007 Cell |
 | ChromHMM insulator state | Defined by CTCF signal without enhancer marks (in expanded models) | Ernst et al. 2011 Nature |
@@ -631,7 +631,7 @@ The canonical view (Heintzman et al. 2007) holds that H3K4me1 marks enhancers. H
 - H3K4me1 is also found downstream of active TSSs and in gene bodies.
 - MLL3/4-catalyzed H3K4me1 may be a consequence rather than a cause of enhancer activation.
 - Dorighi KM et al. (2017) *Mol Cell* 66:568-576 [DOI: 10.1016/j.molcel.2017.04.018](https://doi.org/10.1016/j.molcel.2017.04.018) showed that catalytically dead MLL3/4 still supports enhancer function, suggesting H3K4me1 itself is not required for enhancer activity -- the physical presence of MLL3/4 is what matters.
-- Rickels R et al. (2017) *Genes Dev* 31:1412-1424 [DOI: 10.1101/gad.300592.117](https://doi.org/10.1101/gad.300592.117) corroborated this finding.
+- Rickels R et al. (2017) *Nat Genet* 49:1647-1653 [DOI: 10.1038/ng.3965](https://doi.org/10.1038/ng.3965) corroborated this finding.
 
 **Current consensus:** H3K4me1 is a reliable MARKER of enhancers but may not be functionally required. The MLL3/4 complexes are required, but their methyltransferase activity may be dispensable.
 
@@ -643,7 +643,7 @@ The original model (Bernstein et al. 2006) proposed bivalent chromatin "poises" 
 - Loss of bivalency in cancer correlates with aberrant hypermethylation and permanent silencing.
 
 **Current view:** Both models may be correct. Bivalency maintains epigenetic plasticity by preventing irreversible silencing, which incidentally keeps genes available for future activation.
-- **Macrae et al. (2022) *Nat Rev Mol Cell Biol* 24:6-26** [DOI: 10.1038/s41580-022-00544-w](https://doi.org/10.1038/s41580-022-00544-w) (~117 cit.) provides the most comprehensive review, concluding that bivalency is a feature of both germline/ESC and adult stem/progenitor cells.
+- **Macrae et al. (2022) *Nat Rev Mol Cell Biol* 24:6-26** [DOI: 10.1038/s41580-022-00518-2](https://doi.org/10.1038/s41580-022-00518-2) (~117 cit.) provides the most comprehensive review, concluding that bivalency is a feature of both germline/ESC and adult stem/progenitor cells.
 
 #### H4K20me1: Activating or Repressive?
 
@@ -683,18 +683,18 @@ Cancer cells show widespread epigenetic dysregulation that creates chromatin sta
 | Aberration | Description | Key Reference |
 |------------|-------------|---------------|
 | Global H4K16ac loss | One of the earliest epigenetic changes in cancer | Fraga et al. 2005 Nat Genet |
-| H3K27me3 redistribution | Loss at tumor suppressor promoters, gain at other loci | Berman BP et al. 2012 Nat Genet [DOI: 10.1038/ng.1090](https://doi.org/10.1038/ng.1090) |
+| Long-range DNA hypomethylation | Hypomethylated blocks (>100 kb) covering nearly half the genome coincide with lamina-associated domains; focal CpG-island hypermethylation lies inside them | Berman BP et al. 2012 Nat Genet [DOI: 10.1038/ng.969](https://doi.org/10.1038/ng.969) |
 | De novo super-enhancers | Cancer cells create super-enhancers at oncogenes | Hnisz et al. 2013 Cell |
 | Bivalent-to-methylated switch | Bivalent promoters in ESCs become DNA hypermethylated in cancer | Ohm JE et al. 2007 Nat Genet [DOI: 10.1038/ng1972](https://doi.org/10.1038/ng1972) |
-| H3K9me3 expansion | Aberrant spreading into euchromatic regions in some cancers | McDonald OG et al. 2017 Nat Genet [DOI: 10.1038/ng.3861](https://doi.org/10.1038/ng.3861) |
+| H3K9 heterochromatin reprogramming | Large H3K9-modified (LOCK) heterochromatin domains are reprogrammed as pancreatic cancer evolves distant metastases | McDonald OG et al. 2017 Nat Genet [DOI: 10.1038/ng.3753](https://doi.org/10.1038/ng.3753) |
 | EZH2 gain-of-function | Y641 mutations in lymphoma increase H3K27me3 | Morin RD et al. 2010 Nat Genet [DOI: 10.1038/ng.518](https://doi.org/10.1038/ng.518) |
-| Oncohistone mutations | H3.3K27M (glioma) globally reduces H3K27me3; H3.3K36M (chondrosarcoma) reduces H3K36me3 | Lewis PW et al. 2013 Science [DOI: 10.1126/science.1232245](https://doi.org/10.1126/science.1232245); Lu C et al. 2016 Science [DOI: 10.1126/science.aaf8081](https://doi.org/10.1126/science.aaf8081) |
-| Large-scale LOCKs | Megabase domains of H3K9me2 expand in cancer | Wen B et al. 2009 Genome Res |
-| H3K4me3 breadth changes | Broad H3K4me3 domains mark tumor suppressors; narrowing in cancer | Chen K et al. 2015 Cell Rep [DOI: 10.1016/j.celrep.2015.02.003](https://doi.org/10.1016/j.celrep.2015.02.003) |
+| Oncohistone mutations | H3.3K27M (glioma) globally reduces H3K27me3; H3.3K36M (chondroblastoma) reduces H3K36me3 | Lewis PW et al. 2013 Science [DOI: 10.1126/science.1232245](https://doi.org/10.1126/science.1232245); Lu C et al. 2016 Science [DOI: 10.1126/science.aac7272](https://doi.org/10.1126/science.aac7272) |
+| Loss of LOCKs | Megabase H3K9me2 domains (LOCKs) that cover much of the genome in differentiated tissues are substantially lost in cancer cell lines | Wen B et al. 2009 Nat Genet [DOI: 10.1038/ng.297](https://doi.org/10.1038/ng.297) |
+| H3K4me3 breadth changes | Broad H3K4me3 domains mark tumor suppressors; narrowing in cancer | Chen K et al. 2015 Nat Genet [DOI: 10.1038/ng.3385](https://doi.org/10.1038/ng.3385) |
 
 ### 5.5 Other Edge Cases
 
-**H3K4me3 breadth matters:** Benayoun BA et al. (2014) *Cell* 158:673-688 [DOI: 10.1016/j.cell.2014.07.026](https://doi.org/10.1016/j.cell.2014.07.026) showed that broad H3K4me3 domains (spanning >5kb) mark cell identity genes and differ from narrow peaks at housekeeping genes.
+**H3K4me3 breadth matters:** Benayoun BA et al. (2014) *Cell* 158:673-688 [DOI: 10.1016/j.cell.2014.06.027](https://doi.org/10.1016/j.cell.2014.06.027) showed that broad H3K4me3 domains (spanning >5kb) mark cell identity genes and differ from narrow peaks at housekeeping genes.
 
 **Histone mark spread into repetitive elements:** H3K9me3 at repetitive elements can spread into adjacent unique sequences (Mikkelsen et al. 2007). This confounds analysis of nearby genes.
 
@@ -748,7 +748,7 @@ CTCF (CCCTC-binding factor) is the principal insulator protein in mammalian geno
 
 **Nora et al. 2017** -- Acute CTCF depletion shows CTCF is required for loop domains but not compartments.
 - **Citation:** Nora EP, Goloborodko A, Valton AL, Gibcus JH, Uebersohn A, Abdennur N, Dekker J, Mirny LA, Bruneau BG. "Targeted degradation of CTCF decouples local insulation of chromosome domains from genomic compartmentalization." *Cell*. 2017;169(5):930-44.
-- **DOI:** [10.1016/j.cell.2017.09.026](https://doi.org/10.1016/j.cell.2017.09.026)
+- **DOI:** [10.1016/j.cell.2017.05.004](https://doi.org/10.1016/j.cell.2017.05.004)
 - **Citations:** ~1,400
 - **Key findings:** Auxin-inducible degron system to deplete CTCF within 24 hours. CTCF loss eliminates TAD insulation and CTCF-anchored loops but compartmentalization (A/B) is maintained. Demonstrates that CTCF and compartments are governed by independent mechanisms.
 
@@ -1291,9 +1291,9 @@ Beyond acetylation and methylation, histones can be modified by metabolic interm
 
 16. **Bernstein et al. 2006.** A bivalent chromatin structure marks key developmental genes in embryonic stem cells. *Cell* 125:315-26. [DOI: 10.1016/j.cell.2006.02.041](https://doi.org/10.1016/j.cell.2006.02.041). ~5,400 cit.
 
-17. **Kumar et al. 2021.** Decoding the function of bivalent chromatin in development and cancer. *Genome Res* 31:2170-84. [DOI: 10.1101/gr.266924.120](https://doi.org/10.1101/gr.266924.120). ~81 cit.
+17. **Kumar et al. 2021.** Decoding the function of bivalent chromatin in development and cancer. *Genome Res* 31:2170-84. [DOI: 10.1101/gr.275736.121](https://doi.org/10.1101/gr.275736.121). ~81 cit.
 
-18. **Macrae et al. 2022.** Regulation, functions and transmission of bivalent chromatin during mammalian development. *Nat Rev Mol Cell Biol* 24:6-26. [DOI: 10.1038/s41580-022-00544-w](https://doi.org/10.1038/s41580-022-00544-w). ~117 cit.
+18. **Macrae et al. 2022.** Regulation, functions and transmission of bivalent chromatin during mammalian development. *Nat Rev Mol Cell Biol* 24:6-26. [DOI: 10.1038/s41580-022-00518-2](https://doi.org/10.1038/s41580-022-00518-2). ~117 cit.
 
 ### Super-Enhancers
 
@@ -1309,7 +1309,7 @@ Beyond acetylation and methylation, histones can be modified by metabolic interm
 
 23. **Lachner et al. 2001.** Methylation of histone H3 lysine 9 creates a binding site for HP1 proteins. *Nature* 410:116-20. [DOI: 10.1038/35065132](https://doi.org/10.1038/35065132). ~2,000 cit.
 
-24. **Padeken et al. 2022.** Establishment of H3K9-methylated heterochromatin and its functions in tissue differentiation and maintenance. *Nat Rev Mol Cell Biol* 23:623-40. [DOI: 10.1038/s41580-022-00483-2](https://doi.org/10.1038/s41580-022-00483-2). ~314 cit.
+24. **Padeken et al. 2022.** Establishment of H3K9-methylated heterochromatin and its functions in tissue differentiation and maintenance. *Nat Rev Mol Cell Biol* 23:623-40. [DOI: 10.1038/s41580-022-00483-w](https://doi.org/10.1038/s41580-022-00483-w). ~314 cit.
 
 ### PRC2 / H3K27me3
 
@@ -1319,13 +1319,13 @@ Beyond acetylation and methylation, histones can be modified by metabolic interm
 
 ### H3K36me3 / Transcription Elongation
 
-27. **Bannister et al. 2005.** Histone methylation: dynamic or static? *Cell* 109:801-6 / Regulation of chromatin by histone modifications. [DOI: 10.1038/nature04219](https://doi.org/10.1038/nature04219). ~800 cit.
+27. **Bannister et al. 2005.** Spatial distribution of di- and tri-methyl lysine 36 of histone H3 at active genes. *J Biol Chem* 280:17732-6. [DOI: 10.1074/jbc.M500796200](https://doi.org/10.1074/jbc.M500796200).
 
-28. **Yoh et al. 2008.** The Iws1:Spt6:CTD complex controls cotranscriptional mRNA biosynthesis and HYPB/Setd2-mediated histone H3K36 methylation. *Genes Dev* 22:3422-34. [DOI: 10.1101/gad.1710608](https://doi.org/10.1101/gad.1710608). ~249 cit.
+28. **Yoh et al. 2008.** The Iws1:Spt6:CTD complex controls cotranscriptional mRNA biosynthesis and HYPB/Setd2-mediated histone H3K36 methylation. *Genes Dev* 22:3422-34. [DOI: 10.1101/gad.1720008](https://doi.org/10.1101/gad.1720008). ~249 cit.
 
 ### H4K20 Methylation
 
-29. **Rice et al. 2002.** Mitotic-specific methylation of histone H4 Lys 20 follows increased PR-Set7 expression and its localization to mitotic chromosomes. *Genes Dev* 16:2225-30. [DOI: 10.1101/gad.986602](https://doi.org/10.1101/gad.986602). ~257 cit.
+29. **Rice et al. 2002.** Mitotic-specific methylation of histone H4 Lys 20 follows increased PR-Set7 expression and its localization to mitotic chromosomes. *Genes Dev* 16:2225-30. [DOI: 10.1101/gad.1014902](https://doi.org/10.1101/gad.1014902). ~257 cit.
 
 ### H4K16ac and Cancer
 
@@ -1337,7 +1337,7 @@ Beyond acetylation and methylation, histones can be modified by metabolic interm
 
 32. **Dixon et al. 2012.** Topological domains in mammalian genomes identified by analysis of chromatin interactions. *Nature* 485:376-80. [DOI: 10.1038/nature11082](https://doi.org/10.1038/nature11082). ~4,000 cit.
 
-33. **Nora et al. 2017.** Targeted degradation of CTCF decouples local insulation of chromosome domains from genomic compartmentalization. *Cell* 169:930-44. [DOI: 10.1016/j.cell.2017.09.026](https://doi.org/10.1016/j.cell.2017.09.026). ~1,437 cit.
+33. **Nora et al. 2017.** Targeted degradation of CTCF decouples local insulation of chromosome domains from genomic compartmentalization. *Cell* 169:930-44. [DOI: 10.1016/j.cell.2017.05.004](https://doi.org/10.1016/j.cell.2017.05.004). ~1,437 cit.
 
 34. **Rao et al. 2014.** A 3D map of the human genome at kilobase resolution reveals principles of chromatin looping. *Cell* 159:1665-80. [DOI: 10.1016/j.cell.2014.11.021](https://doi.org/10.1016/j.cell.2014.11.021). ~5,000 cit.
 

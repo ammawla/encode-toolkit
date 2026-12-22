@@ -23,7 +23,7 @@ Assembly conversion is referenced as a critical step in 10+ other ENCODE Toolkit
 
 ### The Core Problem
 
-Genome assemblies are updated to fix errors, fill gaps, add alternative haplotypes, and improve centromeric/telomeric sequence. Between hg19 and hg38, approximately 1,000 sequence gaps were closed, 8% of the genome was modified, and several regions were rearranged. A coordinate like chr17:41,197,694 in hg19 (BRCA1) maps to chr17:43,044,295 in GRCh38 — a shift of nearly 2 Mb. Using the wrong assembly silently produces incorrect results.
+Genome assemblies are updated to fix errors, fill gaps, add alternative haplotypes, and improve centromeric/telomeric sequence. Between hg19 and hg38, approximately 1,000 sequence gaps were closed, 8% of the genome was modified, and several regions were rearranged. A coordinate like chr17:41,197,694 in hg19 (BRCA1) maps to chr17:43,045,677 in GRCh38 — a shift of nearly 2 Mb. Using the wrong assembly silently produces incorrect results.
 
 ### When to Liftover
 
@@ -39,11 +39,11 @@ Common scenarios requiring coordinate conversion:
 
 ### Literature Support
 
-- **Kent et al. 2002** (Genome Research, ~5,000 citations): UCSC Genome Browser and the liftOver tool. The original chain/net alignment framework for coordinate conversion between genome assemblies. [DOI](https://doi.org/10.1101/gr.229102)
-- **Zhao et al. 2014** (Bioinformatics, ~800 citations): CrossMap — a versatile tool for coordinate conversion between genome assemblies. Handles VCF, BAM, bigWig, GFF, and Wiggle formats that UCSC liftOver cannot process natively. [DOI](https://doi.org/10.1093/bioinformatics/btt730)
+- **Kent et al. 2002** (Genome Research, ~6,600 citations): UCSC Genome Browser and the liftOver tool. The original chain/net alignment framework for coordinate conversion between genome assemblies. [DOI](https://doi.org/10.1101/gr.229102)
+- **Zhao et al. 2014** (Bioinformatics, ~860 citations): CrossMap — a versatile tool for coordinate conversion between genome assemblies. Handles VCF, BAM, bigWig, GFF, and Wiggle formats that UCSC liftOver cannot process natively. [DOI](https://doi.org/10.1093/bioinformatics/btt730)
 - **Hinrichs et al. 2006** (Nucleic Acids Research, ~1,200 citations): UCSC genome browser chain/net alignment methodology. Defines the reciprocal-best chain alignment that underpins coordinate conversion. [DOI](https://doi.org/10.1093/nar/gkj144)
-- **Kuhn et al. 2013** (Nucleic Acids Research, ~600 citations): Assembly updates and the implications for re-annotation. Documents the biological impact of assembly changes on gene models and regulatory element coordinates. [DOI](https://doi.org/10.1093/nar/gks1195)
-- **Schneider et al. 2017** (Genome Research, ~400 citations): GRCh38 improvements over GRCh37 — gap closures, centromere models, alternative haplotypes. Quantifies what changed and why liftover is necessary. [DOI](https://doi.org/10.1101/gr.213611.116)
+- **Kuhn et al. 2013** (Briefings in Bioinformatics): The UCSC Genome Browser and associated tools. Reviews the browser's tool suite, including liftOver for converting coordinates between assemblies. [DOI](https://doi.org/10.1093/bib/bbs038)
+- **Schneider et al. 2017** (Genome Research, ~1,300 citations): GRCh38 improvements over GRCh37 — gap closures, centromere models, alternative haplotypes. Quantifies what changed and why liftover is necessary. [DOI](https://doi.org/10.1101/gr.213611.116)
 - **Amemiya et al. 2019** (Scientific Reports, ~1,372 citations): ENCODE Blacklist regions — some blacklisted regions are assembly-specific. Liftover of blacklist files must use the correct version. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
 
 ## Assembly Version Mapping
@@ -124,11 +124,13 @@ liftOver input.bed hg19ToHg38.over.chain.gz output.bed unmapped.bed
 | Parameter | Default | Description |
 |----------|---------|-------------|
 | `-minMatch` | 0.95 | Minimum ratio of bases that must remap (0.0–1.0) |
-| `-minBlocks` | 1 | Minimum number of alignment blocks |
+| `-minBlocks` | 1.00 | Minimum ratio of alignment blocks or exons that must map (0.0–1.0) |
 | `-fudgeThick` | off | If thickStart/thickEnd not mapped, use mapped region |
 | `-multiple` | off | Allow mapping to multiple output regions |
-| `-minChainT` | 0 | Minimum chain target coverage |
-| `-minChainQ` | 0 | Minimum chain query coverage |
+| `-minChainT` | 0 | Minimum chain size in the target (only with `-multiple`) |
+| `-minChainQ` | 0 | Minimum chain size in the query (only with `-multiple`) |
+| `-bedPlus=N` | off | Treat only the first N columns as BED and pass the rest through unchanged |
+| `-tab` | off | Split input on tabs only, so fields may contain spaces |
 
 ### Recommended Settings by Data Type
 
@@ -142,17 +144,14 @@ liftOver input.bed hg19ToHg38.over.chain.gz output.bed unmapped.bed
 
 ### Handling narrowPeak Format
 
-UCSC liftOver expects standard BED (3–12 columns). For narrowPeak files (BED6+4):
+narrowPeak is BED6+4. Without `-bedPlus`, liftOver reads columns 7 and 8 as thickStart and thickEnd and aborts ("Expecting integer field 7") on the float signalValue. Tell it that only the first 6 columns are BED; columns 7–10 are then copied through unchanged. The same applies to broadPeak (BED6+3).
 
 ```bash
-# Step 1: Extract BED6 columns + preserve extra columns as name
-awk 'BEGIN{OFS="\t"} {print $1, $2, $3, $4, $5, $6, $7, $8, $9, $10}' input.narrowPeak > input_full.bed
+# Step 1: Liftover, treating columns 7-10 as extra fields
+liftOver -bedPlus=6 -tab input.narrowPeak hg19ToHg38.over.chain.gz output.narrowPeak unmapped.bed
 
-# Step 2: Liftover (liftOver handles extra columns)
-liftOver input_full.bed hg19ToHg38.over.chain.gz output.bed unmapped.bed
-
-# Step 3: Verify column count is preserved
-awk '{print NF}' output.bed | sort -u
+# Step 2: Verify column count is preserved (expect 10)
+awk '{print NF}' output.narrowPeak | sort -u
 ```
 
 **Peak summit recalculation**: After liftover, the summit position (column 10 in narrowPeak = offset from start) may no longer accurately represent the signal maximum. For critical analyses, re-calculate summits from signal data in the new assembly rather than relying on lifted summit positions.
@@ -174,7 +173,8 @@ grep '^#' unmapped.bed | sort | uniq -c | sort -rn
 # Common reasons:
 # "Partially deleted in new" — region spans a deletion
 # "Deleted in new" — region fully removed
-# "Split in new" — region maps to multiple locations
+# "Split in new" — no single chain covers enough of the region; it is split across several
+# "Duplicated in new" — region maps to more than one location (without -multiple)
 ```
 
 ## Tool Guide: CrossMap (VCF, bigWig, BAM, GFF)
@@ -202,8 +202,10 @@ bcftools norm -f hg38.fa -c ws output.vcf -o output.normalized.vcf 2> norm_warni
 ### bigWig Conversion
 
 ```bash
-CrossMap bigwig hg19ToHg38.over.chain.gz input.bw output.bw
+CrossMap bigwig hg19ToHg38.over.chain.gz input.bw output
 ```
+
+The last argument is an output prefix: this writes `output.bw` (plus the intermediate `output.sorted.bgr`).
 
 **Signal track caveats**:
 - Resolution is reduced during conversion (interpolation at boundaries)
@@ -213,8 +215,10 @@ CrossMap bigwig hg19ToHg38.over.chain.gz input.bw output.bw
 ### BAM Conversion
 
 ```bash
-CrossMap bam hg19ToHg38.over.chain.gz input.bam output.bam
+CrossMap bam hg19ToHg38.over.chain.gz input.bam output
 ```
+
+The last argument is an output prefix: this writes `output.bam` and `output.sorted.bam` (with its `.bai` index).
 
 **BAM liftover is generally NOT recommended**:
 - Read mapping quality is meaningless after coordinate shifting
@@ -265,8 +269,8 @@ for m in mappings:
 
 ### Rate Limits
 
-- 15 requests per second (without registered email)
-- 50 requests per second (with registered email in User-Agent header)
+- 55,000 requests per hour per IP (about 15 requests/second on average)
+- On HTTP 429, sleep for the number of seconds in the `Retry-After` header before retrying
 - For batch conversion, use local liftOver or CrossMap instead
 
 ### Ensembl Chromosome Naming
@@ -348,10 +352,10 @@ cat(sprintf("Mapped: %d, Unmapped: %d, Multi-mapped: %d\n",
 ## Pitfalls & Edge Cases
 
 - **Unmapped regions are expected**: 1-5% of coordinates typically fail to lift over. Regions near centromeres, telomeres, and assembly gaps are most affected. Always check the unmapped file and report the loss rate.
-- **Many-to-one mapping**: Some hg19 regions map to multiple hg38 locations due to assembly improvements. UCSC liftOver reports only one mapping by default — use `-multiple` flag to detect split mappings.
+- **Many-to-one mapping**: Some hg19 regions map to multiple hg38 locations due to assembly improvements. By default UCSC liftOver writes such regions to the unmapped file as "Duplicated in new" — use the `-multiple` flag to output every mapping.
 - **Peak coordinates may shift asymmetrically**: Peak summits can shift by different amounts than peak boundaries after liftover. Re-center peaks on summits after conversion rather than trusting the lifted boundaries.
 - **Chain file source matters**: Only use chain files from UCSC or Ensembl. Third-party chain files may have different coordinate conventions or incomplete mappings. Verify chain file checksums.
-- **VCF liftover requires reference allele check**: After lifting VCF coordinates, the reference allele may no longer match the new assembly. CrossMap handles this with `--refgenome` but UCSC liftOver does not — always validate.
+- **VCF liftover requires reference allele check**: After lifting VCF coordinates, the reference allele may no longer match the new assembly. CrossMap checks REF alleles against the target reference FASTA given as the positional argument of `CrossMap vcf` (e.g. `hg38.fa`); UCSC liftOver does not — always validate.
 - **Assembly detection is unreliable from filenames**: File names like "peaks.bed" give no assembly hint. Check the actual coordinate ranges against known chromosome sizes. chrM length differs between hg19 (16571) and hg38 (16569).
 
 ## Provenance Integration
@@ -397,23 +401,22 @@ Every liftover log entry should include:
 
 ## Walkthrough: Converting ENCODE Peak Coordinates Between Genome Assemblies
 
-**Goal**: Convert ENCODE BED peak files from hg19 to GRCh38 (or vice versa) for cross-study integration when experiments use different genome builds.
-**Context**: Older ENCODE experiments may be aligned to hg19, while newer ones use GRCh38. LiftOver enables coordinate conversion for combined analysis.
+**Goal**: Convert an hg19-only ENCODE peak file to GRCh38 so it can be combined with GRCh38 data — here, FAIRE-seq peaks from GM12878 with GM12878 ATAC-seq.
+**Context**: ENCODE reprocessed most of its experiments on GRCh38, often keeping the original hg19 files alongside; when an experiment has GRCh38 files, download those instead of lifting over. Some legacy ENCODE2 assays (FAIRE-seq, RRBS, Repli-seq, RNA microarray, among others) were never reprocessed and have hg19 files only. Those need liftover.
 
 ### Step 1: Identify experiments needing liftover
 
 ```
-encode_search_experiments(assay_title="Histone ChIP-seq", organ="liver", target="H3K27ac", organism="Homo sapiens")
+encode_search_experiments(assay_title="FAIRE-seq", biosample_term_name="GM12878")
 ```
 
-Expected output:
+Expected output (abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR100OLD", "assay_title": "Histone ChIP-seq", "assembly": ["hg19"]},
-    {"accession": "ENCSR200NEW", "assay_title": "Histone ChIP-seq", "assembly": ["GRCh38"]}
+    {"accession": "ENCSR000DBY", "assay_title": "FAIRE-seq", "biosample_summary": "Homo sapiens GM12878", "assembly": ["hg19"]}
   ],
-  "total": 8,
+  "total": 1,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -421,32 +424,66 @@ Expected output:
 }
 ```
 
-**Interpretation**: ENCSR100OLD uses hg19 — needs liftover before merging with ENCSR200NEW (GRCh38).
+**Interpretation**: ENCSR000DBY has hg19 files only. The same search with assay_title="ATAC-seq" returns ENCSR095QNB and ENCSR637XSC, both GRCh38, so the FAIRE-seq peaks need liftover before they can be intersected with the ATAC-seq peaks.
 
-### Step 2: Download the hg19 peak file
+### Step 2: Confirm there is no GRCh38 file
 
 ```
-encode_list_files(experiment_accession="ENCSR100OLD", file_format="bed", assembly="hg19")
+encode_list_files(experiment_accession="ENCSR000DBY", file_format="bed", assembly="GRCh38")
 ```
 
-### Step 3: Run UCSC liftOver
+Expected output:
+```json
+{"files": [], "total": 0, "has_more": false, "next_offset": null}
+```
+
+**Interpretation**: No GRCh38 peaks — liftover is required. If files come back, download them instead.
+
+### Step 3: Download the hg19 peak file
+
+```
+encode_list_files(experiment_accession="ENCSR000DBY", file_format="bed", assembly="hg19")
+```
+
+Expected output (abridged):
+```json
+{
+  "files": [
+    {"accession": "ENCFF001UYE", "file_format": "bed", "file_type": "bed narrowPeak", "output_type": "peaks", "assembly": "hg19", "file_size_human": "1.7 MB"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
+```
+
+```
+encode_download_files(file_accessions=["ENCFF001UYE"], download_dir="/data/encode")
+```
+
+This writes `/data/encode/ENCFF001UYE.bed.gz`.
+
+### Step 4: Run UCSC liftOver
 
 ```bash
-liftOver ENCSR100OLD_peaks.bed hg19ToHg38.over.chain.gz peaks_GRCh38.bed unmapped.bed
+cd /data/encode
+gunzip -k ENCFF001UYE.bed.gz
+# narrowPeak is BED6+4: -bedPlus=6 passes columns 7-10 through unchanged
+liftOver -bedPlus=6 -tab ENCFF001UYE.bed hg19ToHg38.over.chain.gz ENCFF001UYE_GRCh38.bed unmapped.bed
 ```
 
-### Step 4: Check conversion results
+### Step 5: Check conversion results
 
 Count converted vs. unmapped:
 - If >95% convert successfully → proceed with analysis
 - If >5% unmapped → investigate (regions may be in assembly-specific contigs)
 
-### Step 5: Log the conversion provenance
+### Step 6: Log the conversion provenance
 
 ```
 encode_log_derived_file(
-  source_accessions=["ENCFF100OLD"],
-  file_path="/data/peaks_GRCh38.bed",
+  source_accessions=["ENCSR000DBY", "ENCFF001UYE"],
+  file_path="/data/encode/ENCFF001UYE_GRCh38.bed",
   description="Lifted from hg19 to GRCh38 using UCSC liftOver",
   tool_used="liftOver (UCSC, chain: hg19ToHg38.over.chain.gz)"
 )
@@ -462,31 +499,33 @@ encode_log_derived_file(
 
 ### 1. Check file assembly before liftover
 ```
-encode_get_file_info(accession="ENCFF100OLD")
+encode_get_file_info(accession="ENCFF001UYE")
 ```
 
-Expected output:
+Expected output (abridged):
 ```json
 {
-  "accession": "ENCFF100OLD",
+  "accession": "ENCFF001UYE",
   "file_format": "bed",
   "file_type": "bed narrowPeak",
-  "output_type": "IDR thresholded peaks",
+  "output_type": "peaks",
   "assembly": "hg19",
-  "file_size": 1258291,
-  "file_size_human": "1.2 MB",
-  "status": "released"
+  "file_size": 1824498,
+  "file_size_human": "1.7 MB",
+  "status": "released",
+  "md5sum": "78b3ec1a6b7ef082d2be1a0b66a3597f",
+  "experiment_accession": "ENCSR000DBY"
 }
 ```
 
 ### 2. Find GRCh38 version of same experiment
 ```
-encode_list_files(experiment_accession="ENCSR100OLD", file_format="bed", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR000DBY", file_format="bed", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records — empty here):
+Expected output (no matching files):
 ```json
-[]
+{"files": [], "total": 0, "has_more": false, "next_offset": null}
 ```
 
 **Interpretation**: No GRCh38 files available — liftover is required.
@@ -494,8 +533,8 @@ Expected output (a JSON array of file records — empty here):
 ### 3. Log liftover provenance
 ```
 encode_log_derived_file(
-  source_accessions=["ENCFF100OLD"],
-  file_path="/data/peaks_GRCh38.bed",
+  source_accessions=["ENCFF001UYE"],
+  file_path="/data/encode/ENCFF001UYE_GRCh38.bed",
   description="hg19→GRCh38 liftOver",
   tool_used="UCSC liftOver"
 )
@@ -506,8 +545,8 @@ Expected output:
 {
   "success": true,
   "record_id": 7,
-  "file_path": "/data/peaks_GRCh38.bed",
-  "source_accessions": ["ENCFF100OLD"],
+  "file_path": "/data/encode/ENCFF001UYE_GRCh38.bed",
+  "source_accessions": ["ENCFF001UYE"],
   "message": "Provenance logged. Use encode_get_provenance to view the full chain."
 }
 ```

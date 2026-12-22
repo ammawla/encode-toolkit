@@ -1,6 +1,6 @@
 # CellxGene Context -- Single-Cell Resolution for Bulk ENCODE Data
 
-> **Category:** External Databases | **Tools Used:** `encode_search_experiments`, `encode_list_files`, `encode_search_files`
+> **Category:** External Databases | **Tools Used:** `encode_search_experiments`, `encode_list_files`
 > **External API:** CellxGene Census Python SDK (`cellxgene-census`)
 
 ## What This Skill Does
@@ -26,7 +26,18 @@ encode_search_experiments(
 )
 ```
 
-Three released experiments returned. The scientist downloads IDR thresholded peaks and identifies an H3K27ac peak overlapping the INS promoter. The question: is this peak from beta cells (which produce insulin) or background noise from the dominant acinar population?
+Twelve released experiments returned (10 unreplicated, 2 with isogenic replicates). Histone ChIP-seq has no IDR thresholded peaks, so the scientist lists the peak files of an unreplicated experiment by its pseudoreplicated peaks:
+
+```
+encode_list_files(
+    experiment_accession="ENCSR868ZOR",
+    file_format="bed",
+    output_type="pseudoreplicated peaks",  # "replicated peaks" for the replicated experiments
+    assembly="GRCh38"
+)
+```
+
+The scientist downloads the peaks and identifies an H3K27ac peak overlapping the INS promoter. The question: is this peak from beta cells (which produce insulin) or background noise from the dominant acinar population?
 
 ### Step 2: Query CellxGene Census for Cell-Type Expression
 
@@ -38,20 +49,26 @@ with cellxgene_census.open_soma() as census:
         census, organism="Homo sapiens",
         var_value_filter="feature_name == 'INS'",
         obs_value_filter="tissue_general == 'pancreas' and disease == 'normal'",
-        obs_column_names=["cell_type", "tissue", "dataset_id"]
+        obs_column_names=["cell_type", "tissue", "dataset_id", "raw_sum"]
     )
 
-    summary = adata.to_df().join(adata.obs["cell_type"]).groupby("cell_type").agg(
-        mean_expr=("INS", "mean"),
+    # Use gene symbols as column names (Census var has an integer index)
+    adata.var_names = adata.var["feature_name"].astype(str)
+
+    # X holds raw counts, not TPM: normalize to counts per 10k (CP10K) with obs["raw_sum"]
+    expr = adata.to_df().div(adata.obs["raw_sum"], axis=0) * 1e4
+
+    summary = expr.join(adata.obs["cell_type"]).groupby("cell_type", observed=True).agg(
+        mean_cp10k=("INS", "mean"),
         pct_expressed=("INS", lambda x: (x > 0).mean() * 100),
         n_cells=("INS", "count")
-    ).sort_values("mean_expr", ascending=False)
+    ).sort_values("mean_cp10k", ascending=False)
 ```
 
 Results across 76,543 pancreas cells from 8 datasets:
 
-| Cell Type | N Cells | Mean Expression | % Expressing |
-|-----------|---------|-----------------|--------------|
+| Cell Type | N Cells | Mean CP10K | % Expressing |
+|-----------|---------|------------|--------------|
 | type B pancreatic cell | 12,456 | 487.3 | 92% |
 | acinar cell | 45,678 | 0.1 | 2% |
 | ductal cell | 8,901 | 0.0 | 0% |
@@ -59,17 +76,17 @@ Results across 76,543 pancreas cells from 8 datasets:
 
 INS expression is exclusive to beta cells. The bulk H3K27ac peak at INS is beta-cell-driven.
 
-### Step 3: Estimate Bulk Signal Contribution
+### Step 3: Estimate Relative Contribution to the Bulk Signal
 
-Beta cells represent roughly 5% of total pancreas mass. Using the CellxGene expression values:
+Endocrine islet cells are only ~1-2% of pancreas cells, and beta cells roughly 1%. Multiplying each cell type's fraction by its mean CP10K ranks which cell types drive the bulk signal:
 
 ```python
-cell_fraction = 0.05   # beta cells ~5% of pancreas
-sc_expression = 487.3  # mean TPM in beta cells
-estimated_bulk = cell_fraction * sc_expression  # ~24 TPM
+cell_fraction = 0.01  # beta cells ~1% of pancreas cells
+mean_cp10k = 487.3    # mean CP10K in beta cells (from the table above)
+relative_contribution = cell_fraction * mean_cp10k  # ~4.9
 ```
 
-This estimate aligns with GTEx bulk pancreas INS expression (~400 TPM when adjusted for the actual beta cell fraction of 5-10%), confirming that a small cell population can dominate bulk signal for cell-type-specific genes.
+Acinar cells, at ~80% of cells but 0.1 CP10K, contribute ~0.08, so beta cells dominate the INS signal despite being a small population. This is a ranking, not a bulk TPM prediction: single-cell CP10K and bulk TPM are different units.
 
 ### Step 4: Extend to Multi-Gene Islet Marker Panel
 
@@ -82,8 +99,12 @@ with cellxgene_census.open_soma() as census:
         census, organism="Homo sapiens",
         var_value_filter=gene_filter,
         obs_value_filter="tissue_general == 'pancreas' and disease == 'normal'",
-        obs_column_names=["cell_type"]
+        obs_column_names=["cell_type", "raw_sum"]
     )
+
+    adata.var_names = adata.var["feature_name"].astype(str)
+    expr = adata.to_df().div(adata.obs["raw_sum"], axis=0) * 1e4  # CP10K
+    mean_cp10k = expr.join(adata.obs["cell_type"]).groupby("cell_type", observed=True).mean()
 ```
 
 Each gene maps to a distinct cell type: INS to beta cells, GCG to alpha cells, SST to delta cells, CPA1 to acinar cells, CFTR to ductal cells. Any bulk ENCODE peak near one of these genes can now be attributed to the corresponding cell type with high confidence.
@@ -94,12 +115,12 @@ Each gene maps to a distinct cell type: INS to beta cells, GCG to alpha cells, S
 encode_search_experiments(assay_title="snATAC-seq", organ="pancreas")
 ```
 
-If ENCODE scATAC-seq is available for pancreas, chromatin accessibility in beta cells at the INS locus should match the CellxGene expression data. Convergent evidence -- expression from CellxGene and accessibility from ENCODE scATAC-seq in the same cell type -- is the strongest form of cell-type attribution.
+ENCODE has 17 released human pancreas snATAC-seq experiments, including one on in vitro differentiated (stem-cell-derived) type B pancreatic cell nuclei, ENCSR811SRE. For comparison with primary beta-cell expression in CellxGene, use the pancreas tissue snATAC-seq experiments: chromatin accessibility at the INS locus in their beta-cell nuclei should match the CellxGene expression data. Convergent evidence -- expression from CellxGene and accessibility from ENCODE scATAC-seq in the same cell type -- is the strongest form of cell-type attribution.
 
 ## Key Principles
 
 - **Filter aggressively.** Always restrict queries by tissue and gene to avoid downloading gigabytes of data. CellxGene Census holds 50M+ cells; unfocused queries will exhaust memory.
-- **Presence/absence over quantitative comparison.** Expression levels vary across datasets due to protocol differences (10x v2 vs. v3 vs. Smart-seq2). Whether a gene is detected in a cell type is robust; exact TPM values are not.
+- **Presence/absence over quantitative comparison.** Expression levels vary across datasets due to protocol differences (10x v2 vs. v3 vs. Smart-seq2). Whether a gene is detected in a cell type is robust; exact expression values are not.
 - **Exclude disease samples by default.** Use `disease == 'normal'` unless you are specifically studying disease-altered expression. Tumor samples can dramatically change cell-type proportions and gene expression.
 - **Check coverage first.** Not all tissues have deep single-cell representation. Blood, brain, lung, liver, and pancreas are well covered. Adipose, adrenal, and many connective tissues are sparse.
 

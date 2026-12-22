@@ -24,76 +24,125 @@ encode_search_experiments(
 )
 ```
 
-Five experiments returned from two labs (Ren/UCSD, Bernstein/Broad) across four donors (ages 29-62, both sexes). All five pass quality-gating: no ERROR audit flags, IDR thresholded peaks available.
+Twelve experiments are returned from three labs (Bernstein/Broad, Ren/UCSD, Costello/UCSF), each from a different donor (ages 16-61, both sexes). Two of them (Costello, ENCSR324JDC and ENCSR492PXH) are endocrine pancreas (islets); the rest are pancreas or body of pancreas.
 
-### Step 2: Download IDR Thresholded Peaks
+### Step 2: Quality-Gate the Experiments
+
+Each search result carries its audit counts. ENCSR492PXH (Costello) has `audit_error_count: 1` and is excluded; the other 11 have no ERROR flags. Only two of the 11, ENCSR520BIM and ENCSR029SIG, have two biological replicates. The other nine are single-replicate tissue experiments, which is common, and are kept: the union approach does not require replication.
+
+### Step 3: Choose One Peak File per Experiment
+
+ENCODE does not run IDR on histone ChIP-seq, so there are no IDR thresholded peaks to download. The peak files are `replicated peaks` for experiments with 2+ biological replicates and `pseudoreplicated peaks` for single-replicate experiments, all `bed narrowPeak`:
+
+```
+encode_list_files(
+    experiment_accession="ENCSR520BIM", file_format="bed",
+    output_type="replicated peaks", assembly="GRCh38"
+)
+```
+
+```json
+{
+  "files": [
+    {"accession": "ENCFF412SNU", "file_type": "bed narrowPeak", "output_type": "replicated peaks", "assembly": "GRCh38", "biological_replicates": [1, 2], "file_size_human": "1.7 MB", "preferred_default": false, "date_created": "2020-12-11T19:39:28.868246+00:00"},
+    {"accession": "ENCFF292JKC", "file_type": "bed narrowPeak", "output_type": "replicated peaks", "assembly": "GRCh38", "biological_replicates": [1, 2], "file_size_human": "2.0 MB", "preferred_default": true, "date_created": "2016-10-30T22:11:48.235627+00:00"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
+```
+
+The two files come from two runs of the ENCODE pipeline. Keep one per experiment -- here the newer ENCFF412SNU, which belongs to the experiment's default analysis -- so that one experiment cannot count twice. The same call gives ENCFF906FPM for ENCSR029SIG, and `output_type="pseudoreplicated peaks"` gives the files of the nine single-replicate experiments.
+
+### Step 4: Download the Peak Files
 
 ```
 encode_download_files(
-    file_accessions=["ENCFF635JIA", "ENCFF388RZD", "ENCFF912KLN", "ENCFF447QBT", "ENCFF201XMW"],
+    file_accessions=["ENCFF412SNU", "ENCFF906FPM", "ENCFF062NKK", "ENCFF987GGX", "ENCFF271OHD", "ENCFF610VHP",
+                     "ENCFF714JDQ", "ENCFF498SSN", "ENCFF654QRM", "ENCFF659NCA", "ENCFF450OXP"],
     download_dir="/data/h3k27ac_pancreas/peaks", organize_by="flat"
 )
 ```
 
-All five files are GRCh38 narrowPeak format, verified by MD5 checksum.
+All 11 files are GRCh38 narrowPeak, saved under their ENCODE names as gzipped files (`ENCFF412SNU.bed.gz`, ...) and verified by MD5 checksum.
 
-### Step 3: Blacklist Filter + SignalValue Filter
+### Step 5: Blacklist Filter + SignalValue Filter
 
-Two per-sample noise filters applied BEFORE merging. First, remove artifact-prone regions (Amemiya et al. 2019). Then retain peaks above the 25th percentile signalValue -- the top 75% are most consistent across pipelines (Perna et al. 2024). Each sample has a different signal distribution, so thresholds are computed per-sample:
+Two per-sample noise filters are applied BEFORE merging. First, remove artifact-prone regions with the ENCODE Blacklist v2 (Amemiya et al. 2019; 636 regions for GRCh38). Then keep the top 75% of peaks by signalValue, i.e. drop the bottom quartile. The 25th-percentile cut-off is a heuristic noise filter, not a published threshold (see the skill's `references/signal-filtering.md`), and samples with fewer than 1,000 peaks are left unfiltered. Each sample has a different signal distribution, so thresholds are computed per sample:
 
 ```bash
-for f in /data/h3k27ac_pancreas/peaks/*.narrowPeak; do
-    # Remove blacklisted regions (centromeres, telomeres, rDNA repeats)
-    bedtools intersect -a "$f" -b hg38-blacklist.v2.bed -v > "${f%.narrowPeak}.bl.narrowPeak"
-    # Filter to top 75% by signalValue (column 7)
-    BL="${f%.narrowPeak}.bl.narrowPeak"
-    THRESHOLD=$(sort -k7,7n "$BL" | awk -v p=$(wc -l < "$BL") 'NR==int(p*0.25){print $7}')
-    awk -v t="$THRESHOLD" '$7 >= t' "$BL" > "${f%.narrowPeak}.qf.narrowPeak"
+cd /data/h3k27ac_pancreas/peaks
+for f in ENCFF*.bed.gz; do
+    id="${f%.bed.gz}"
+    # Remove blacklisted regions (centromeres, telomeres, rDNA repeats); bedtools reads .gz directly
+    bedtools intersect -a "$f" -b hg38-blacklist.v2.bed -v > "$id.bl.narrowPeak"
+    # Keep the top 75% by signalValue (column 7); sets under 1,000 peaks are kept whole
+    TOTAL=$(wc -l < "$id.bl.narrowPeak")
+    if [ "$TOTAL" -lt 1000 ]; then
+        cp "$id.bl.narrowPeak" "$id.qf.narrowPeak"
+    else
+        LINE_25=$(echo "$TOTAL" | awk '{printf "%d", $1 * 0.25}')
+        THRESHOLD=$(sort -k7,7n "$id.bl.narrowPeak" | awk -v line="$LINE_25" 'NR==line{print $7}')
+        awk -v t="$THRESHOLD" '$7 >= t' "$id.bl.narrowPeak" > "$id.qf.narrowPeak"
+    fi
 done
 ```
 
-### Step 4: Union Merge with bedtools
+### Step 6: Union Merge with bedtools
 
-Tag peaks by sample, concatenate, sort, and merge. H3K27ac is a narrow mark -- no gap tolerance needed:
+Tag peaks with their file accession, concatenate, sort, and merge. H3K27ac is a narrow mark -- no gap tolerance needed:
 
 ```bash
-# Tag each sample with a unique ID in the name column
-for i in 1 2 3 4 5; do
-    awk -v sid="sample${i}" 'BEGIN{OFS="\t"} {$4=sid; print}' \
-        "sample${i}.qf.narrowPeak" > "sample${i}.tagged.bed"
+# Tag each sample with its accession in the name column
+for f in ENCFF*.qf.narrowPeak; do
+    awk -v sid="${f%.qf.narrowPeak}" 'BEGIN{OFS="\t"} {$4=sid; print}' "$f" > "${f%.qf.narrowPeak}.tagged.bed"
 done
 
 # Concatenate, sort, merge -- count_distinct avoids inflating support
-cat sample*.tagged.bed | bedtools sort -i - > all_peaks.sorted.bed
+cat ENCFF*.tagged.bed | bedtools sort -i - > all_peaks.sorted.bed
 bedtools merge -i all_peaks.sorted.bed -c 4,7,9 -o count_distinct,max,max \
-    > h3k27ac_pancreas_union.bed
+    > ../h3k27ac_pancreas_union.bed
 ```
 
 Output columns: chr, start, end, n_samples, max_signalValue, max_qValue. Using `count_distinct` on column 4 ensures overlapping peaks from the same sample count as one.
 
-### Step 5: Results
+### Step 7: Confidence Annotation and Report
+
+With N = 11 samples, HIGH means detected in at least half of them (6 or more):
+
+```bash
+awk -v N=11 '{
+    if ($4 >= N*0.5) conf="HIGH";
+    else if ($4 >= 2) conf="SUPPORTED";
+    else conf="SINGLETON";
+    print $0"\t"conf"\t"$4"/"N
+}' /data/h3k27ac_pancreas/h3k27ac_pancreas_union.bed > /data/h3k27ac_pancreas/h3k27ac_pancreas_union.annotated.bed
+```
+
+The report to the user lists:
 
 ```
-Input:       5 experiments, 4 donors, 2 labs
-Peaks in:    142,318 total (after per-sample QC)
-Union peaks: 87,641
-  HIGH (3-5 samples):   34,219  (39.0%)
-  SUPPORTED (2 samples): 28,746  (32.8%)
-  SINGLETON (1 sample):  24,676  (28.2%)
-Genome coverage:         48.3 Mb (1.6% of GRCh38)
+Input:        11 experiments, 11 donors, 3 labs (ENCSR492PXH excluded: ERROR audit)
+Peak files:   2 replicated peaks + 9 pseudoreplicated peaks, GRCh38 bed narrowPeak
+Peaks in:     total after the per-sample filters
+Union peaks:  number of merged regions, split into
+                HIGH (6-11 samples), SUPPORTED (2-5 samples), SINGLETON (1 sample)
+Coverage:     bp covered by the union set, as a fraction of GRCh38
 ```
 
-The 24,676 singletons are NOT discarded. A peak detected in one donor is a real binding event -- individual variation and antibody lot differences explain absence in other samples, not that presence is spurious.
+The counts depend on the files and filters, so they are not quoted here. Singletons are NOT discarded. A peak detected in one donor is a real binding event -- individual variation and antibody lot differences explain absence in other samples, not that presence is spurious.
 
-### Step 6: Log Provenance
+### Step 8: Log Provenance
 
 ```
 encode_log_derived_file(
-    file_path="/data/h3k27ac_pancreas/h3k27ac_pancreas_union.bed",
-    source_accessions=["ENCSR831YAX", "ENCSR976DGM", "ENCSR149DGJ", "ENCSR440KDQ", "ENCSR552EBT"],
-    description="Union H3K27ac peaks across 5 pancreas samples, confidence-annotated",
+    file_path="/data/h3k27ac_pancreas/h3k27ac_pancreas_union.annotated.bed",
+    source_accessions=["ENCSR520BIM", "ENCSR029SIG", "ENCSR612BWE", "ENCSR596PFU", "ENCSR748TFF", "ENCSR868ZOR",
+                       "ENCSR245GEV", "ENCSR137ZID", "ENCSR432DPY", "ENCSR324JDC", "ENCSR402HFW"],
+    description="Union H3K27ac peaks across 11 pancreas tissue samples, confidence-annotated",
     file_type="aggregated_peaks", tool_used="bedtools merge v2.31.0",
-    parameters="blacklist=hg38-blacklist.v2.bed; signalValue>=25th pctl per sample; merge -d 0"
+    parameters="blacklist=hg38-blacklist.v2.bed; signalValue>=25th pctl per sample (sets under 1000 peaks unfiltered); merge -d 0"
 )
 ```
 
@@ -101,7 +150,8 @@ encode_log_derived_file(
 
 - **Filter noise per-sample, not post-merge.** Each experiment has a different signal distribution. A universal threshold biases toward high-depth samples.
 - **Union, not consensus.** For cataloging questions ("where CAN this mark bind?"), requiring presence in N/M samples discards real biology. Consensus is for high-confidence subsets only.
-- **Broad marks need gap tolerance.** H3K27me3 and H3K9me3 span 10-100kb domains -- use `bedtools merge -d 1000` for those marks instead of the overlap-only merge shown here.
+- **One peak file per experiment.** Histone experiments have `replicated peaks` or `pseudoreplicated peaks`, sometimes from more than one pipeline run; pick one so no experiment is counted twice.
+- **Broad marks need gap tolerance.** H3K27me3 and H3K9me3 span 10-100kb domains, and ENCODE provides them as narrowPeak only -- use `bedtools merge -d 1000` for those marks instead of the overlap-only merge shown here.
 
 ## Related Skills
 

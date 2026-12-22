@@ -23,58 +23,84 @@ encode_search_experiments(assay_title="ATAC-seq", organ="liver", biosample_type=
 encode_search_experiments(assay_title="DNase-seq", organ="liver", biosample_type="tissue", limit=50)
 ```
 
+The search is limited to Homo sapiens and released experiments by default:
+
 ```
-ATAC-seq (3):  ENCSR832UMM (M,37y), ENCSR605AVQ (F,51y), ENCSR317JGA (M,44y)  -- snyder
-DNase-seq (5): ENCSR000ENR (M,32y), ENCSR000EPH (F,53y), ENCSR000ENO (M,3y),
-               ENCSR913JDV (F,59y), ENCSR762NIO (M,27y)  -- stam
+ATAC-seq (8):   ENCSR607BTF (M,45y), ENCSR373TDL (F,53y), ENCSR952SPO (F,16y), ENCSR836FIL (M,40y),
+                ENCSR516CPW (F,47y), ENCSR624ODL (F,61y), ENCSR685ZMP (F,41y), ENCSR124NNL (M,67y)  -- michael-snyder
+DNase-seq (10): ENCSR164TBP (F,16y), ENCSR608NWP (F,16y), ENCSR628NEA (M,45y), ENCSR802ZYE (M,45y),
+                ENCSR909HFI (F,53y), ENCSR933GMM (F,41y), ENCSR131KDD (F,16y), ENCSR824IRT (F,41y),
+                ENCSR158YXM (2 embryos), ENCSR562FNN (2 embryos)  -- john-stamatoyannopoulos
 ```
 
-Eight samples across sexes, ages, and two labs. Use `encode_list_files` per experiment to find IDR thresholded peaks in GRCh38.
+Four DNase-seq experiments stay out of this adult map: ENCSR131KDD and ENCSR824IRT have only "bed bed3+" peaks on GRCh38 (no signalValue or qValue column), and ENCSR158YXM and ENCSR562FNN pool embryonic donors. The other 6 DNase-seq experiments come from 4 of the 8 ATAC-seq donors, so the merge below counts donors, not experiments.
 
-### Step 2: Download Peak Files
+### Step 2: Find and Download Peak Files
+
+```
+encode_list_files(experiment_accession="ENCSR607BTF", file_format="bed",
+    output_type="IDR thresholded peaks", assembly="GRCh38", status="released")
+encode_list_files(experiment_accession="ENCSR628NEA", file_format="bed",
+    output_type="peaks", assembly="GRCh38", status="released", preferred_default=True)
+```
+
+ATAC-seq experiments get IDR thresholded peaks; DNase-seq has no IDR outputs, so it gets the preferred_default Hotspot2 "peaks" narrowPeak file. Each reply is `{"files": [...], "total": N, "has_more": ..., "next_offset": ...}`. Without `status="released"` the ATAC-seq call also returns revoked files (ENCSR607BTF has a revoked IDR thresholded peaks file, ENCFF912IDR). Every experiment gives one file except ENCSR909HFI, which returns ENCFF558OLX (archived ENCODE3 analysis) and ENCFF905THS (ENCODE4 analysis); keep ENCFF905THS.
 
 ```
 encode_download_files(
-    file_accessions=["ENCFF635JIA","ENCFF922MXZ","ENCFF410KOW","ENCFF388RZD",
-                     "ENCFF770EAT","ENCFF441OZJ","ENCFF819QBH","ENCFF503TVR"],
+    file_accessions=["ENCFF347HUL","ENCFF522FNJ","ENCFF958VMM","ENCFF658LHI",
+                     "ENCFF912MCC","ENCFF012SCX","ENCFF425EJD","ENCFF654SUU",
+                     "ENCFF629FBJ","ENCFF030GBB","ENCFF096WOZ","ENCFF644RPH",
+                     "ENCFF905THS","ENCFF912XTH"],
     download_dir="/data/liver/accessibility", organize_by="flat")
 ```
 
 ### Step 3: Filter -- Blacklist, Signal, and ATAC Artifacts
 
-```bash
-# 3a. ENCODE blacklist removal (Amemiya et al. 2019)
-for f in *.narrowPeak; do
-    bedtools intersect -a "$f" -b hg38-blacklist.v2.bed -v > "${f%.narrowPeak}.bl.narrowPeak"
-done
+Write `samples.tsv` with each file's accession, its donor (from the experiment's biosample) and its assay, one file per line:
 
-# 3b. Per-sample signalValue filter (remove bottom 25%)
-for f in *.bl.narrowPeak; do
-    THR=$(sort -k7,7n "$f" | awk -v p=$(wc -l < "$f") 'NR==int(p*0.25){print $7}')
-    awk -v t="$THR" '$7 >= t' "$f" > "${f%.bl.narrowPeak}.qf.narrowPeak"
-done
-
-# 3c. ATAC-only: remove Tn5 insertion artifacts (<50 bp peaks; skip for DNase-seq)
-for f in atac_*.qf.narrowPeak; do
-    awk '($3 - $2) >= 50' "$f" > "${f%.qf.narrowPeak}.clean.narrowPeak"
-done
+```
+ENCFF347HUL ENCDO757VPQ atac
+ENCFF522FNJ ENCDO793LXB atac
+ENCFF958VMM ENCDO575EGL atac
+ENCFF658LHI ENCDO392CRK atac
+ENCFF912MCC ENCDO912EIY atac
+ENCFF012SCX ENCDO186XRB atac
+ENCFF425EJD ENCDO575WHY atac
+ENCFF654SUU ENCDO747MSG atac
+ENCFF629FBJ ENCDO575EGL dnase
+ENCFF030GBB ENCDO575EGL dnase
+ENCFF096WOZ ENCDO757VPQ dnase
+ENCFF644RPH ENCDO757VPQ dnase
+ENCFF905THS ENCDO793LXB dnase
+ENCFF912XTH ENCDO575WHY dnase
 ```
 
-### Step 4: Tag by Sample, Union Merge
+```bash
+while read -r f donor assay; do
+    # 3a. ENCODE blacklist removal (Amemiya et al. 2019)
+    gzip -dc "$f.bed.gz" | bedtools intersect -a stdin -b hg38-blacklist.v2.bed -v > "$f.bl.bed"
+    # 3b. Per-sample signalValue filter (remove bottom 25%)
+    THR=$(sort -k7,7n "$f.bl.bed" | awk -v p="$(wc -l < "$f.bl.bed")" 'NR==int(p*0.25){print $7}')
+    awk -v t="$THR" '$7 >= t' "$f.bl.bed" > "$f.qf.bed"
+    # 3c. ATAC-only: remove Tn5 insertion artifacts (<50 bp peaks), then tag each peak with the donor
+    if [ "$assay" = atac ]; then awk '($3 - $2) >= 50' "$f.qf.bed"; else cat "$f.qf.bed"; fi \
+        | awk -v sid="$donor" 'BEGIN{OFS="\t"}{$4=sid; print}' > "$f.tagged.bed"
+done < samples.tsv
+```
+
+### Step 4: Union Merge
 
 ```bash
-# Tag each file with a unique sample ID
-awk -v sid="atac_s1" 'BEGIN{OFS="\t"}{$4=sid; print}' atac_s1.clean.narrowPeak > atac_s1.tagged.bed
-awk -v sid="dnase_s1" 'BEGIN{OFS="\t"}{$4=sid; print}' dnase_s1.qf.narrowPeak > dnase_s1.tagged.bed
-# ... repeat for all 8 samples
-
 cat *.tagged.bed | bedtools sort -i - | \
-    bedtools merge -c 4,7,9 -o count_distinct,max,max \
+    bedtools merge -i - -c 4,7,9 -o count_distinct,max,max \
     > liver_union_accessible.bed
-# Output: chr, start, end, n_samples, max_signalValue, max_qValue
+# Output: chr, start, end, n_donors, max_signalValue, max_qValue
+# DNase Hotspot2 narrowPeak files set qValue (column 9) to -1, so max_qValue
+# is -1 for regions supported only by DNase peaks
 ```
 
-No gap tolerance (`-d 0`) -- accessibility peaks are narrow/point-source. Counting unique samples prevents deeply-sequenced experiments from inflating support counts.
+No gap tolerance (`-d 0`) -- accessibility peaks are narrow/point-source. Counting unique donors keeps a donor profiled by both assays, or by two DNase-seq experiments, from counting twice.
 
 ### Step 5: Annotate Confidence and Inspect Output
 
@@ -85,11 +111,13 @@ awk -v N=8 '{
 }' liver_union_accessible.bed > liver_union_accessible.annotated.bed
 ```
 
+Example rows (illustrative values):
+
 ```
 chr1  1013468  1014280  8  42.7  118.3  HIGH       8/8    <- constitutive open chromatin
 chr1  1026840  1027510  5  28.1   67.9  HIGH       5/8
 chr1  1189280  1189740  2  14.3   22.1  SUPPORTED  2/8
-chr1  1256710  1257090  1   9.8   11.4  SINGLETON  1/8    <- keep: individual-specific or depth-limited
+chr1  1256710  1257090  1   9.8   -1    SINGLETON  1/8    <- DNase-only; keep: individual-specific or depth-limited
 ```
 
 ### Step 6: Log Provenance
@@ -97,16 +125,18 @@ chr1  1256710  1257090  1   9.8   11.4  SINGLETON  1/8    <- keep: individual-sp
 ```
 encode_log_derived_file(
     file_path="/data/liver/accessibility/liver_union_accessible.annotated.bed",
-    source_accessions=["ENCSR832UMM","ENCSR605AVQ","ENCSR317JGA","ENCSR000ENR",
-                       "ENCSR000EPH","ENCSR000ENO","ENCSR913JDV","ENCSR762NIO"],
-    description="Union accessible regions (3 ATAC-seq + 5 DNase-seq) across 8 liver samples",
+    source_accessions=["ENCSR607BTF","ENCSR373TDL","ENCSR952SPO","ENCSR836FIL",
+                       "ENCSR516CPW","ENCSR624ODL","ENCSR685ZMP","ENCSR124NNL",
+                       "ENCSR164TBP","ENCSR608NWP","ENCSR628NEA","ENCSR802ZYE",
+                       "ENCSR909HFI","ENCSR933GMM"],
+    description="Union accessible regions (8 ATAC-seq + 6 DNase-seq experiments) across 8 liver donors",
     file_type="aggregated_accessibility", tool_used="bedtools merge v2.31.0",
-    parameters="blacklist filtered, signalValue >= 25th pctl, ATAC min width 50bp, merge -d 0")
+    parameters="blacklist filtered, signalValue >= 25th pctl, ATAC min width 50bp, merge -d 0, support counted per donor")
 ```
 
 ## Why Combine ATAC-seq and DNase-seq
 
-ENCODE's historical catalog is richest in DNase-seq; newer experiments favor ATAC-seq. Combining both maximizes donor count and captures regions one assay may miss due to enzymatic bias. Detection is binary: if open chromatin is found by either enzyme in any sample, the site is real.
+ENCODE's historical catalog is richest in DNase-seq; newer experiments favor ATAC-seq. Combining both adds donors where the two assays profiled different donors, and captures regions one assay may miss due to enzymatic bias. Detection is binary: if open chromatin is found by either enzyme in any sample, the site is real.
 
 ## Related Skills
 

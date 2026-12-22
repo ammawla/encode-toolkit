@@ -1,6 +1,6 @@
 # Compare Biosamples — Literature References
 
-**Last updated:** 2026-03-07
+**Last updated:** 2026-09-22
 **Purpose:** Reference catalog for the compare-biosamples skill — key papers on tissue-specific
 regulatory landscapes, chromatin accessibility atlases, super-enhancer biology, differential
 enhancer analysis, and the comparative epigenomic frameworks for identifying what distinguishes
@@ -12,7 +12,7 @@ tissue-specific enhancers, and shared vs. unique chromatin features. Biosample c
 foundation of understanding cell identity — what makes a hepatocyte different from a neuron is
 largely defined by which regulatory elements are active.
 
-These 8 papers are organized into four groups: (1) reference frameworks that establish the
+These 7 papers are organized into four groups: (1) reference frameworks that establish the
 baseline for cross-tissue comparison, (2) accessibility as the primary comparison metric,
 (3) the biosample hierarchy and its implications for interpretation, and (4) the molecular
 mechanisms of tissue-specific enhancer selection.
@@ -23,8 +23,8 @@ mechanisms of tissue-specific enhancer selection.
 
 Meaningful biosample comparison requires reference data that spans a broad range of tissue
 types profiled with consistent protocols. The three papers below provide the reference
-frameworks — Roadmap Epigenomics (111 epigenomes), single-cell accessibility (30 tissues),
-and ENCODE Phase 3 (>500 biosamples) — that the compare-biosamples skill uses as baselines.
+frameworks — Roadmap Epigenomics (111 epigenomes), single-cell accessibility in the adult
+human brain, and ENCODE Phase 3 — that cross-tissue comparisons are interpreted against.
 
 ---
 
@@ -43,28 +43,27 @@ and ENCODE Phase 3 (>500 biosamples) — that the compare-biosamples skill uses 
   - These modules are enriched for disease variants relevant to the corresponding tissue
   - Promoter states are ~80% shared across tissues; enhancer states are ~80% tissue-specific
 
-  The compare-biosamples skill uses these 111 reference epigenomes as the baseline for
-  cross-tissue comparison, enabling users to determine whether a given element is
-  tissue-specific or constitutive.
+  These 111 reference epigenomes are the published baseline for judging whether an element
+  seen in an ENCODE cross-tissue comparison is tissue-specific or constitutive.
 
 ---
 
-### Corces et al. 2020 — Single-cell chromatin accessibility atlas across tissues
+### Corces et al. 2020 — Single-cell chromatin accessibility in the adult human brain
 
 - **Citation:** Corces MR, Shcherbina A, Kundu S, Gloudemans MJ, et al. Single-cell epigenomic
   analyses implicate candidate causal variants at inherited risk loci for Alzheimer's and
   Parkinson's diseases. *Nature Genetics*, 52(11), 1158-1168, 2020.
 - **DOI:** [10.1038/s41588-020-00721-x](https://doi.org/10.1038/s41588-020-00721-x)
-- **PMID:** 33106633 | **PMC:** PMC7887218
-- **Citations:** ~1,500
-- **Key findings:** Generated a single-cell accessibility atlas across 30 adult human tissues,
-  resolving cell-type-specific landscapes within complex mixtures. Demonstrated that bulk
-  tissue profiles are composites of distinct cell populations, and that cell-type-resolved
-  analysis dramatically improves GWAS variant enrichment specificity. For biosample
-  comparison, this atlas enables deconvolution of bulk ENCODE data, revealing whether
-  differences between tissues arise from changes in cell composition or cell-intrinsic
-  regulatory changes. The compare-biosamples skill recommends using single-cell reference
-  data when comparing tissues with mixed cell populations.
+- **PMID:** 33106633 | **PMC:** PMC7606627
+- **Citations:** ~400
+- **Key findings:** Built a multi-omic epigenetic atlas of the adult human brain from
+  single-cell chromatin accessibility and 3D chromatin interaction profiles of several brain
+  regions in cognitively healthy individuals. A machine-learning classifier on this framework
+  predicted functional noncoding SNPs at Alzheimer's and Parkinson's disease GWAS loci and
+  nominated their target genes and cell types. For biosample comparison, it shows that a
+  signal seen in bulk tissue can come from one cell population within it. The
+  compare-biosamples skill recommends single-cell data when comparing tissues with mixed
+  cell populations.
 
 ---
 
@@ -83,8 +82,8 @@ and ENCODE Phase 3 (>500 biosamples) — that the compare-biosamples skill uses 
   - ~15% active across most cell types (constitutive)
   - ~25% active in a small number of related cell types
 
-  The compare-biosamples skill queries this activity matrix to identify differential cCREs
-  between user-specified biosamples.
+  This activity matrix is a reference for checking whether differential elements found in a
+  biosample comparison are known cell-type-restricted cCREs.
 
 ---
 
@@ -110,9 +109,8 @@ mark, accessibility assays capture the full regulatory landscape in a single exp
   - Only ~5% of DHSs are ubiquitous across cell types
   - ~25% are found in a single cell type
 
-  For biosample comparison, DHS/ATAC-seq overlap is the most direct similarity measure. The
-  compare-biosamples skill uses accessibility overlap as the primary metric, computing Jaccard
-  index and overlap coefficients between biosample peak sets.
+  For biosample comparison, DHS/ATAC-seq peak overlap is the most direct similarity measure,
+  and accessibility is the skill's recommended second choice after H3K27ac.
 
 ---
 
@@ -154,22 +152,6 @@ papers explain why biosamples differ and what the differences mean biologically.
 
 ---
 
-### Zhu et al. 2016 — H3K27ac-defined tissue-specific enhancers
-
-- **Citation:** Zhu J, Adli M, Zou JY, Verstappen G, et al. Tissue-specific enhancers
-  identified by H3K27ac across reference epigenomes. *Genome Biology*, 17, 32, 2016.
-- **DOI:** [10.1186/s13059-016-0974-4](https://doi.org/10.1186/s13059-016-0974-4)
-- **PMID:** 27040513 | **PMC:** PMC4818977
-- **Citations:** ~800
-- **Key findings:** Used H3K27ac across Roadmap reference epigenomes to define tissue-specific
-  enhancer catalogs. Each tissue has 10,000-30,000 differentially active enhancers enriched
-  for tissue-specific TF motifs. Developed computational methods for predicting enhancer-gene
-  linkage from H3K27ac signal correlation across tissues. The compare-biosamples skill uses
-  H3K27ac differential analysis as the primary method for identifying tissue-specific elements,
-  as H3K27ac shows the strongest tissue-specific variation among histone marks.
-
----
-
 ### Hnisz et al. 2013 — Super-enhancers defining cell identity
 
 - **Citation:** Hnisz D, Abraham BJ, Lee TI, et al. Super-enhancers in the control of cell
@@ -184,9 +166,9 @@ papers explain why biosamples differ and what the differences mean biologically.
   - Highly cell-type-specific (more discriminating than typical enhancers)
   - Disease variants enriched in relevant cell type's super-enhancers
 
-  For biosample comparison, super-enhancer catalogs provide the most discriminating features.
-  Two cell types may share 80% of typical enhancers but differ in super-enhancers. The
-  compare-biosamples skill identifies differential super-enhancers as a key output.
+  For biosample comparison, super-enhancers are highly cell-type-specific, so they help
+  interpret differential H3K27ac peaks. The compare-biosamples skill does not call
+  super-enhancers itself.
 
 ---
 
@@ -203,8 +185,8 @@ papers explain why biosamples differ and what the differences mean biologically.
   bind collaboratively to establish cell-type-specific landscapes, while signal-dependent TFs
   (SDTFs) further modulate activity. This hierarchical model explains why differences
   concentrate at enhancers rather than promoters — enhancer selection is the primary mechanism
-  of cell identity. The compare-biosamples skill uses this framework to interpret differential
-  elements, linking observed differences to predicted master TF drivers through motif
-  enrichment analysis.
+  of cell identity. This framework is the basis for interpreting differential elements found
+  by the compare-biosamples skill; motif enrichment of those elements (see the motif-analysis
+  skill) can point to the lineage-determining TFs behind them.
 
 ---

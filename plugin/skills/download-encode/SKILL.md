@@ -34,25 +34,25 @@ Help the user download ENCODE data files to their local machine.
 ## Important Notes
 
 - All downloads include MD5 verification by default (`verify_md5=True`)
-- Ask the user for a download directory if not specified
+- Ask the user for a download directory if not specified, and pass it as an absolute path: the tools do not expand `~`, so `download_dir="~/data"` creates a folder named `~` inside the server's working directory
 - Warn about large downloads (>1GB total or >50 files)
-- Files already downloaded will be skipped (idempotent)
+- Files already on disk are skipped when their MD5 matches ENCODE's checksum; this check only runs with `verify_md5=True` (the default)
 - For restricted files, credentials must be configured first via `encode_manage_credentials`
 
 ## Pitfalls & Edge Cases
 
 1. **Disk space**: BAM files can be 5-50GB each; FASTQ files 1-20GB. Before any batch download, warn the user about estimated total size from the dry_run preview. A single ChIP-seq experiment can produce 10-30GB of raw data files.
 2. **MD5 verification failures**: If MD5 verification fails, the file may be corrupted or incompletely downloaded. Always re-download rather than skipping verification. Never set `verify_md5=False` unless the user explicitly requests it and understands the risk.
-3. **Downloading too much data**: Users often request BAM files when they only need peak calls or signal tracks. Suggest `preferred_default=True` to get ENCODE's recommended files, or filter by `output_type` (e.g., "IDR thresholded peaks", "fold change over control") to avoid downloading raw data unnecessarily.
+3. **Downloading too much data**: Users often request BAM files when they only need peak calls or signal tracks. Suggest `preferred_default=True` to get ENCODE's recommended files, or filter by `output_type` (e.g., "IDR thresholded peaks" for TF ChIP-seq, "pseudoreplicated peaks" or "replicated peaks" for Histone ChIP-seq, "signal p-value" for signal tracks) to avoid downloading raw data unnecessarily.
 4. **Restricted/unreleased data**: Files with status other than "released" may require ENCODE credentials. Use `encode_manage_credentials(action="check")` to verify credentials are configured before attempting to download restricted data.
 5. **Mixed assemblies in batch download**: Always specify the `assembly` filter (e.g., "GRCh38") in batch downloads. Without it, you may download files aligned to different genome assemblies (hg19, GRCh38, mm10), making downstream analysis impossible.
-6. **Timeout on large files**: For downloading many files or very large files, `encode_batch_download` handles retries and concurrent downloads better than individual `encode_download_files` calls. The default limit of 100 files provides a safety cap.
+6. **Failed transfers are not retried**: `encode_download_files` and `encode_batch_download` use the same downloader (up to 3 files at a time), and neither retries a transfer that times out or fails. Find entries with `"success": false` in `downloaded[]` and re-run those accessions with `encode_download_files`. `encode_batch_download` stops at `limit` files per call (default 100).
 
 ## File Type Guide
 
 When users request "files" without specifying a type, use this priority to suggest the right output_type:
-- **Peak analysis**: `output_type="IDR thresholded peaks"` (most stringent, recommended for ChIP-seq/ATAC-seq)
-- **Signal visualization**: `file_format="bigWig"`, `output_type="fold change over control"` (for genome browser tracks)
+- **Peak analysis**: `output_type="IDR thresholded peaks"` for TF ChIP-seq and ATAC-seq; `output_type="pseudoreplicated peaks"` or `"replicated peaks"` for Histone ChIP-seq (the histone pipeline does not run IDR, so IDR thresholded peaks barely exist for histone marks)
+- **Signal visualization**: `file_format="bigWig"`, `output_type="signal p-value"` (the track ENCODE marks preferred_default for ChIP-seq and ATAC-seq) or `"fold change over control"` (for genome browser tracks)
 - **Gene expression**: `output_type="gene quantifications"` (for RNA-seq TPM/FPKM tables)
 - **Raw data reprocessing**: `file_format="fastq"` (only when user needs to run their own pipeline)
 - **Quick defaults**: `preferred_default=True` (ENCODE's recommended files for any experiment)
@@ -61,13 +61,14 @@ When users request "files" without specifying a type, use this priority to sugge
 
 | Analysis Goal | File Format | Output Type | Why This File |
 |---|---|---|---|
-| Peak locations (ChIP/ATAC) | bed narrowPeak | IDR thresholded peaks | Gold-standard replicated peaks passing irreproducibility threshold |
-| Broad domain marks (H3K27me3) | bed broadPeak | replicated peaks | Broad marks need broadPeak format, not narrowPeak |
+| Peak locations (TF ChIP-seq, ATAC-seq) | bed narrowPeak | IDR thresholded peaks | Peaks passing the irreproducible discovery rate threshold across replicates |
+| Peak locations (Histone ChIP-seq) | bed narrowPeak | pseudoreplicated peaks or replicated peaks | The histone pipeline uses peak overlap, not IDR; replicated peaks exist only for experiments with 2+ replicates |
+| Broad domain marks (H3K27me3, H3K9me3) | bed narrowPeak | pseudoreplicated peaks or replicated peaks | ENCODE releases histone peaks as narrowPeak, broad marks included; if you need broad domains, call them yourself (e.g., MACS2 `--broad`) from the ENCODE alignments |
 | Signal visualization | bigWig | fold change over control | Normalized signal track for genome browser display |
-| Signal statistics | bigWig | signal p-value | Statistical significance of signal over background |
+| Signal statistics | bigWig | signal p-value | Statistical significance of signal over background; ENCODE's preferred_default signal track for ChIP-seq and ATAC-seq |
 | Raw data reprocessing | fastq | reads | Starting from scratch with your own pipeline |
 | Alignment inspection | bam | alignments | Check read mapping quality, fragment sizes, duplicates |
-| Browser-compatible peaks | bigBed | peaks | UCSC/IGV-compatible binary peak format |
+| Browser-compatible peaks | bigBed | same output type as the bed peaks (e.g., replicated peaks) | UCSC/IGV-compatible binary peak format |
 | Gene expression levels | tsv | gene quantifications | TPM/FPKM tables for RNA-seq differential expression |
 | Transcript isoforms | tsv | transcript quantifications | Isoform-level expression for splicing analysis |
 | 3D genome contacts | hic | contact matrix | Hi-C interaction matrices for loop/TAD calling |
@@ -77,16 +78,15 @@ When users request "files" without specifying a type, use this priority to sugge
 
 | Assay | Primary Download | Secondary Download |
 |---|---|---|
-| Histone ChIP-seq | IDR thresholded peaks (bed) | fold change over control (bigWig) |
-| TF ChIP-seq | IDR thresholded peaks (bed) | fold change over control (bigWig) |
-| ATAC-seq | IDR thresholded peaks (bed) | fold change over control (bigWig) |
-| DNase-seq | peaks (bed) | signal of unique reads (bigWig) |
-| RNA-seq | gene quantifications (tsv) | signal of unique reads (bigWig) |
+| Histone ChIP-seq | pseudoreplicated peaks or replicated peaks (bed) | signal p-value or fold change over control (bigWig) |
+| TF ChIP-seq | IDR thresholded peaks (bed) | signal p-value or fold change over control (bigWig) |
+| ATAC-seq | IDR thresholded peaks, or pseudoreplicated / replicated peaks (bed) | signal p-value or fold change over control (bigWig) |
+| DNase-seq | peaks (bed) | read-depth normalized signal (bigWig) |
+| RNA-seq | gene quantifications (tsv) | plus strand / minus strand signal of unique reads (bigWig); older unstranded libraries: signal of unique reads |
 | WGBS | methylation state at CpG (bed) | signal (bigWig) |
-| Hi-C | contact matrix (hic) | contact domains (bed) |
-| CUT&RUN | peaks (bed) | fold change over control (bigWig) |
-| CUT&Tag | peaks (bed) | fold change over control (bigWig) |
-| eCLIP | peaks (bed) | signal of unique reads (bigWig) |
+| Hi-C (in situ Hi-C, intact Hi-C) | contact matrix or mapping quality thresholded contact matrix (hic) | contact domains (bedpe) |
+| eCLIP | peaks (bed) | plus strand / minus strand signal of unique reads (bigWig) |
+| CUT&RUN, CUT&Tag | none: ENCODE has no released CUT&RUN or CUT&Tag experiments | use the `pipeline-cutandrun` skill for your own data |
 
 ## File Selection Priority
 
@@ -94,14 +94,17 @@ When multiple files exist for the same experiment, choose files in this priority
 
 1. **preferred_default=True**: ENCODE curators mark recommended files. Always prefer these when available. Use `encode_list_files(experiment_accession="ENCSR...", preferred_default=True)` to find them.
 
-2. **Peak file hierarchy** (most to least stringent):
-   - IDR thresholded peaks — replicated, irreproducibility-filtered (gold standard)
-   - Optimal IDR thresholded peaks — union of replicate-level peaks
-   - Conservative IDR thresholded peaks — intersection of replicate-level peaks
-   - Pseudoreplicated peaks — peaks from pooled pseudoreplicates
-   - Replicated peaks — peaks found in both replicates (broad marks)
+2. **Peak file hierarchy** (depends on the assay):
+   - TF ChIP-seq and ATAC-seq (IDR):
+     - conservative IDR thresholded peaks — the IDR set from true biological replicates (the replicate pair with the most peaks)
+     - optimal IDR thresholded peaks — whichever of the true-replicate IDR set and the pooled-pseudoreplicate IDR set has more peaks
+     - IDR thresholded peaks — IDR-filtered peaks; ENCODE marks these preferred_default in most TF ChIP-seq experiments
+   - Histone ChIP-seq (peak overlap, no IDR):
+     - replicated peaks — pooled peaks found in both biological replicates (experiments with 2+ replicates only)
+     - pseudoreplicated peaks — peaks found in both pseudoreplicates of the pooled data (or of the single replicate); exists for every experiment, and ENCODE4 processing usually marks it preferred_default
+   - ATAC-seq releases both kinds; ENCODE marks the overlap sets (pseudoreplicated / replicated peaks) as preferred_default
 
-3. **Signal track hierarchy**:
+3. **Signal track hierarchy** (ENCODE marks signal p-value as the preferred_default track for ChIP-seq and ATAC-seq; fold change over control is released alongside it):
    - fold change over control — normalized signal, best for comparing across experiments
    - signal p-value — statistical significance of enrichment
    - signal of unique reads — uniquely mapped read signal
@@ -130,7 +133,6 @@ Plan disk space before downloading. Use `dry_run=True` to get exact sizes for yo
 | File Type | Typical Size per File | 10 Experiments | 50 Experiments |
 |---|---|---|---|
 | BED peaks (narrowPeak) | 1-10 MB | 10-100 MB | 50-500 MB |
-| BED peaks (broadPeak) | 5-50 MB | 50-500 MB | 250 MB - 2.5 GB |
 | bigWig signal tracks | 200 MB - 2 GB | 2-20 GB | 10-100 GB |
 | bigBed peaks | 1-20 MB | 10-200 MB | 50 MB - 1 GB |
 | TSV quantifications | 5-50 MB | 50-500 MB | 250 MB - 2.5 GB |
@@ -154,14 +156,14 @@ encode_search_experiments(
   biosample_type="tissue",
   assembly="GRCh38"
 )
-  -> Returns experiments, e.g., ENCSR831JOY
+  -> Returns experiments, e.g., ENCSR520BIM (body of pancreas, male adult, 37 years, 2 biological replicates)
 ```
 
 ### Step 2: List available files
 
 ```
 encode_list_files(
-  experiment_accession="ENCSR831JOY",
+  experiment_accession="ENCSR520BIM",
   assembly="GRCh38"
 )
   -> Returns all files: FASTQs, BAMs, peaks, signals
@@ -174,37 +176,43 @@ Filter to what you actually need — usually peaks + signal tracks:
 
 ```
 encode_list_files(
-  experiment_accession="ENCSR831JOY",
+  experiment_accession="ENCSR520BIM",
   assembly="GRCh38",
   preferred_default=True
 )
   -> Returns ENCODE-recommended files only
-  -> Typically: IDR peaks (bed) + fold change signal (bigWig)
+  -> For histone experiments: pseudoreplicated or replicated peaks (bed + bigBed) plus a signal p-value bigWig
+  -> ENCSR520BIM was processed twice, so this returns 6 files: replicated peaks
+     (ENCFF292JKC bed, ENCFF302GRV bigBed) and signal p-value ENCFF535JCJ from the
+     2016 ENCODE3 run, plus pseudoreplicated peaks (bed, bigBed) and signal p-value
+     ENCFF629PRJ from the 2020 ENCODE4 run. Tell the runs apart by date_created and
+     take peaks and signal from the same run.
 ```
 
 Or be specific about output types:
 
 ```
 encode_list_files(
-  experiment_accession="ENCSR831JOY",
-  output_type="IDR thresholded peaks",
+  experiment_accession="ENCSR520BIM",
+  output_type="replicated peaks",
+  file_format="bed",
   assembly="GRCh38"
 )
-  -> Returns only IDR peak files, e.g., ENCFF635JIA
+  -> Returns ENCFF292JKC (ENCODE3 run, preferred_default) and ENCFF412SNU (ENCODE4 run)
 ```
 
 ### Step 4: Download with MD5 verification
 
 ```
 encode_download_files(
-  file_accessions=["ENCFF635JIA", "ENCFF388RZD"],
+  file_accessions=["ENCFF292JKC", "ENCFF535JCJ"],
   download_dir="/Users/you/data/encode/h3k27ac_pancreas",
   organize_by="experiment",
   verify_md5=True
 )
-  -> Downloads files with integrity verification
-  -> Creates: download_dir/ENCSR831JOY/ENCFF635JIA.bed.gz
-              download_dir/ENCSR831JOY/ENCFF388RZD.bigWig
+  -> Downloads files with integrity verification (the bigWig is about 1.1 GB)
+  -> Creates: download_dir/ENCSR520BIM/ENCFF292JKC.bed.gz
+              download_dir/ENCSR520BIM/ENCFF535JCJ.bigWig
 ```
 
 ### Step 5: Verify the download results
@@ -223,7 +231,7 @@ Track the experiment and log where the data came from:
 
 ```
 encode_track_experiment(
-  accession="ENCSR831JOY",
+  accession="ENCSR520BIM",
   notes="H3K27ac ChIP-seq, pancreas tissue, downloaded for enhancer analysis"
 )
   -> Stores experiment metadata, publications, and pipeline info locally
@@ -234,11 +242,11 @@ If you create derived files later (e.g., filtered peaks), log them too:
 ```
 encode_log_derived_file(
   file_path="/Users/you/data/encode/h3k27ac_pancreas/filtered_peaks.bed",
-  source_accessions=["ENCSR831JOY", "ENCFF635JIA"],
+  source_accessions=["ENCSR520BIM", "ENCFF292JKC"],
   description="H3K27ac peaks filtered against ENCODE Blacklist v2",
   file_type="filtered_peaks",
   tool_used="bedtools intersect v2.31.0",
-  parameters="bedtools intersect -v -a ENCFF635JIA.bed.gz -b hg38-blacklist.v2.bed"
+  parameters="bedtools intersect -v -a ENCFF292JKC.bed.gz -b hg38-blacklist.v2.bed"
 )
 ```
 
@@ -253,7 +261,8 @@ Always start with `dry_run=True` to see what will be downloaded:
 ```
 encode_batch_download(
   download_dir="/Users/you/data/encode/h3k4me3_multi_tissue",
-  output_type="IDR thresholded peaks",
+  output_type="replicated peaks",
+  file_format="bed",
   target="H3K4me3",
   assembly="GRCh38",
   assay_title="Histone ChIP-seq",
@@ -261,8 +270,8 @@ encode_batch_download(
   organize_by="experiment",
   dry_run=True
 )
-  -> Preview: 42 files, 180MB total, from 42 experiments
-  -> Shows file list with accessions, sizes, and experiment info
+  -> Preview: file count, total size, and each file's accession, size and target path
+  -> replicated peaks leave out single-replicate experiments; use "pseudoreplicated peaks" to include them
 ```
 
 ### Step 2: Review and confirm
@@ -271,6 +280,7 @@ Present the dry run results to the user:
 - Total file count and size
 - Breakdown by experiment or tissue
 - Any unexpected files (wrong assembly, archived status)
+- Two files for the same experiment: ENCODE reprocessed many experiments, and both runs' files stay released (see Gotcha 9)
 
 If the count is too large, narrow with additional filters (e.g., add `organ="pancreas"`).
 
@@ -279,7 +289,8 @@ If the count is too large, narrow with additional filters (e.g., add `organ="pan
 ```
 encode_batch_download(
   download_dir="/Users/you/data/encode/h3k4me3_multi_tissue",
-  output_type="IDR thresholded peaks",
+  output_type="replicated peaks",
+  file_format="bed",
   target="H3K4me3",
   assembly="GRCh38",
   assay_title="Histone ChIP-seq",
@@ -287,8 +298,8 @@ encode_batch_download(
   organize_by="experiment",
   dry_run=False
 )
-  -> Downloads all 42 files with MD5 verification
-  -> Creates: download_dir/ENCSR.../ENCFF....bed.gz (one per experiment)
+  -> Downloads the previewed files with MD5 verification
+  -> Creates: download_dir/ENCSR.../ENCFF....bed.gz (up to two per experiment when it was processed twice)
 ```
 
 ### Step 4: Handle failed downloads
@@ -325,39 +336,43 @@ Choose `organize_by` based on your analysis plan:
 
 2. **File status matters**: Only `status="released"` files are fully validated by ENCODE. Archived files may have been superseded by newer processing. Revoked files had quality issues discovered after release. Always check file status before using data in analysis.
 
-3. **MD5 verification is not optional**: Corrupted files produce silent errors in downstream analysis — wrong peak counts, shifted signal tracks, truncated alignments. The few extra seconds for MD5 verification prevents hours of debugging. Only disable with `verify_md5=False` if you are re-downloading a file you already verified.
+3. **MD5 verification is not optional**: Corrupted files produce silent errors in downstream analysis — wrong peak counts, shifted signal tracks, truncated alignments. The few extra seconds for MD5 verification prevents hours of debugging. Keep `verify_md5=True`: the same check is what lets the tools skip files already on disk, so with `verify_md5=False` every file is downloaded again.
 
-4. **Streaming for large files**: BAM and FASTQ files are downloaded with streaming to avoid loading entire files into memory. The `encode_batch_download` tool handles this automatically. If a download is interrupted, re-running the same command will skip already-completed files (idempotent).
+4. **Streaming for large files**: Both download tools stream every file to disk instead of loading it into memory. A transfer that fails is deleted, and re-running the same command downloads it again while skipping files that already finished and pass the MD5 check.
 
-5. **The 100-file safety limit**: `encode_batch_download` defaults to `limit=100` to prevent accidentally downloading thousands of files. If your query returns more than 100 files, narrow your filters or run multiple targeted batches. You can increase the limit explicitly if you have confirmed the download is intentional.
+5. **The 100-file safety limit**: `encode_batch_download` defaults to `limit=100` to prevent accidentally downloading thousands of files. If more files match, the reply has `has_more=true` and a `next_offset`; pass it as `offset` to fetch the next batch, or narrow your filters. You can raise `limit` (up to 1000) if you have confirmed the download is intentional.
 
 6. **preferred_default may return nothing**: Not all experiments have files marked as `preferred_default=True`. If this filter returns empty results, fall back to filtering by specific `output_type` and `assembly` instead.
 
-7. **Credential requirements**: Files with status "in progress" or "submitted" require ENCODE DCC credentials. Use `encode_manage_credentials(action="check")` before attempting restricted downloads. Contact the ENCODE DCC for access to unreleased data.
+7. **Credential requirements**: Files with status "in progress" or "submitted" require ENCODE DCC credentials. `encode_batch_download` only searches released files, so fetch an unreleased file by passing its accession to `encode_download_files`. Use `encode_manage_credentials(action="check")` before attempting restricted downloads. Contact the ENCODE DCC for access to unreleased data.
 
-8. **Duplicate files across experiments**: When downloading the same file type across many experiments, some control files (e.g., input ChIP-seq) may be shared between experiments. The download tool skips already-existing files, so shared controls will not be downloaded twice.
+8. **Duplicate files across experiments**: When downloading the same file type across many experiments, some control files (e.g., input ChIP-seq) may be shared between experiments. The download tools skip files already on disk whose MD5 matches (with `verify_md5=True`), so shared controls will not be downloaded twice.
+
+9. **Two processing runs per experiment**: Many experiments were processed by the ENCODE3 pipeline and again by the ENCODE4 pipeline, and both runs' files stay released. A query by `output_type` can therefore return two peak files and two signal tracks for one experiment. ENCODE4 runs usually mark the pooled pseudoreplicated peaks as preferred_default, while ENCODE3 runs marked replicated peaks for replicated experiments. Compare `date_created` with `encode_list_files` and keep peaks and signal from the same run.
 
 ## Code Examples
 
-### 1. Smart download: "Download IDR thresholded peaks for H3K4me3 ChIP-seq in GRCh38"
+### 1. Smart download: "Download H3K4me3 ChIP-seq peaks in GRCh38"
 
 ```
 Step 1: Preview with dry run
   encode_batch_download(
     download_dir="/Users/you/data/encode",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
+    file_format="bed",
     target="H3K4me3",
     assembly="GRCh38",
     assay_title="Histone ChIP-seq",
     dry_run=True
   )
-  -> Shows: 18 files, 45MB total (peak files are small)
+  -> Shows: file count, total size (peak files are a few MB each), search_total and has_more
   -> Present file list to user for confirmation
 
 Step 2: Confirm and download
   encode_batch_download(
     download_dir="/Users/you/data/encode",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
+    file_format="bed",
     target="H3K4me3",
     assembly="GRCh38",
     assay_title="Histone ChIP-seq",
@@ -379,7 +394,8 @@ Step 1: Dry run to see what's available
     organize_by="experiment",
     dry_run=True
   )
-  -> Review: 24 files, 8.3GB total, from 6 experiments
+  -> Review: file count, total size and target paths
+  -> Each experiment has several bigWigs (fold change over control and signal p-value); add output_type to keep one kind
 
 Step 2: Download after user confirms
   (same call with dry_run=False)
@@ -390,12 +406,12 @@ Step 2: Download after user confirms
 ```
 Step 1: Download specific files with organization
   encode_download_files(
-    file_accessions=["ENCFF635JIA", "ENCFF388RZD", "ENCFF901ABC"],
+    file_accessions=["ENCFF292JKC", "ENCFF535JCJ"],
     download_dir="/Users/you/data/encode",
     organize_by="experiment_format"
   )
-  -> Creates: download_dir/ENCSR.../bed/file.bed.gz
-             download_dir/ENCSR.../bigWig/file.bigWig
+  -> Creates: download_dir/ENCSR520BIM/bed/ENCFF292JKC.bed.gz
+             download_dir/ENCSR520BIM/bigWig/ENCFF535JCJ.bigWig
 ```
 
 ### 4. ENCODE-recommended defaults: "Just get the recommended files for this experiment"
@@ -411,8 +427,8 @@ encode_batch_download(
   organize_by="experiment",
   dry_run=True
 )
-  -> Returns only ENCODE-curated default files
-  -> Typically the most useful subset for standard analyses
+  -> Returns only ENCODE-curated default files: pseudoreplicated or replicated peaks
+     (bed + bigBed) and signal p-value bigWigs, from each run that processed the experiment
 ```
 
 ### 5. RNA-seq expression data: "Download gene quantification tables"
@@ -434,7 +450,7 @@ encode_batch_download(
 
 | This skill produces... | Feed into... | Purpose |
 |---|---|---|
-| Downloaded FASTQ files | **pipeline-chipseq** through **pipeline-cutandrun** | Raw data for pipeline processing |
+| Downloaded FASTQ files | **pipeline-chipseq**, **pipeline-atacseq**, **pipeline-rnaseq**, **pipeline-wgbs**, **pipeline-hic**, **pipeline-dnaseseq** | Raw data for pipeline processing (ENCODE has no CUT&RUN/CUT&Tag reads for **pipeline-cutandrun**) |
 | Downloaded BED peak files | **peak-annotation** | Peak files for gene assignment |
 | Downloaded bigWig signals | **visualization-workflow** | Signal tracks for genome browser |
 | MD5-verified files | **data-provenance** | Verified file acquisition for audit trail |
@@ -458,7 +474,7 @@ When presenting download results to the user:
 
 - **ENCODE Phase 3**: ENCODE Project Consortium 2020 (Nature, ~2,000 citations) DOI: 10.1038/s41586-020-2493-4 — Source catalog for all downloadable genomic data.
 - **FAIR Principles**: Wilkinson et al. 2016 (Scientific Data, ~5,000 citations) DOI: 10.1038/sdata.2016.18 — Findable, Accessible, Interoperable, Reusable data principles that ENCODE's download infrastructure supports.
-- **IDR Framework**: Li et al. 2011 (Annals of Applied Statistics) DOI: 10.1214/11-AOAS466 — Irreproducible Discovery Rate method used for peak thresholding in ENCODE.
+- **IDR Framework**: Li et al. 2011 (Annals of Applied Statistics) DOI: 10.1214/11-AOAS466 — Irreproducible Discovery Rate method used for TF ChIP-seq and ATAC-seq peak thresholding in ENCODE.
 - **ENCODE Blacklist**: Amemiya et al. 2019 (Scientific Reports, ~1,400 citations) DOI: 10.1038/s41598-019-45839-z — Regions to exclude from downloaded peak files before analysis.
 
 ## Related Skills

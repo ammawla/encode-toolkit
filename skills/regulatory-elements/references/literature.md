@@ -36,14 +36,14 @@ ENCODE experiments for regulatory element analysis.
   encyclopaedias of DNA elements in the human and mouse genomes. *Nature*, 583(7818),
   699-710, 2020.
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
-- **PMID:** 32728248 | **PMC:** PMC7410830
+- **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~1,500
 - **Key findings:** Defined the ENCODE cCRE classification system with five groups:
-  - PLS: promoter-like signatures (high DNase + H3K4me3), 36,573 human elements
-  - pELS: proximal enhancer-like (<2kb from TSS, high DNase + H3K27ac), 52,998
-  - dELS: distal enhancer-like (>2kb from TSS, high DNase + H3K27ac), 544,491
-  - CTCF-only: high DNase + CTCF, low H3K4me3 and H3K27ac, 117,440
-  - DNase-H3K4me3: high DNase + H3K4me3, low H3K27ac, 175,033
+  - PLS: promoter-like signatures (high DNase + H3K4me3), 34,803 human elements
+  - pELS: proximal enhancer-like (<2kb from TSS, high DNase + H3K27ac), 141,830
+  - dELS: distal enhancer-like (>2kb from TSS, high DNase + H3K27ac), 667,599
+  - CTCF-only: high DNase + CTCF, low H3K4me3 and H3K27ac, 56,766
+  - DNase-H3K4me3: high DNase + H3K4me3, low H3K27ac, 25,537
 
   Each cCRE has cell-type-specific activity assignments based on signal levels across
   biosamples. The regulatory-elements skill uses this five-group classification as its
@@ -127,7 +127,7 @@ hundreds of kilobases. CRISPRi perturbation provides direct experimental evidenc
   framework for mapping gene regulation via cellular genetic screens. *Cell*, 176(1-2),
   377-390, 2019.
 - **DOI:** [10.1016/j.cell.2018.11.029](https://doi.org/10.1016/j.cell.2018.11.029)
-- **PMID:** 30612741 | **PMC:** PMC6435518
+- **PMID:** 30612741 | **PMC:** PMC6690346
 - **Citations:** ~700
 - **Key findings:** Applied CRISPRi to perturb 5,920 candidate enhancers in K562 cells,
   identifying 664 enhancer-gene pairs at single-element resolution. Key findings:

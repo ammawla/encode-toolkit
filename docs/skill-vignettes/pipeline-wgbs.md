@@ -4,13 +4,13 @@
 
 ## What This Skill Does
 
-Executes the ENCODE WGBS pipeline from raw FASTQ files to per-CpG methylation calls in bedMethyl format. The pipeline runs Trim Galore (bisulfite-aware trimming), Bismark (alignment), Picard (deduplication), and MethylDackel (extraction). Outputs are strand-merged CpG beta values with coverage annotations, ready for DMR analysis or aggregation.
+Runs a Nextflow WGBS workflow from raw paired-end FASTQ files to per-CpG methylation calls in the ENCODE bedMethyl layout. The workflow runs FastQC, Trim Galore (bisulfite-aware trimming), Bismark with Bowtie2 (alignment), `deduplicate_bismark` (deduplication), samtools (sort and index) and MethylDackel (M-bias and extraction). Outputs are strand-merged per-CpG methylation percentages with read coverage, ready for DMR analysis or aggregation. It is not ENCODE's own pipeline: ENCODE4 processes WGBS with gemBS, so the calls will not match ENCODE's processed files exactly.
 
 ## When to Use This
 
-- You have WGBS FASTQ files (from ENCODE or your own lab) and need per-CpG methylation calls.
-- You want ENCODE-standard processing with auditable provenance for every step.
-- You need to validate bisulfite conversion using lambda spike-in controls before trusting the data.
+- You have paired-end WGBS FASTQ files (from ENCODE or your own lab) and need per-CpG methylation calls.
+- You want processing to ENCODE's standards with auditable provenance for every step.
+- You need to check bisulfite conversion (lambda spike-in or the CHH proxy, done outside the workflow) before trusting the data.
 
 ## Example Session
 
@@ -18,7 +18,7 @@ Executes the ENCODE WGBS pipeline from raw FASTQ files to per-CpG methylation ca
 
 > "Run the ENCODE WGBS pipeline on two human pancreas samples I downloaded. Check bisulfite conversion quality and make sure coverage is sufficient for DMR calling."
 
-### Step 1: Download FASTQ Files
+### Step 1: Find and Download FASTQ Files
 
 ```
 encode_search_experiments(
@@ -27,13 +27,41 @@ encode_search_experiments(
 )
 ```
 
-Two experiments found. Download paired-end FASTQs for both.
+Four released experiments are found. Two are paired-end, which is what this workflow takes: ENCSR344YUA (body of pancreas, male, 54 years) and ENCSR996BJT (body of pancreas, male, 37 years). The other two, ENCSR781LIC and ENCSR405XVT, are single-end. List the FASTQs of each paired-end experiment:
+
+```
+encode_list_files(experiment_accession="ENCSR344YUA", file_format="fastq")
+```
+
+```json
+{
+  "files": [
+    {"accession": "ENCFF825LGU", "file_format": "fastq", "output_type": "reads", "file_size_human": "77.8 GB", "biological_replicates": [1], "status": "released"},
+    {"accession": "ENCFF306NRI", "file_format": "fastq", "output_type": "reads", "file_size_human": "76.5 GB", "biological_replicates": [1], "status": "released"}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
+```
+
+ENCSR996BJT has two more (ENCFF654DWV and ENCFF230TGB). Download all four:
 
 ```
 encode_download_files(
-    file_accessions=["ENCFF901ABC", "ENCFF902DEF", "ENCFF903GHI", "ENCFF904JKL"],
-    download_dir="/data/pancreas_wgbs", organize_by="experiment"
+    file_accessions=["ENCFF306NRI", "ENCFF825LGU", "ENCFF654DWV", "ENCFF230TGB"],
+    download_dir="/data/pancreas_wgbs"
 )
+```
+
+ENCODE names every FASTQ after its accession, with no `_R1`/`_R2`, so link each pair to `<sample>_R1.fastq.gz` / `<sample>_R2.fastq.gz` before the run. Which mate a file is comes from its record on encodeproject.org (`paired_end`, `paired_with`), which the MCP file tools do not return:
+
+```bash
+cd /data/pancreas_wgbs
+ln -s ENCFF306NRI.fastq.gz donor1_R1.fastq.gz   # ENCSR344YUA, paired_end 1
+ln -s ENCFF825LGU.fastq.gz donor1_R2.fastq.gz
+ln -s ENCFF654DWV.fastq.gz donor2_R1.fastq.gz   # ENCSR996BJT, paired_end 1
+ln -s ENCFF230TGB.fastq.gz donor2_R2.fastq.gz
 ```
 
 ### Step 2: Execute the Pipeline
@@ -48,50 +76,52 @@ nextflow run skills/pipeline-wgbs/scripts/main.nf \
     -resume
 ```
 
-ENCODE FASTQs are named by accession, so link each pair to `<sample>_R1.fastq.gz` / `<sample>_R2.fastq.gz` names before the run. `--genome_dir` is the folder made by `bismark_genome_preparation` (it also holds the FASTA). The workflow has no bisulfite conversion-rate stage: it does not align to lambda, so conversion QC is a separate, manual check (next step).
+`--genome_dir` is the folder made by `bismark_genome_preparation`, and it must hold exactly one `*.fa`, the genome MethylDackel reads; the workflow stops if it holds none or several. If the genome was prepared from one FASTA per chromosome, or a spike-in `.fa` sits next to it, pass the whole-genome FASTA with `--genome_fasta`. The workflow indexes the FASTA itself, so the folder can be read-only. It has no bisulfite conversion-rate stage: it does not align to lambda, so conversion QC is a separate, manual check (next step).
 
 ### Step 3: Check Bisulfite Conversion (Manual; Lambda Spike-in)
 
-This is not computed by the workflow. If the library carries a lambda spike-in, align the reads to a Bismark index of the lambda genome yourself and extract methylation there: since lambda DNA is unmethylated, all methylation calls on lambda represent conversion failures.
+This is not computed by the workflow. If the library carries a lambda spike-in, align the trimmed reads to a Bismark index of the lambda genome yourself and extract methylation there: since lambda DNA is unmethylated, all methylation calls on lambda represent conversion failures. The values below are illustrative.
 
 | Sample | Lambda CpG Methylation | Conversion Rate | Status |
 |--------|----------------------|-----------------|--------|
 | Pancreas Donor 1 | 0.3% | 99.7% | Pass |
-| Pancreas Donor 2 | 1.4% | 98.6% | Fail |
+| Pancreas Donor 2 | 1.4% | 98.6% | Warning |
 
-Donor 1 passes at 99.7% -- well above the 98% threshold. Donor 2 at 98.6% fails. At 1.4% false positive rate across ~28 million CpGs, that contaminates hundreds of thousands of sites. Donor 2 must be excluded or re-prepared.
+Donor 1 passes at 99.7% (pass is >=99%). Donor 2 at 98.6% is in the 98-99% warning band: at 1.4% false positives across ~28 million CpGs, hundreds of thousands of unmethylated sites read as methylated. Flag it, and leave it out of quantitative DMR calls unless it is re-prepared. Below 98% a library fails.
 
-If no lambda spike-in is available, check CHH context methylation as a proxy: the workflow writes it to `bismark/methylation/<sample>.CHH.bedMethyl.gz`. Somatic tissues should show CHH below 1%. Values above that indicate conversion problems (exception: neurons and ESCs have genuine non-CpG methylation at 2--5%).
+If no lambda spike-in is available, use CHH methylation as a proxy: the Bismark alignment report in `bismark/alignments/` gives "C methylated in CHH context", and the same number can be recomputed from the unfiltered `bismark/methylation/<sample>_CHH.bedGraph`. Somatic tissues should show CHH below 1%. Values above that indicate conversion problems (exception: neurons and ESCs have genuine non-CpG methylation at 2--5%).
 
 ### Step 4: Evaluate CpG Coverage for DMR Calling
 
-DMR analysis requires reliable per-CpG estimates, which demands sufficient read depth. The coverage figures come from `coverage/<sample>.coverage_stats.txt`, the mapping rate from the Bismark report in `bismark/alignments/`, and the duplication rate from `bismark/dedup_reports/`.
+DMR analysis requires reliable per-CpG estimates, which demands sufficient read depth. The coverage figures come from `coverage/<sample>.coverage_stats.txt`, the mapping rate from the Bismark report in `bismark/alignments/`, and the duplication rate from `bismark/dedup_reports/`. The values below are illustrative.
 
-| Metric | Donor 1 | ENCODE Threshold |
+| Metric | Donor 1 | Pass threshold |
 |--------|---------|-----------------|
-| Mean CpG coverage | 18.4x | >=10x for DMRs |
-| CpGs at >=5x | 89.2% | >=80% |
-| CpGs at >=10x | 74.6% | >=60% |
-| Mapping rate | 76.1% | >=70% |
+| Mean coverage of covered CpGs | 18.4x | >10x |
+| Covered CpGs at >=5x | 89.2% | >80% |
+| Covered CpGs at >=10x | 74.6% | reported; no fixed band |
+| Mapping rate | 76.1% | >70% |
 | Duplication rate | 22.3% | <30% |
 
-Donor 1 meets all ENCODE thresholds. The 18.4x mean coverage exceeds the 10x minimum for quantitative DMR analysis (Foox et al. 2021). Below 10x, beta values are too noisy for detecting small methylation differences.
+Donor 1 passes every threshold. The coverage percentages are of CpGs that received at least one read, not of all CpGs in the genome. The 18.4x mean coverage exceeds the 10x minimum for quantitative DMR analysis (Foox et al. 2021). Below 10x, beta values are too noisy for detecting small methylation differences.
 
-### Step 5: Review M-bias and Trim if Needed
-MethylDackel generates M-bias plots showing methylation by read position (`bismark/mbias/`, with the suggested bounds in `<sample>_mbias_report.txt`). End-repair artifacts inflate methylation at the 5' end of read 2. The workflow extracts without trimming, so if the plot shows a spike at positions 1--10, re-run the extraction by hand on the published BAM:
+### Step 5: Review M-bias and Re-extract if Needed
+
+MethylDackel writes M-bias plots showing methylation by read position (`bismark/mbias/`, with the suggested bounds in `<sample>_mbias_report.txt`). End-repair artifacts inflate methylation at the 5' end of read 2; the trimming step already removes its first 10 bases (`--clip_R2 10`), and extraction excludes no further positions. If the plots still show a spike there, re-run the extraction by hand on the published BAM:
 
 ```bash
-MethylDackel extract --mergeContext --nOT 0,0,10,0 --nOB 0,0,10,0 \
-    /ref/genome.fa results/bismark/alignments/donor1.sorted.bam
+MethylDackel extract --mergeContext --nOT 0,0,0,10 --nOB 0,0,10,0 \
+    --opref donor1_mbias_trimmed \
+    /ref/bismark_index/genome.fa results/bismark/alignments/donor1.sorted.bam
 ```
 
-`--nOT` and `--nOB` take four numbers: bases to ignore at the start of read 1, the end of read 1, the start of read 2 and the end of read 2, for the original top and bottom strands. `0,0,10,0` on both ignores the first 10 bp of read 2.
+`--nOT` and `--nOB` take four numbers: bases to ignore at the left and right of read 1's alignment, then at the left and right of read 2's alignment, in reference coordinates. On the original top strand read 2 aligns in reverse, so its 5' end is the fourth slot (`--nOT 0,0,0,10`); on the original bottom strand it aligns forward, so it is the third (`--nOB 0,0,10,0`). MethylDackel 0.6.1 can reject a bounds string that contains a 0 (seen on a macOS build): it prints "Invalid bounds string" to stderr, ignores the option and still exits 0. Check stderr for that message and confirm that the new bedGraph differs from the published one.
 
 ### Step 6: Log Provenance
 ```
 encode_log_derived_file(
-    file_path="/results/bismark/methylation/donor1.CpG.bedMethyl.gz",
-    source_accessions=["ENCSR491HHV", "ENCFF901ABC", "ENCFF902DEF"],
+    file_path="results/bismark/methylation/donor1.CpG.bedMethyl.gz",
+    source_accessions=["ENCSR344YUA", "ENCFF306NRI", "ENCFF825LGU"],
     description="CpG methylation calls, bisulfite conversion 99.7%, mean 18.4x coverage",
     file_type="bedMethyl",
     tool_used="Bismark 0.24.2 + MethylDackel 0.6.1",
@@ -102,7 +132,8 @@ encode_log_derived_file(
 ## Key Pitfalls
 
 - **Never skip conversion QC.** A library at 98% conversion introduces ~560,000 false methylation calls across the human genome. Always use lambda spike-in or CHH proxy.
-- **Do not mix RRBS and WGBS.** RRBS covers ~10% of CpGs near MspI sites. Use `--skip_dedup true` for RRBS since fragments share cut sites by design.
+- **Do not mix RRBS and WGBS.** RRBS covers ~10% of CpGs near MspI sites. This workflow is not set up for RRBS: `--skip_dedup true` skips deduplication, but the trimming is hardcoded for WGBS, so run RRBS trimming and alignment by hand (`references/01-qc-trimming.md`).
+- **Paired-end only.** The workflow takes read pairs; single-end WGBS experiments such as ENCSR781LIC need a different route.
 - **Always merge CpG strands.** Forward and reverse reads at a CpG dinucleotide measure the same site. Keep the workflow's default `--merge_context true` (MethylDackel `--mergeContext`) to avoid double-counting and halving apparent coverage.
 - **Coverage thresholds depend on the question.** 5x is adequate for binary calls (methylated vs. unmethylated). 10x is the minimum for quantitative DMR detection. 30x is needed for allele-specific methylation.
 

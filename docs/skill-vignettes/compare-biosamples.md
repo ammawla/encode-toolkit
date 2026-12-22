@@ -21,11 +21,11 @@ A scientist compares H3K27ac ChIP-seq between pancreas and liver tissue to ident
 Before committing to a comparison, check what exists for each tissue.
 
 ```
-encode_get_facets(organ="pancreas", assay_title="Histone ChIP-seq")
-encode_get_facets(organ="liver", assay_title="Histone ChIP-seq")
+encode_get_facets(organ="pancreas", assay_title="Histone ChIP-seq", organism="Homo sapiens", biosample_type="tissue")
+encode_get_facets(organ="liver", assay_title="Histone ChIP-seq", organism="Homo sapiens", biosample_type="tissue")
 ```
 
-Both organs have H3K27ac experiments on primary tissue with GRCh38 assembly. Pancreas has 3 released experiments; liver has 5. Sufficient for a cross-tissue comparison.
+The target facet lists H3K27ac for both organs: 12 experiments on pancreas tissue and 8 on liver tissue. The facets count every status; the Step 2 searches (released only) return 12 and 7, all with GRCh38 files. Sufficient for a cross-tissue comparison.
 
 ### Step 2: Search for Matched Experiments
 
@@ -42,31 +42,40 @@ encode_search_experiments(
 
 Select one experiment per tissue, matching on biosample type, life stage, and assembly:
 
-| Accession | Organ | Biosample | Life Stage | Lab | Audit |
-|---|---|---|---|---|---|
-| ENCSR831YAX | pancreas | pancreas tissue | adult | Ren, UCSD | WARNING: 1 |
-| ENCSR653DFZ | liver | liver tissue | adult | Snyder, Stanford | Clean |
+| Accession | Organ | Biosample | Life Stage | Replication | Lab | Audit |
+|---|---|---|---|---|---|---|
+| ENCSR612BWE | pancreas | pancreas tissue, male, 34 years | adult | unreplicated | Bing Ren, UCSD | WARNING: 6 |
+| ENCSR230IMS | liver | liver tissue, male, 31 years | adult | unreplicated | Bradley Bernstein, Broad | WARNING: 8 |
 
-Both are adult primary tissue, same assay and target. The lab difference is a known batch effect risk (Leek et al. 2010), but unavoidable here -- document it.
+Both are adult male tissue, same assay and target. The lab difference is a known batch effect risk (Leek et al. 2010), but unavoidable here -- document it.
 
 ### Step 3: Track and Check Compatibility
 
 ```
-encode_track_experiment(accession="ENCSR831YAX", notes="Cross-tissue H3K27ac - pancreas")
-encode_track_experiment(accession="ENCSR653DFZ", notes="Cross-tissue H3K27ac - liver")
+encode_track_experiment(accession="ENCSR612BWE", notes="Cross-tissue H3K27ac - pancreas")
+encode_track_experiment(accession="ENCSR230IMS", notes="Cross-tissue H3K27ac - liver")
 
-encode_compare_experiments(accession1="ENCSR831YAX", accession2="ENCSR653DFZ")
+encode_compare_experiments(accession1="ENCSR612BWE", accession2="ENCSR230IMS")
 ```
 
-The compatibility report returns verdict **COMPATIBLE (with warnings)**: organism, assembly, assay, target, and replication all match. Two mismatches are flagged -- biosample (pancreas vs liver) and lab (Ren vs Snyder). The biosample mismatch is the variable of interest, so that is expected. The lab mismatch is the real concern: for publication-grade analysis, include a second pair from matching labs, or verify via PCA that signal clusters by tissue rather than by lab.
+The compatibility report returns verdict `COMPATIBLE_WITH_CAVEATS`: organism, assembly (GRCh38 and hg19), assay, biosample type (tissue), and target all match. Two warnings are raised -- organ (pancreas vs liver) and lab (Bing Ren, UCSD vs Bradley Bernstein, Broad). The organ difference is the variable of interest, so that is expected. The lab difference is the real concern: for publication-grade analysis, include a second pair from matching labs, or verify via PCA that signal clusters by tissue rather than by lab.
 
 ### Step 4: Select Files, Download, and Compare
 
-Select IDR thresholded peaks (narrowPeak) from both experiments -- never mix IDR peaks from one tissue with pseudoreplicated peaks from another, as the stringency difference confounds biology.
+Histone ChIP-seq has no IDR thresholded peaks; its peak files are replicated peaks, or pseudoreplicated peaks when an experiment has a single replicate. Both experiments here are unreplicated, so use pseudoreplicated peaks (narrowPeak) for both -- never mix replicated peaks from one tissue with pseudoreplicated peaks from another, as the stringency difference confounds biology.
+
+```
+encode_list_files(
+    experiment_accession="ENCSR612BWE", file_format="bed",
+    output_type="pseudoreplicated peaks", assembly="GRCh38", preferred_default=True
+)
+```
+
+Each experiment returns two such bed files, one from its ENCODE3 processing and one from its ENCODE4 processing. Take the ENCODE4 file of each: ENCFF062NKK for pancreas (pipeline v1.5.1) and ENCFF805YRQ for liver (pipeline v1.7.0), and record the pipeline version difference.
 
 ```
 encode_download_files(
-    file_accessions=["ENCFF635JIA", "ENCFF912QLP"],
+    file_accessions=["ENCFF062NKK", "ENCFF805YRQ"],
     download_dir="/data/cross_tissue/h3k27ac", organize_by="experiment"
 )
 ```
@@ -90,7 +99,7 @@ Expected: enhancer peaks are predominantly tissue-specific (~95% not shared acro
 ```
 encode_log_derived_file(
     file_path="/data/cross_tissue/h3k27ac/pancreas_specific_h3k27ac.bed",
-    source_accessions=["ENCSR831YAX", "ENCSR653DFZ"],
+    source_accessions=["ENCSR612BWE", "ENCSR230IMS", "ENCFF062NKK", "ENCFF805YRQ"],
     description="Pancreas-specific H3K27ac peaks absent in liver",
     file_type="differential_peaks",
     tool_used="bedtools intersect v2.31.0",
@@ -101,9 +110,9 @@ encode_log_derived_file(
 ## Key Principles
 
 - **H3K27ac at enhancers is the best tissue discriminator.** If you can only compare one mark, start here (Heintzman et al. 2009, Roadmap 2015).
-- **Biosample mismatch is the signal, not a problem.** In cross-tissue comparisons, the compatibility tool will flag biosample differences -- that is expected and correct.
+- **Organ mismatch is the signal, not a problem.** In cross-tissue comparisons, the compatibility tool will flag the organ difference -- that is expected and correct.
 - **Lab mismatch is the noise.** When experiments come from different labs, verify that signal clusters by tissue (biology) not by lab (batch). Use CTCF or housekeeping promoters as batch-effect controls.
-- **Same file type across all tissues.** Never mix IDR thresholded peaks with pseudoreplicated peaks or different assemblies in a single comparison.
+- **Same file type across all tissues.** Use one peak output type and one assembly for every tissue: replicated peaks for Histone ChIP-seq (pseudoreplicated peaks for all when any tissue has a single replicate); IDR thresholded peaks for TF ChIP-seq and ATAC-seq.
 
 ## Related Skills
 

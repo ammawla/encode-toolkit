@@ -17,7 +17,7 @@ These marks create sharp, well-defined peaks suitable for **narrowPeak** format 
 
 ### Broad (Diffuse) Marks
 
-These marks spread across large genomic domains requiring **broadPeak** format (9 columns). They reflect chromatin states spanning entire gene bodies, repressed loci, or heterochromatin.
+These marks spread across large genomic domains, which a peak caller run in broad mode reports in **broadPeak** format (9 columns). They reflect chromatin states spanning entire gene bodies, repressed loci, or heterochromatin. ENCODE does not call them in broad mode (see below), so ENCODE files for these marks are narrowPeak.
 
 | Mark | Function | Typical Domain Width | Genomic Context |
 |------|----------|---------------------|-----------------|
@@ -36,6 +36,8 @@ Some marks can be called in either mode depending on the peak caller configurati
 
 ## MACS2 Parameters by Mark Type
 
+For calling peaks yourself:
+
 | Parameter | Narrow Marks | Broad Marks |
 |-----------|-------------|-------------|
 | `--broad` | No | **Yes** |
@@ -45,7 +47,7 @@ Some marks can be called in either mode depending on the peak caller configurati
 | `--keep-dup` | 1 (default) | 1 (default) |
 | Gap parameters | N/A | `--max-gap 500` typical |
 
-ENCODE pipeline default: MACS2 with `--broad` for H3K27me3, H3K9me3, H3K36me3; standard narrow mode for all others.
+The ENCODE histone ChIP-seq pipeline (chip-seq-pipeline2) calls every histone mark, H3K27me3, H3K9me3 and H3K36me3 included, with MACS2 in narrow mode (no `--broad`). IDR is enabled only for TF ChIP-seq, so histone peaks come as `bed narrowPeak` with output_type `replicated peaks` or `pseudoreplicated peaks`.
 
 ## Peak Merging Considerations
 
@@ -76,7 +78,7 @@ bedtools merge -i sorted_peaks.bed -d 1000 -c 4 -o count_distinct
 
 1. **Never merge narrow and broad formats together.** They represent different biological features at different scales.
 2. **broadPeak has 9 columns** (no summit column). narrowPeak has 10 columns (summit in column 10).
-3. **Check ENCODE output_type**: broad marks use `output_type="replicated peaks"` with `file_type="bed broadPeak"`, while narrow marks use `output_type="IDR thresholded peaks"`.
+3. **Check ENCODE output_type**: for all histone marks, broad ones included, request `output_type="replicated peaks"` (or `"pseudoreplicated peaks"` for single-replicate experiments); the file_type is `bed narrowPeak`. Do not filter histone data on `file_type="bed broadPeak"` or `output_type="IDR thresholded peaks"`: those filters return (almost) nothing. For broad marks, rebuild domains with the `-d` gap above.
 
 ## How to Identify the Correct Format
 
@@ -90,7 +92,7 @@ encode_list_files(
 )
 ```
 
-Look at the `file_type` field in the response:
+The response is `{"files": [...], "total": N, "has_more": ..., "next_offset": ...}`. Look at the `file_type` field of each record in `files`:
 - `bed narrowPeak` = narrow format (10 columns)
 - `bed broadPeak` = broad format (9 columns)
 

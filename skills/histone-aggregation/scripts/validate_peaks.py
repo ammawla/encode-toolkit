@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Validate narrowPeak/broadPeak files from ENCODE histone aggregation.
 
-Checks file format, coordinate validity, chromosome names, blacklist overlap,
-signal values, and reports summary statistics with warnings for suspicious patterns.
+Checks file format, coordinate validity, chromosome names, blacklist overlap, the score,
+strand, signalValue, pValue, qValue and (narrowPeak) summit columns, and reports summary
+statistics with warnings for suspicious patterns.
 
 Usage:
     python validate_peaks.py input.narrowPeak [--blacklist hg38-blacklist.v2.bed] [--format narrow|broad]
@@ -14,12 +15,14 @@ Plain and gzipped (.gz) inputs and blacklists are both accepted.
 
 import argparse
 import gzip
+import math
 import statistics
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 VALID_CHROMS = {f"chr{i}" for i in range(1, 23)} | {"chrX", "chrY", "chrM"}
+VALID_STRANDS = {"+", "-", "."}
 NARROW_COLS = 10
 BROAD_COLS = 9
 
@@ -98,6 +101,51 @@ def overlaps_blacklist(chrom, start, end, blacklist):
     return False
 
 
+def check_values(fields, peak_size, has_summit):
+    """Problems with columns 5-10 of a narrowPeak/broadPeak row, and the row's signalValue.
+
+    Score (col 5) is a non-negative integer; raw MACS2 output is not capped at 1000, so no upper
+    bound is enforced. Strand (col 6) is +, - or '.'. signalValue (col 7) is a finite, non-negative
+    number. pValue and qValue (cols 8-9) are finite -log10 values, or -1 when not assigned. The
+    narrowPeak summit (col 10) is an offset from the start that lies inside the peak, or -1.
+    """
+    problems = []
+    try:
+        score = int(fields[4])
+    except ValueError:
+        score = -1
+    if score < 0:
+        problems.append(f"invalid score '{fields[4]}' in column 5 (expected a non-negative integer)")
+    if fields[5] not in VALID_STRANDS:
+        problems.append(f"invalid strand '{fields[5]}' in column 6 (expected +, -, or .)")
+
+    values = {}
+    for col_idx, col_name in [(6, "signalValue"), (7, "pValue"), (8, "qValue")]:
+        try:
+            value = float(fields[col_idx])
+        except ValueError:
+            value = math.nan
+        values[col_name] = value
+        if not math.isfinite(value):
+            problems.append(f"invalid {col_name} '{fields[col_idx]}' in column {col_idx + 1}")
+        elif col_name == "signalValue" and value < 0:
+            problems.append(f"negative signalValue ({value})")
+        elif value < 0 and value != -1:
+            problems.append(f"negative {col_name} ({value}); only -1 (not assigned) is allowed below 0")
+
+    if has_summit:
+        try:
+            summit = int(fields[9])
+        except ValueError:
+            summit = None
+        if summit is None or not (summit == -1 or 0 <= summit < peak_size):
+            problems.append(
+                f"summit offset '{fields[9]}' in column 10 is neither -1 nor inside the {peak_size} bp peak"
+            )
+
+    return problems, values["signalValue"]
+
+
 def validate_peaks(input_path, blacklist_path, peak_format):
     expected_cols = NARROW_COLS if peak_format == "narrow" else BROAD_COLS
     format_name = "narrowPeak" if peak_format == "narrow" else "broadPeak"
@@ -108,8 +156,6 @@ def validate_peaks(input_path, blacklist_path, peak_format):
     chrom_counts = Counter()
     peak_sizes = []
     signal_values = []
-    p_values = []
-    q_values = []
     total_lines = 0
     # Every line excluded from the statistics below counts as malformed, so
     # total_lines == valid_peaks + bad_lines always holds.
@@ -150,8 +196,6 @@ def validate_peaks(input_path, blacklist_path, peak_format):
                     errors.append(
                         f"Line {line_num}: expected {expected_cols} columns ({format_name}), got {len(fields)}"
                     )
-                elif column_errors == MAX_COLUMN_ERRORS + 1:
-                    errors.append("... suppressing further column-count errors")
                 continue
 
             chrom = fields[0]
@@ -188,27 +232,18 @@ def validate_peaks(input_path, blacklist_path, peak_format):
                 bad_lines += 1
                 continue
 
-            # Col 7 = signalValue, Col 8 = pValue (-log10), Col 9 = qValue (-log10). They are
-            # checked before anything is counted: a row with an unusable value is malformed and
-            # stays out of every statistic.
-            scores = {}
-            for col_idx, col_name in [(6, "signalValue"), (7, "pValue"), (8, "qValue")]:
-                try:
-                    scores[col_name] = float(fields[col_idx])
-                except ValueError:
-                    errors.append(f"Line {line_num}: invalid {col_name} in column {col_idx + 1}")
-            if scores.get("signalValue", 0) < 0:
-                errors.append(f"Line {line_num}: negative signalValue ({scores['signalValue']})")
-            if len(scores) < 3 or scores["signalValue"] < 0:
+            # Columns 5-10 (5-9 for broadPeak) are checked before anything is counted: a row with
+            # an unusable value is malformed, is counted once, and stays out of every statistic.
+            peak_size = end - start
+            problems, signal_value = check_values(fields, peak_size, has_summit=peak_format == "narrow")
+            if problems:
+                errors.extend(f"Line {line_num}: {problem}" for problem in problems)
                 bad_lines += 1
                 continue
 
-            peak_size = end - start
             peak_sizes.append(peak_size)
             chrom_counts[chrom] += 1
-            signal_values.append(scores["signalValue"])
-            p_values.append(scores["pValue"])
-            q_values.append(scores["qValue"])
+            signal_values.append(signal_value)
 
             if chrom == "chrM":
                 chrm_peaks += 1
@@ -293,16 +328,24 @@ def validate_peaks(input_path, blacklist_path, peak_format):
         print(f"  ... and {dropped_warnings} more warning(s) suppressed", file=sys.stderr)
 
     # --- Errors ---
-    if errors:
-        print(f"\n--- Errors ({len(errors)}) ---", file=sys.stderr)
+    # Column-count errors past the first MAX_COLUMN_ERRORS are not listed, but they are counted.
+    suppressed_column_errors = max(column_errors - MAX_COLUMN_ERRORS, 0)
+    error_count = len(errors) + suppressed_column_errors
+    if error_count:
+        print(f"\n--- Errors ({error_count}) ---", file=sys.stderr)
         for e in errors[:50]:
             print(f"  {e}", file=sys.stderr)
         if len(errors) > 50:
             print(f"  ... and {len(errors) - 50} more errors", file=sys.stderr)
+        if suppressed_column_errors:
+            print(
+                f"  ... suppressing further column-count errors ({suppressed_column_errors} more)",
+                file=sys.stderr,
+            )
 
-    has_errors = len(errors) > 0
+    has_errors = error_count > 0
     if has_errors:
-        print(f"\nRESULT: FAIL — {len(errors)} error(s) found", file=sys.stderr)
+        print(f"\nRESULT: FAIL — {error_count} error(s) found", file=sys.stderr)
     else:
         print(f"\nRESULT: PASS — file is valid {format_name}")
 

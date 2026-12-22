@@ -5,7 +5,7 @@
 Protocol (MCP) specification, the ENCODE data portal API, and project documentation that inform
 server installation, configuration, and connectivity.
 
-The setup skill guides users through installing the ENCODE MCP server, configuring API credentials
+The setup skill guides users through installing the ENCODE Toolkit MCP server, configuring API credentials
 (optional, for unreleased data), verifying tool connectivity, and understanding the plugin's
 capabilities. Setup requires understanding three foundational resources: the MCP specification
 that defines server-client communication, the ENCODE portal API that the server wraps, and the

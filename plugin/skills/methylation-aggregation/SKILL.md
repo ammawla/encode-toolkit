@@ -33,11 +33,11 @@ DNA methylation is **fundamentally different** from histone marks and accessibil
 **However**, for identifying regulatory regions, we focus on **hypomethylated regions (HMRs)** — stretches of low methylation that mark active regulatory elements. HMRs can be treated more like peaks for union-style aggregation.
 
 ### Literature Support
-- **Roadmap Epigenomics** (Schultz et al. 2015, Nature, 2,900+ citations): Established that tissue-specific HMRs mark active regulatory elements; demonstrated per-CpG averaging across biological replicates as standard approach
+- **Roadmap Epigenomics** (Schultz et al. 2015, Nature, 2,900+ citations): WGBS of 18 human tissues; about 1.2 million tissue-specific DMRs, with hypomethylation at DMRs linked to tissue-specific functions; partially methylated domains in some tissues (notably pancreas)
 - **DMRcate** (Peters et al. 2021, Nucleic Acids Research, 65 citations): Method for calling differentially methylated regions from multiple WGBS samples; uses kernel smoothing across CpG sites
 - **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Integrated methylation data with histone marks and accessibility to define chromatin states
 - **ENCODE Blacklist** (Amemiya et al. 2019, Scientific Reports, 1,372 citations): Problematic genomic regions to filter. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
-- **Zhou et al. 2020** (Nature Genetics): Tissue-specific methylation patterns: ~80% of CpGs are constitutively methylated, ~10% constitutively unmethylated (CpG islands/promoters), ~10% tissue-variable
+- **Zhou et al. 2018** (Nature Genetics): Methylation loss at solo-WCGW CpGs in partially methylated domains occurs in almost all healthy tissues, increases with age and tracks cell divisions (a mitotic clock)
 - **Liu et al. 2024** (Briefings in Bioinformatics): Cross-platform comparison (NovaSeq vs DNBSEQ) showing WGBS is gold standard; coverage depth critically affects accuracy; platform differences exist in GC-rich regions
 - **Ortega-Recalde et al. 2021** (Methods in Molecular Biology): Demonstrated that even low-coverage WGBS can accurately estimate global methylation levels, with bootstrap methods to quantify uncertainty
 
@@ -106,6 +106,7 @@ For each experiment:
 ```
 encode_list_files(
     experiment_accession="ENCSR...",
+    file_format="bed",
     output_type="methylation state at CpG",
     assembly="GRCh38"
 )
@@ -117,6 +118,10 @@ chr  start  end  name  score  strand  thickStart  thickEnd  color  coverage  per
 ```
 - Column 10: read coverage at this CpG
 - Column 11: percent methylation (0-100)
+
+ENCODE lists two file types under this output type: `bed bed9+` (the ENCODE4 gemBS output,
+usually the `preferred_default` file; three extra columns after column 11) and `bed bedMethyl`
+(the ENCODE3 Bismark output, 11 columns). Columns 10 and 11 mean the same in both.
 
 Prefer `preferred_default=True` files:
 ```
@@ -196,7 +201,8 @@ awk -v M=2 '$1 >= M {print $2, $3, $4}' OFS="\t" > shared_cpgs.bed
 # Step 2: For each sample, extract methylation at shared CpGs
 for f in sample*.merged_strands.bedMethyl; do
     bedtools intersect -a shared_cpgs.bed -b "$f" -wa -wb | \
-    awk 'BEGIN{OFS="\t"} {print $1, $2, $3, $NF, $(NF-1)}' > "${f%.bedMethyl}.shared.txt"
+    awk 'BEGIN{OFS="\t"} {print $1, $2, $3, $14, $13}' > "${f%.bedMethyl}.shared.txt"
+    # $13/$14 are the sample's columns 10/11 (after the 3 columns of shared_cpgs.bed)
     # Columns: chr, start, end, percentMeth, coverage
 done
 ```
@@ -250,7 +256,7 @@ Track inter-individual variation to identify tissue-variable CpGs:
 ## Step 6: Identify Regulatory Methylation Features
 
 ### 6a. Hypomethylated Regions (HMRs)
-HMRs mark active regulatory elements. Identify runs of low methylation. The 30% threshold is a commonly used cutoff (Schultz et al. 2015 used similar ranges), but **the optimal threshold depends on your tissue and question** — some studies use 20%, others 40%. Consider visualizing the methylation distribution first to identify a natural breakpoint:
+HMRs mark active regulatory elements. Identify runs of low methylation. The 30% threshold is a commonly used cutoff (Stadler et al. 2011 found low-methylated regions average 30% methylation), but **the optimal threshold depends on your tissue and question** — some studies use 20%, others 40%. Consider visualizing the methylation distribution first to identify a natural breakpoint:
 ```bash
 # Find CpGs with average methylation < 30% (adjust threshold as needed)
 awk '$6 < 0.30' tissue_methylation_profile.bed > hypo_cpgs.bed
@@ -298,18 +304,36 @@ For HMRs/UMRs (region-level features), annotate by sample support:
 |-----------|----------|----------------|
 | **High** | Low methylation in >=50% of samples | Constitutive regulatory region |
 | **Supported** | Low methylation in 2+ samples | Likely regulatory, some variation |
-| **Variable** | High variance across samples | Cell-type heterogeneity or individual variation |
+| **Variable** | Low methylation in fewer than 2 samples | Cell-type heterogeneity or individual variation |
+
+Column 4 of `tissue_HMRs.bed` is a CpG count, not a sample count, so support has to be
+counted from the per-sample files:
 
 ```bash
-# Annotate HMRs with sample support
-# Intersect each HMR with per-sample hypomethylated CpGs to count support
-awk -v N=4 '{
-    # Using n_samples from the aggregation
-    if ($4 >= N*0.5) conf="HIGH";
-    else if ($4 >= 2) conf="SUPPORTED";
-    else conf="VARIABLE";
-    print $0"\t"conf"\t"$4"/"N
-}' tissue_HMRs.bed > tissue_HMRs.annotated.bed
+# Per-sample hypomethylated CpGs (column 4 of the .shared.txt files is percent methylation;
+# use the same cutoff as Step 6a)
+for f in sample*.merged_strands.shared.txt; do
+    awk 'BEGIN{OFS="\t"} $4 < 30 {print $1, $2, $3}' "$f" > "${f%.shared.txt}.hypo.bed"
+done
+
+# Add one column per sample: hypomethylated CpGs of that sample inside each HMR
+cp tissue_HMRs.bed hmr_support.bed
+for f in sample*.merged_strands.hypo.bed; do
+    bedtools intersect -a tissue_HMRs.bed -b "$f" -c | cut -f5 | paste hmr_support.bed - > hmr_support.tmp
+    mv hmr_support.tmp hmr_support.bed
+done
+
+# Count the samples with at least one hypomethylated CpG in the HMR
+N=$(ls sample*.merged_strands.hypo.bed | wc -l | tr -d ' ')
+awk -v N="$N" 'BEGIN{OFS="\t"} {
+    n_support = 0
+    for (i = 5; i <= NF; i++) if ($i > 0) n_support++
+    if (n_support >= N*0.5) conf = "HIGH"
+    else if (n_support >= 2) conf = "SUPPORTED"
+    else conf = "VARIABLE"
+    print $1, $2, $3, $4, n_support, conf, n_support"/"N
+}' hmr_support.bed > tissue_HMRs.annotated.bed
+# Columns: chr, start, end, n_hypomethylated_CpGs, n_support, confidence, n_support/N
 ```
 
 For the per-CpG profile, annotate by coverage confidence:
@@ -413,10 +437,10 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR765JPC", "assay_title": "WGBS", "organ": "liver", "biosample_summary": "liver tissue male adult (54 years)", "status": "released"},
-    {"accession": "ENCSR832HMR", "assay_title": "WGBS", "organ": "brain", "biosample_summary": "brain tissue female adult (53 years)", "status": "released"}
+    {"accession": "ENCSR713WYJ", "assay_title": "WGBS", "biosample_summary": "Homo sapiens liver tissue male child (3 years)", "status": "released"},
+    {"accession": "ENCSR781LIC", "assay_title": "WGBS", "biosample_summary": "Homo sapiens pancreas tissue male adult (34 years)", "status": "released"}
   ],
-  "total": 147,
+  "total": 127,
   "limit": 50,
   "offset": 0,
   "has_more": true,
@@ -424,25 +448,30 @@ Expected output:
 }
 ```
 
-**Interpretation**: 147 WGBS experiments available. Select tissues with ≥2 replicates for reliable per-CpG averaging.
+**Interpretation**: 127 released human WGBS experiments. Most tissue WGBS experiments are unreplicated (one donor each), so the replicates for per-CpG averaging come from several experiments on the same tissue; select tissues with ≥2 such experiments.
 
-### Step 2: List methylation bedGraph files
+### Step 2: List methylation bed files
 
 ```
-encode_list_files(experiment_accession="ENCSR765JPC", file_format="bed", output_type="methylation state at CpG", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR713WYJ", file_format="bed", output_type="methylation state at CpG", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (file fields abridged):
 ```json
-[
-  {"accession": "ENCFF123BED", "output_type": "methylation state at CpG", "file_format": "bed", "file_type": "bed bedMethyl", "assembly": "GRCh38", "file_size": 256901120, "file_size_human": "245.0 MB", "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF416CUZ", "output_type": "methylation state at CpG", "file_format": "bed", "file_type": "bed bed9+", "output_category": "quantification", "assembly": "GRCh38", "file_size": 761624804, "file_size_human": "726.3 MB", "preferred_default": true, "status": "released"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### Step 3: Download methylation files
 
 ```
-encode_download_files(file_accessions=["ENCFF123BED", "ENCFF456MET", "ENCFF789CPG"], download_dir="/data/wgbs")
+encode_download_files(file_accessions=["ENCFF416CUZ", "ENCFF080TDH"], download_dir="/data/wgbs")
 ```
 
 ### Step 4: Per-CpG weighted averaging across replicates
@@ -455,7 +484,8 @@ For each tissue:
 ### Step 5: Identify tissue-invariant ICRs
 
 ```bash
-# H19/IGF2 ICR: chr11:2,016,000-2,022,000
+# imprinted_icrs.bed must be in GRCh38. Example: the H19/IGF2 ICR lies ~2-4 kb upstream
+# of the H19 TSS, approx. chr11:1,999,800-2,004,000 (GRCh38). LiftOver hg19 ICR lists first.
 bedtools intersect -a merged_methylation.bed -b imprinted_icrs.bed -wa -wb | \
   awk '{sum+=$4; n++} END {print sum/n}'
 ```
@@ -475,53 +505,56 @@ bedtools intersect -a merged_methylation.bed -b imprinted_icrs.bed -wa -wb | \
 encode_get_facets(assay_title="WGBS", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (one facet shown, top terms; facet counts cover every status, 194 experiments of which 127 are released):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 32},
-    {"term": "liver", "count": 18},
-    {"term": "heart", "count": 12},
-    {"term": "lung", "count": 10},
-    {"term": "blood", "count": 8},
-    {"term": "kidney", "count": 6}
+    {"term": "brain", "count": 24},
+    {"term": "embryo", "count": 22},
+    {"term": "blood", "count": 17},
+    {"term": "bodily fluid", "count": 17},
+    {"term": "endocrine gland", "count": 16},
+    {"term": "exocrine gland", "count": 15}
   ]
 }
 ```
 
 ### 2. Check experiment quality before aggregation
 ```
-encode_get_experiment(accession="ENCSR765JPC")
+encode_get_experiment(accession="ENCSR713WYJ")
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR765JPC",
+  "accession": "ENCSR713WYJ",
   "assay_title": "WGBS",
-  "biosample_summary": "liver tissue male adult (54 years)",
+  "biosample_summary": "Homo sapiens liver tissue male child (3 years)",
   "assembly": ["GRCh38"],
-  "bio_replicate_count": 2,
+  "bio_replicate_count": 1,
   "status": "released",
   "audit_error_count": 0,
-  "audit_warning_count": 0
+  "audit_warning_count": 0,
+  "audit_internal_action_count": 1
 }
 ```
 
 ### 3. Track aggregated experiments
 ```
-encode_track_experiment(accession="ENCSR765JPC", notes="Liver WGBS for cross-tissue methylation atlas")
+encode_track_experiment(accession="ENCSR713WYJ", notes="Liver WGBS for cross-tissue methylation atlas")
 ```
 
-Expected output:
+Expected output (the ENCODE3 software list is abridged; it has 16 entries):
 ```json
 {
-  "tracking": {"accession": "ENCSR765JPC", "action": "tracked"},
+  "tracking": {"accession": "ENCSR713WYJ", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSM1058027"}],
   "publications_found": 0,
   "publications": [],
-  "pipelines_found": 1,
+  "pipelines_found": 2,
   "pipelines": [
-    {"title": "WGBS paired-end pipeline", "version": "1.1.6", "software": [{"name": "bismark", "version": "0.22.3"}], "status": "released"}
+    {"title": "ENCODE4 v1.1.7 GRCh38", "version": "1.1.7", "software": [{"name": "gemBS", "version": "3.5.1"}, {"name": "bedToBigBed", "version": "377"}, {"name": "bsseq", "version": "1.22.0"}, {"name": "xsv", "version": "0.13.0"}, {"name": "bedGraphToBigWig", "version": "377"}], "status": "released"},
+    {"title": "ENCODE3 GRCh38", "version": "", "software": [{"name": "Bismark", "version": "0.15.0"}, {"name": "Bowtie", "version": "1.0.1"}, {"name": "Samtools", "version": "1.2"}], "status": "archived"}
   ]
 }
 ```

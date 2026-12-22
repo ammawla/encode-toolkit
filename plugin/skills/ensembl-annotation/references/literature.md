@@ -188,11 +188,12 @@
   programmatic data access. Key endpoints include: /vep/{species}/region
   (batch variant effect prediction), /overlap/region/{species}/{region}
   (features overlapping a genomic region), /lookup/id/{id} (gene/transcript
-  metadata by Ensembl ID), /sequence/region/{species}/{region} (genomic
-  sequence retrieval), and /regulatory/species/{species}/id/{id} (regulatory
-  feature details). The API supports JSON and XML response formats with rate
-  limiting at 15 requests/second for anonymous users and 55/second with
-  registered API keys. For large-scale annotation tasks (>1,000 variants), the
+  metadata by Ensembl ID), and /sequence/region/{species}/{region} (genomic
+  sequence retrieval). The /regulatory/species/{species}/id/{id} lookup is no
+  longer served (404 in release 116); query regulatory features with
+  /overlap/region instead. The API supports JSON and XML response formats
+  and is rate limited to 55,000 requests per hour (about 15 per second), as
+  the x-ratelimit response headers report. For large-scale annotation tasks (>1,000 variants), the
   paper recommends batch VEP submission via POST request or local VEP
   installation with cached databases. The REST API enables real-time Ensembl
   queries without requiring local database installation, making it the

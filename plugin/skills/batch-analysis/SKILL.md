@@ -13,14 +13,14 @@ description: "Guide for multi-experiment batch operations: QC screening, batch d
 - User wants a summary report or comparison table across many experiments
 - Example queries: "QC all H3K27ac experiments in liver", "compare quality across 10 ChIP-seq datasets", "batch download and summarize my experiment collection"
 
-Help the user perform systematic batch operations across multiple ENCODE experiments. When working with 5 or more experiments -- common in cross-tissue comparisons, multi-mark epigenomic profiling, or large-scale data collection -- individual experiment-by-experiment workflows become impractical and error-prone. This skill covers batch discovery, quality screening, download management, pairwise comparison, and report generation using the ENCODE MCP tools.
+Help the user perform systematic batch operations across multiple ENCODE experiments. When working with 5 or more experiments -- common in cross-tissue comparisons, multi-mark epigenomic profiling, or large-scale data collection -- individual experiment-by-experiment workflows become impractical and error-prone. This skill covers batch discovery, quality screening, download management, pairwise comparison, and report generation using the ENCODE Toolkit tools.
 
 ## Literature Foundation
 
 | Reference | Journal | Key Contribution | DOI | Citations |
 |-----------|---------|-----------------|-----|-----------|
 | ENCODE Project Consortium (2020) | Nature | Expanded encyclopedia of 926,535 candidate cis-regulatory elements across 1,698 cell types; framework for large-scale integrative analysis | [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4) | ~2,000 |
-| Hitz et al. (2023) | Nucleic Acids Research | The ENCODE Uniform Processing Pipelines: standardized processing enables large-scale batch comparisons | [10.1093/nar/gkac1067](https://doi.org/10.1093/nar/gkac1067) | ~50 |
+| Hitz et al. (2023) | bioRxiv (preprint) | The ENCODE Uniform Analysis Pipelines: standardized processing enables large-scale batch comparisons | [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623) | ~100 |
 | Landt et al. (2012) | Genome Research | ChIP-seq guidelines of ENCODE/modENCODE: QC metrics (FRiP, NSC, RSC, NRF) for batch quality assessment | [10.1101/gr.136184.111](https://doi.org/10.1101/gr.136184.111) | ~4,000 |
 | Leek et al. (2010) | Nature Reviews Genetics | Tackling batch effects: detection via PCA, correction via ComBat/SVA; essential for multi-lab analyses | [10.1038/nrg2825](https://doi.org/10.1038/nrg2825) | ~1,200 |
 | Amemiya et al. (2019) | Scientific Reports | ENCODE Blacklist: artifact regions to exclude across all experiments in batch analyses | [10.1038/s41598-019-45839-z](https://doi.org/10.1038/s41598-019-45839-z) | ~1,372 |
@@ -75,7 +75,8 @@ Key fields to extract:
 - Audit level (ERROR, NOT_COMPLIANT, WARNING)
 - Assembly
 - Date released
-- Pipeline version
+
+`encode_get_experiment` does not return the processing pipeline version. `encode_track_experiment` with `fetch_pipelines=True` (Part 3a) returns it in the `pipelines` field of its result.
 
 ### 1c. Quality Screening Criteria
 
@@ -100,6 +101,8 @@ Apply the ENCODE quality standards (Landt et al. 2012) to filter experiments:
 | NSC < 1.05 | Flag | Low signal-to-noise |
 | RSC < 0.8 | Flag | Low relative strand correlation |
 
+The MCP tools do not return FRiP, NRF, NSC or RSC values. Read them from the quality metrics on the experiment's page at encodeproject.org; the audit counts from `encode_get_experiment` flag experiments whose metrics fall below ENCODE's thresholds.
+
 **Quality tiers for batch analysis**:
 
 | Tier | Criteria | Use Case |
@@ -122,6 +125,8 @@ Group experiments by:
     - Library prep method
 ```
 
+Lab and date released come from `encode_get_experiment`; pipeline version comes from `encode_track_experiment` (see 1b). No MCP tool returns sequencing platform or library prep method. Read them from the experiment's replicate, library and file objects on the ENCODE portal.
+
 If all experiments of one condition come from one lab and all experiments of another condition come from a different lab, the design is confounded. This cannot be corrected computationally (Leek et al. 2010). Document this limitation.
 
 ## Part 2: Batch Download
@@ -139,11 +144,12 @@ encode_batch_download(
     output_type="fold change over control",
     assembly="GRCh38",
     download_dir="/data/encode_batch/",
-    preferred_default=True,
     dry_run=True,
     limit=100
 )
 ```
+
+Leave `preferred_default` out when you ask for "fold change over control". On ENCODE, the Histone ChIP-seq bigWigs flagged preferred_default are the "signal p-value" tracks (5,451 GRCh38 files, against 2 fold-change files), so `preferred_default=True` with this output_type finds almost nothing. Without it the search returns every fold-change track: one per replicate (plus one for the pooled replicates in replicated experiments), and a second set for experiments ENCODE reprocessed (for example, 2017 and 2020 analyses). `encode_list_files` shows `biological_replicates` and `date_created` for each file. For the tracks ENCODE recommends, ask for `output_type="signal p-value"` with `preferred_default=True`.
 
 The dry run returns:
 - Number of files that would be downloaded
@@ -173,7 +179,6 @@ encode_batch_download(
     assembly="GRCh38",
     download_dir="/data/encode_batch/",
     organize_by="experiment",
-    preferred_default=True,
     verify_md5=True,
     dry_run=False,
     limit=100
@@ -198,11 +203,13 @@ encode_batch_download(
 encode_batch_download(
     ...,
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
     download_dir="/data/encode_batch/peaks/",
     dry_run=False
 )
 ```
+
+Histone ChIP-seq has no "IDR thresholded peaks" on ENCODE; those exist for TF ChIP-seq, ATAC-seq and DNase-seq. Experiments with two or more replicates have "replicated peaks"; single-replicate experiments have only "pseudoreplicated peaks". Do not fetch those with a second `encode_batch_download` call with `output_type="pseudoreplicated peaks"`: it has no replication filter, so it also returns the pseudoreplicated peaks of the replicated experiments, and often more than one file per experiment from separate processing runs; `preferred_default=True` does not remove them. Those experiments would be counted twice in a merge. Instead, list the files with `encode_search_files(output_type="pseudoreplicated peaks", ...)`, keep only files whose `experiment_accession` has `replication_type` "unreplicated" in `encode_search_experiments`, pick one file per experiment, and download those by accession with `encode_download_files`. For human pancreas H3K27ac (GRCh38 bed), ENCODE has 5 replicated peaks files from 3 replicated experiments and 26 pseudoreplicated peaks files across 13 experiments, 10 of them unreplicated; 10 of the 26 files belong to the 3 replicated experiments.
 
 ### 2d. Handling Download Failures
 
@@ -212,12 +219,18 @@ For large batches, some downloads may fail due to network issues or temporary se
 Strategy for failures:
 1. Note failed file accessions from download results
 2. Wait 5 minutes (transient server issues)
-3. Retry failed files individually:
+3. Retry failed files individually, with the same download_dir and
+   organize_by as the batch call that failed (e.g. "/data/encode_batch/peaks/"
+   for the peak download in 2c):
     encode_download_files(
         file_accessions=["ENCFF_failed_1", "ENCFF_failed_2"],
         download_dir="/data/encode_batch/",
+        organize_by="experiment",
         verify_md5=True
     )
+   encode_download_files defaults to organize_by="flat", while
+   encode_batch_download defaults to "experiment"; without organize_by the
+   retried files land outside their ENCSR... subfolders.
 4. If retry fails, check ENCODE portal status
 ```
 
@@ -276,7 +289,8 @@ Build compatibility matrix:
 - **Target match**: Must be identical for same-mark comparisons
 - **Biosample compatibility**: Expected to differ in cross-tissue designs; unexpected differences flagged
 - **Lab concordance**: Different labs flagged for potential batch effects
-- **Pipeline version**: Different versions flagged; consider re-processing
+
+`encode_compare_experiments` does not compare pipeline versions. Check them yourself from the `pipelines` output of `encode_track_experiment` (3a); if versions differ, consider re-processing.
 
 ### 3c. Identifying and Documenting Batch Effects
 
@@ -407,18 +421,18 @@ encode_link_reference(
 
 # Link to GEO datasets
 encode_link_reference(
-    experiment_accession="ENCSR...",
+    experiment_accession="ENCSR596PFU",
     reference_type="geo_accession",
-    reference_id="GSE118412",
-    description="Companion GEO dataset with additional replicates"
+    reference_id="GSE101231",
+    description="GEO series listed in this experiment's ENCODE dbxrefs"
 )
 
 # Link to bioRxiv preprints
 encode_link_reference(
     experiment_accession="ENCSR...",
     reference_type="preprint_doi",
-    reference_id="10.1101/2024.01.15.575000",
-    description="Preprint using this data for pancreatic islet analysis"
+    reference_id="10.1101/2023.04.04.535623",
+    description="ENCODE Uniform Analysis Pipelines preprint (Hitz et al.) describing how this experiment was processed"
 )
 ```
 
@@ -458,7 +472,7 @@ Step 5: Report
 
 ## Common Pitfalls
 
-1. **API rate limits**: The ENCODE API allows approximately 10 requests per second. When iterating over large experiment lists (50+), add 100-200ms delays between requests to avoid rate limiting. Batch tools like `encode_batch_download` handle rate limiting internally, but custom loops over `encode_get_experiment` or `encode_list_files` require manual throttling. If you receive HTTP 429 errors, pause for 30 seconds before retrying.
+1. **API rate limits**: ENCODE limits programmatic use to 10 GET requests per second. The MCP server's client spaces every request it makes, from any tool (including loops over `encode_get_experiment` or `encode_list_files`), to at most 10 per second, and retries HTTP 429, 502, 503 and 504 responses three times with 1, 2 and 4 second backoff. Throttle only your own scripts that call the ENCODE REST API directly. A loop over 50+ experiments takes at least one request per experiment (`encode_get_experiment` makes two), so expect it to take several seconds or more.
 
 2. **Mixed assemblies in batch**: Before any batch operation, verify that ALL experiments use the same genome assembly. It is common for older ENCODE experiments to only have hg19 data while newer experiments have GRCh38. Mixing assemblies in a batch analysis produces meaningless results. Filter by `assembly="GRCh38"` when listing files, and verify at the experiment level. If you must include hg19-only experiments, perform liftOver before integration, but document the limitation.
 
@@ -511,10 +525,10 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR001ABC", "biosample_summary": "liver tissue male adult (54 years)", "audit_error_count": 0, "audit_warning_count": 1},
-    {"accession": "ENCSR002DEF", "biosample_summary": "brain tissue female adult (53 years)", "audit_error_count": 1, "audit_warning_count": 0}
+    {"accession": "ENCSR864OOO", "biosample_summary": "Homo sapiens right lobe of liver tissue female adult (41 years)", "audit_error_count": 0, "audit_warning_count": 8},
+    {"accession": "ENCSR954JMZ", "biosample_summary": "Homo sapiens upper lobe of right lung tissue male adult (60 years)", "audit_error_count": 0, "audit_warning_count": 8}
   ],
-  "total": 156,
+  "total": 458,
   "limit": 10,
   "offset": 0,
   "has_more": true,
@@ -526,7 +540,7 @@ Expected output:
 
 ```
 encode_track_experiment(
-  accession="ENCSR001ABC",
+  accession="ENCSR864OOO",
   notes="Liver H3K27ac — passed QC (0 errors)"
 )
 ```
@@ -554,20 +568,20 @@ Expected output:
 ### 1. Batch QC check across experiments
 
 ```
-encode_get_experiment(accession="ENCSR001ABC")
+encode_get_experiment(accession="ENCSR864OOO")
 ```
 
 Expected output:
 ```json
 {
-  "accession": "ENCSR001ABC",
+  "accession": "ENCSR864OOO",
   "assay_title": "Histone ChIP-seq",
-  "target": "H3K27ac-human",
+  "target": "H3K27ac",
   "status": "released",
   "audit_error_count": 0,
   "audit_not_compliant_count": 0,
-  "audit_warning_count": 1,
-  "bio_replicate_count": 2
+  "audit_warning_count": 8,
+  "bio_replicate_count": 1
 }
 ```
 

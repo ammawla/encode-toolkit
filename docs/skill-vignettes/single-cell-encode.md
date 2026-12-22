@@ -17,37 +17,39 @@ Finds and works with ENCODE single-cell and single-nucleus data (scRNA-seq, scAT
 
 ### Scientist's Request
 
-> "I want to find single-cell RNA-seq and ATAC-seq data for human brain in ENCODE. I need to integrate across studies and eventually overlay cell-type peaks onto bulk H3K27ac data."
+> "I want to find single-cell RNA-seq and ATAC-seq data for human heart in ENCODE. I need to integrate across studies and eventually overlay cell-type peaks onto bulk H3K27ac data."
 
 ### Step 1: Survey Single-Cell Availability
 
-Check what single-cell data exists for brain before committing to a search strategy.
+Check what single-cell data exists for heart before committing to a search strategy.
 
 ```
-encode_get_facets(assay_title="scRNA-seq", organ="brain")
-encode_get_facets(assay_title="snATAC-seq", organ="brain")
+encode_get_facets(assay_title="snRNA-seq", organ="heart")
+encode_get_facets(assay_title="snATAC-seq", organ="heart")
 ```
 
-This reveals whether ENCODE has brain single-cell data, which biosample types are represented (tissue vs. organoid vs. primary cell), and which labs contributed.
+This reveals which biosample types are represented (tissue vs. organoid vs. primary cell), which life stages, and which labs contributed. ENCODE's human single-cell data are mostly single-nucleus assays: it has only 7 released human scRNA-seq experiments (none from heart), against 136 released snRNA-seq and 319 released snATAC-seq experiments, and heart has the most of both (75 snRNA-seq, 101 snATAC-seq).
 
 ### Step 2: Search for Experiments
 
 ```
-encode_search_experiments(assay_title="scRNA-seq", organ="brain", biosample_type="tissue", status="released", limit=50)
-encode_search_experiments(assay_title="snATAC-seq", organ="brain", biosample_type="tissue", status="released", limit=50)
+encode_search_experiments(assay_title="snRNA-seq", organ="heart", biosample_type="tissue", status="released", limit=50)
+encode_search_experiments(assay_title="snATAC-seq", organ="heart", biosample_type="tissue", status="released", limit=50)
 ```
 
-If results are sparse, broaden: `encode_search_experiments(search_term="single cell RNA", organ="brain", limit=50)`. Record the platform for each experiment (10X Chromium v2/v3, Smart-seq2, Drop-seq) -- platform determines detection rates, coverage bias, and integration difficulty.
+If results are sparse, broaden: `encode_search_experiments(search_term="single cell RNA", organ="heart", limit=50)`. Record the platform for each experiment (10X Chromium v2/v3, Smart-seq2, Drop-seq) -- platform determines detection rates, coverage bias, and integration difficulty.
 
 ### Step 3: Understand ENCODE Single-Cell File Structure
 
-For a scRNA-seq experiment, list the processed outputs:
+For an snRNA-seq experiment, list the processed outputs:
 
 ```
-encode_list_files(experiment_accession="ENCSR...", assembly="GRCh38", preferred_default=True)
+encode_list_files(experiment_accession="ENCSR...", assembly="GRCh38")
 ```
 
-ENCODE provides several file tiers for scRNA-seq: raw FASTQs with cell barcodes and UMIs, gene quantification matrices (TSV), filtered feature-barcode matrices (post-QC), and h5ad files when available. For scATAC-seq, the critical file is the **fragment file** (TSV with cell-barcode assignments) -- this is the primary input for ArchR and Signac, not per-cell peak calls.
+Do not add `preferred_default=True`: for droplet experiments it keeps only the `... of all reads` matrices and drops the `... of unique reads` matrices and the h5ad files. The reply is an object with the file records under `files`, plus `total`, `has_more` and `next_offset`.
+
+ENCODE provides several file tiers for single-cell RNA data: raw FASTQs with cell barcodes and UMIs, sparse gene count matrices as tar archives (`sparse gene count matrix of unique reads` is cell-filtered; the `unfiltered ...` variant keeps every barcode), and h5ad files in a few experiments. snRNA-seq experiments have no TSV gene quantifications; the TSV `gene quantifications` files belong to Wold lab scRNA-seq experiments and are per-library RSEM output, not genes x cells matrices. For snATAC-seq, the critical file is the **fragment file** (`output_type="fragments"`, a tar archive; a `file_format="bed"` filter does not return it) -- this is the primary input for ArchR and Signac, not per-cell peak calls. ENCODE does not distribute barcode-to-cell-type assignments; derive cell labels yourself.
 
 scATAC-seq data is extremely sparse (~2-5% non-zero entries in the peak-cell matrix). This motivates gene activity scoring and pseudo-bulk aggregation rather than per-peak single-cell analysis.
 
@@ -56,7 +58,7 @@ scATAC-seq data is extremely sparse (~2-5% non-zero entries in the peak-cell mat
 Track passing experiments and note platform details:
 
 ```
-encode_track_experiment(accession="ENCSR...", notes="scRNA-seq, brain cortex, 10X Chromium v3")
+encode_track_experiment(accession="ENCSR...", notes="snRNA-seq, heart left ventricle, [platform]")
 ```
 
 Before combining datasets, check for detection-rate mismatches. 10X Chromium detects 1,500-4,000 genes per cell; Smart-seq2 detects 4,000-8,000. If rates differ more than 2x between studies, batch effects will dominate biological signal. Cross-study scRNA-seq comparisons show that only ~1-2% of heterogeneity-driving genes replicate across independent studies of the same tissue (Mawla & Huising 2019). Clusters that align with study of origin rather than cell type indicate failed integration.
@@ -76,19 +78,19 @@ After integration, evaluate with kBET (batch mixing), iLISI (integration quality
 This is where ENCODE's single-cell data becomes most powerful -- connecting cell-type resolution to the deep bulk catalog.
 
 ```
-encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", organ="brain", biosample_type="tissue", limit=50)
-encode_search_files(output_type="candidate Cis-Regulatory Elements", assembly="GRCh38", organ="brain")
+encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", organ="heart", biosample_type="tissue", limit=50)
+encode_search_files(output_type="candidate Cis-Regulatory Elements", assembly="GRCh38", organ="heart")
 ```
 
-Aggregate scATAC-seq data into pseudo-bulk peaks per cell type (using ArchR or Signac), then intersect with bulk H3K27ac peaks. A bulk H3K27ac peak overlapping a neuron-specific scATAC-seq peak is likely a neuron-specific active enhancer. Regions accessible in astrocytes but not neurons point to glial regulatory elements invisible in bulk.
+Aggregate snATAC-seq data into pseudo-bulk peaks per cell type (using ArchR or Signac), then intersect with bulk H3K27ac peaks. A bulk H3K27ac peak overlapping a cardiomyocyte-specific snATAC-seq peak is likely a cardiomyocyte-specific active enhancer. Regions accessible in fibroblasts or endothelial cells but not cardiomyocytes point to non-myocyte regulatory elements that are diluted in bulk.
 
 ### Step 7: Log Provenance
 
 ```
 encode_log_derived_file(
-    file_path="/data/brain_sc/integrated_atlas.h5ad",
+    file_path="/data/heart_sc/integrated_atlas.h5ad",
     source_accessions=["ENCSR...", "ENCSR...", "ENCSR..."],
-    description="Integrated scRNA-seq + scATAC-seq atlas, human brain cortex, Harmony batch correction",
+    description="Integrated snRNA-seq + snATAC-seq atlas, human heart left ventricle, Harmony batch correction",
     file_type="integrated_atlas", tool_used="Scanpy 1.10 + Harmony + ArchR 1.0.3",
     parameters="HVGs=3000; harmony_key=study; resolution=0.8; blacklist=hg38-blacklist.v2.bed")
 ```

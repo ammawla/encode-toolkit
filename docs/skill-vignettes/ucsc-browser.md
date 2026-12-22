@@ -37,29 +37,36 @@ curl -s "https://api.genome.ucsc.edu/getData/sequence?genome=hg38;chrom=chr11;st
 Check what candidate regulatory elements ENCODE has cataloged in this region:
 
 ```bash
-curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=encodeCcreCombined;chrom=chr11;start=2150000;end=2200000;jsonOutputArrays=1"
+curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=encodeCcreCombined;chrom=chr11;start=2150000;end=2200000"
 ```
 
-Results show 12 cCREs in the region:
+Each row comes back as an object with named fields (`name`, `encodeLabel`, `zScore`, ...). The response lists 35 V3 cCREs overlapping the window: 28 dELS, 3 DNase-H3K4me3, 2 pELS and 2 CTCF-only, and no PLS. A selection (coordinates are `chromStart`-`chromEnd`, 0-based):
 
 | cCRE Accession | Class | Position | Z-Score |
 |---|---|---|---|
-| EH38E2174831 | PLS | chr11:2,159,779-2,160,117 | 4.82 |
-| EH38E2174835 | dELS | chr11:2,170,432-2,170,891 | 3.41 |
-| EH38E2174839 | pELS | chr11:2,181,102-2,181,544 | 5.17 |
-| EH38E2174842 | CTCF-only | chr11:2,191,220-2,191,588 | 2.93 |
+| EH38E1515122 | dELS | chr11:2151464-2151786 | 4.66 |
+| EH38E1515129 | pELS | chr11:2159052-2159204 | 2.04 |
+| EH38E1515133 | DNase-H3K4me3 | chr11:2166208-2166504 | 2.99 |
+| EH38E1515140 | pELS | chr11:2172030-2172264 | 2.07 |
+| EH38E1515150 | CTCF-only | chr11:2186769-2187044 | 3.68 |
 
-The PLS element near 2,160 kb marks the INS promoter. The high-scoring pELS at 2,181 kb is a proximal enhancer candidate worth investigating further.
+INS is on the minus strand with its TSS at chr11:2,161,209, and no V3 cCRE covers its promoter; the nearest element, the pELS EH38E1515129, lies just past the 3' end of the gene. The pELS EH38E1515140 sits about 200 bp upstream of the TH TSS (chr11:2,171,815). The ENCODE4 registry is a separate track, `cCREregistry`, and it does cover the INS gene:
+
+```bash
+curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=cCREregistry;chrom=chr11;start=2159000;end=2162000"
+```
+
+It returns five V4 cCREs over INS (field `cCRE_class`): four "Proximal enhancer" elements (EH38E2939921, EH38E2939922, EH38E2939923, EH38E2939925) and one "Promoter" element, EH38E2939924 at chr11:2160701-2161027.
 
 ### Step 3: Check TF Binding Across ENCODE Biosamples
 
-Which transcription factors bind at the enhancer candidate?
+Which transcription factors bind over the INS gene and promoter?
 
 ```bash
-curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=TFrPeakClusters;chrom=chr11;start=2181000;end=2182000;jsonOutputArrays=1"
+curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=TFrPeakClusters;chrom=chr11;start=2159000;end=2162000"
 ```
 
-The TF rPeak clusters show binding by PDX1 (ubiquity 0.12), NKX2-2 (0.08), FOXA2 (0.31), and CTCF (0.87). The low ubiquity for PDX1 and NKX2-2 indicates islet-specific binding -- consistent with the INS locus biology. The `exp` field in each cluster links back to specific ENCODE experiments that can be retrieved with `encode_get_experiment`.
+The window holds six TF rPeak clusters: ZFX (ubiquity `1/6`, C4-2B), ZNF316 (`1/2`, K562), KLF1 (`1/2`, HEK293), and ZNF600, GLIS2 and GLIS1 (`1/1` each, HEK293). `ubiquity` is an `n/m` string: the number of experiments with this rPeak over the number of experiments for that factor. Every cluster here comes from one experiment in a cell line, and no islet transcription factor (for example PDX1) appears in the window, so the track says little about islet-specific binding at INS. The `cCRE` field holds V4 accessions (EH38E2939922, EH38E2939923, ...) that match the `cCREregistry` track from Step 2, and the `exp` field (for example ENCSR200JYP, ZNF316 TF ChIP-seq in K562) links back to the ENCODE experiment, which `encode_get_experiment` retrieves.
 
 ### Step 4: Set Up a Track Hub for ENCODE bigWig Files
 
@@ -69,26 +76,28 @@ To visualize ENCODE signal tracks alongside UCSC annotations, create a track hub
 encode_search_files(
     file_format="bigWig", output_type="fold change over control",
     assay_title="Histone ChIP-seq", target="H3K27ac",
-    organ="pancreas", assembly="GRCh38", preferred_default=True
+    organ="pancreas", assembly="GRCh38"
 )
 ```
+
+Leave out `preferred_default=True` here: for these histone experiments the preferred default bigWig is the "signal p-value" track, so that filter returns no fold-change files. Some experiments also list two fold-change files per replicate from different pipeline runs; use the one in the experiment's default analysis.
 
 Then create `hub.txt`, `genomes.txt`, and `trackDb.txt` on a public server or cloud bucket:
 
 ```
 # trackDb.txt -- one stanza per ENCODE bigWig track
 track pancreas_h3k27ac_1
-bigDataUrl https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bigWig
+bigDataUrl https://www.encodeproject.org/files/ENCFF641QSU/@@download/ENCFF641QSU.bigWig
 shortLabel H3K27ac Panc D1
-longLabel H3K27ac pancreas donor 1 fold change over control (ENCSR831YAX)
+longLabel H3K27ac pancreas donor 1 fold change over control (ENCSR612BWE)
 type bigWig
 visibility full
 color 255,165,0
 
 track pancreas_h3k27ac_2
-bigDataUrl https://www.encodeproject.org/files/ENCFF388RZD/@@download/ENCFF388RZD.bigWig
+bigDataUrl https://www.encodeproject.org/files/ENCFF907EJV/@@download/ENCFF907EJV.bigWig
 shortLabel H3K27ac Panc D2
-longLabel H3K27ac pancreas donor 2 fold change over control (ENCSR976DGM)
+longLabel H3K27ac pancreas donor 2 fold change over control (ENCSR402HFW)
 type bigWig
 visibility full
 color 255,165,0

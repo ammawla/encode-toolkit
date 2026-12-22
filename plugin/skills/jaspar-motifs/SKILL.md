@@ -19,8 +19,8 @@ ENCODE TF ChIP-seq experiments identify where a transcription factor binds in th
 
 ### What JASPAR Provides
 
-- **900+ curated TF binding profiles** across 7 taxonomic groups
-- **Position Frequency Matrices (PFMs)**, Position Weight Matrices (PWMs), and sequence logos
+- **2,600+ curated TF binding profiles** in the CORE collection (latest version of each; about 1,000 vertebrate) across 11 taxonomic groups (JASPAR 2026)
+- **Position Frequency Matrices (PFMs)** (PWMs are computed from them) and sequence logos
 - **Multiple profile versions** reflecting binding mode diversity
 - **Quality scores** (based on validation evidence)
 - **Taxonomic classification** and TF structural class annotation
@@ -37,7 +37,7 @@ ENCODE TF ChIP-seq experiments identify where a transcription factor binds in th
 
 ## Key Literature
 
-- **Castro-Mondragon et al. 2022** "JASPAR 2022: the 9th release of the open-access database of transcription factor binding profiles" (Nucleic Acids Research, ~1,400 citations). The current JASPAR release with 1,956 profiles across 7 taxonomic groups, including unvalidated (UNVALIDATED collection) profiles. Introduced TFBSTools integration and improved REST API. [DOI: 10.1093/nar/gkab1113](https://doi.org/10.1093/nar/gkab1113)
+- **Castro-Mondragon et al. 2022** "JASPAR 2022: the 9th release of the open-access database of transcription factor binding profiles" (Nucleic Acids Research, ~1,400 citations). The 2022 release (JASPAR 2024 and JASPAR 2026 have followed) with 1,956 profiles across 7 taxonomic groups, including unvalidated (UNVALIDATED collection) profiles. Introduced TFBSTools integration and improved REST API. [DOI: 10.1093/nar/gkab1113](https://doi.org/10.1093/nar/gkab1113)
 - **Sandelin et al. 2004** "JASPAR: an open-access database for eukaryotic transcription factor binding profiles" (Nucleic Acids Research, ~2,000 citations). The founding JASPAR publication establishing the curated, open-access model for TF binding profiles. [DOI: 10.1093/nar/gkh012](https://doi.org/10.1093/nar/gkh012)
 - **Grant et al. 2011** "FIMO: scanning for occurrences of a given motif" (Bioinformatics, ~2,500 citations). FIMO (Find Individual Motif Occurrences) — the standard tool for scanning sequences with PWMs. Part of the MEME Suite. [DOI: 10.1093/bioinformatics/btr064](https://doi.org/10.1093/bioinformatics/btr064)
 - **Heinz et al. 2010** "Simple combinations of lineage-determining transcription factors prime cis-regulatory elements required for macrophage and B cell identities" (Molecular Cell, ~5,000 citations). Introduced HOMER motif analysis — the most widely used tool for de novo and known motif enrichment in ChIP-seq peaks. [DOI: 10.1016/j.molcel.2010.05.004](https://doi.org/10.1016/j.molcel.2010.05.004)
@@ -56,7 +56,7 @@ ENCODE TF ChIP-seq experiments identify where a transcription factor binds in th
 
 ## JASPAR REST API Reference
 
-**Base URL**: `https://jaspar.genereg.net/api/v1/`
+**Base URL**: `https://jaspar.elixir.no/api/v1/` (the old host `jaspar.genereg.net` redirects here)
 
 No authentication required. Responses are JSON.
 
@@ -67,11 +67,12 @@ No authentication required. Responses are JSON.
 | `/matrix/` | List/search all profiles | `name`, `collection`, `tax_group`, `tf_class` |
 | `/matrix/{id}/` | Get specific profile | Matrix ID (e.g., MA0139.1) |
 | `/matrix/{id}/?format=pfm` | Get PFM (counts) | — |
-| `/matrix/{id}/?format=pwm` | Get PWM (log-odds) | — |
 | `/matrix/{id}/?format=jaspar` | Get JASPAR format | — |
 | `/matrix/{id}/?format=meme` | Get MEME format | Ready for FIMO scanning |
 | `/taxon/` | List taxonomic groups | — |
 | `/tfclass/` | List TF structural classes | — |
+
+The API serves counts (PFMs), not log-odds matrices; there is no `format=pwm`. Compute the PWM locally from the `pfm` field of the JSON response (see Step 5).
 
 ### Common Matrix IDs for ENCODE TFs
 
@@ -83,7 +84,7 @@ No authentication required. Responses are JSON.
 | FOXA1 | MA0148.4 | Forkhead | Pioneer factor |
 | FOXA2 | MA0047.3 | Forkhead | Liver, pancreas |
 | HNF4A | MA0114.4 | Nuclear receptor | Hepatocyte-enriched |
-| NRF1 | MA0506.2 | bZIP | Mitochondrial regulation |
+| NRF1 | MA0506.1 | NRF (uncharacterized class) | Mitochondrial regulation; MA0506.2/.3 are mouse Nrf1 profiles |
 | REST (NRSF) | MA0138.2 | C2H2 zinc finger | Neuronal gene repressor |
 | MYC | MA0147.3 | bHLH | Oncogene, E-box binding |
 | JUN (AP-1) | MA0488.1 | bZIP | Immediate early response |
@@ -125,7 +126,7 @@ import requests
 
 def get_jaspar_matrix(tf_name, tax_group="vertebrates", collection="CORE"):
     """Get JASPAR matrix for a TF."""
-    url = "https://jaspar.genereg.net/api/v1/matrix/"
+    url = "https://jaspar.elixir.no/api/v1/matrix/"
     params = {
         "name": tf_name,
         "tax_group": tax_group,
@@ -148,7 +149,7 @@ print(f"ID: {ctcf_profile['matrix_id']}, Version: {ctcf_profile['version']}")
 ```python
 def get_pfm(matrix_id):
     """Get Position Frequency Matrix from JASPAR."""
-    url = f"https://jaspar.genereg.net/api/v1/matrix/{matrix_id}/"
+    url = f"https://jaspar.elixir.no/api/v1/matrix/{matrix_id}/"
     params = {"format": "json"}
     response = requests.get(url, params=params)
     data = response.json()
@@ -167,7 +168,7 @@ for base in ["A", "C", "G", "T"]:
 ```python
 def get_meme_format(matrix_id):
     """Get motif in MEME format for use with FIMO."""
-    url = f"https://jaspar.genereg.net/api/v1/matrix/{matrix_id}/"
+    url = f"https://jaspar.elixir.no/api/v1/matrix/{matrix_id}/"
     params = {"format": "meme"}
     response = requests.get(url, params=params)
     return response.text
@@ -271,6 +272,25 @@ When a variant falls within an ENCODE TF ChIP-seq peak, check whether it disrupt
 
 ### Motif Disruption Analysis
 
+`score_sequence()` needs a log-odds PWM. JASPAR returns counts, so convert the `pfm` from `get_pfm()` first (pseudocount 0.8 spread over a uniform background, as in TFBSTools):
+
+```python
+import math
+
+def pfm_to_pwm(pfm, pseudocount=0.8, bg=0.25):
+    """Convert a JASPAR PFM (counts) to a log2-odds PWM."""
+    length = len(pfm["A"])
+    pwm = {base: [] for base in "ACGT"}
+    for i in range(length):
+        n = sum(pfm[base][i] for base in "ACGT")
+        for base in "ACGT":
+            prob = (pfm[base][i] + pseudocount * bg) / (n + pseudocount)
+            pwm[base].append(math.log2(prob / bg))
+    return pwm
+
+pwm = pfm_to_pwm(get_pfm("MA0139.1"))
+```
+
 ```python
 import numpy as np
 
@@ -299,20 +319,23 @@ def variant_motif_impact(ref_seq, alt_seq, pwm):
 ### Using motifbreakR (R Package)
 
 ```r
-library(motifbreakR)
+library(motifbreakR)  # also attaches MotifDb
 library(BSgenome.Hsapiens.UCSC.hg38)
+library(SNPlocs.Hsapiens.dbSNP155.GRCh38)
 
 # Define variant
 variant <- snps.from.rsid(
     rsid = "rs7903146",
-    dbSNP = SNPlocs.Hsapiens.dbSNP155.GRCh38
+    dbSNP = SNPlocs.Hsapiens.dbSNP155.GRCh38,
+    search.genome = BSgenome.Hsapiens.UCSC.hg38
 )
 
-# Scan against JASPAR motifs
+# Scan against JASPAR 2022 motifs only (MotifDb itself holds every source)
+jaspar_pwms <- subset(MotifDb, dataSource == "jaspar2022")
 results <- motifbreakR(
     snpList = variant,
     filterp = TRUE,
-    pwmList = MotifDb,
+    pwmList = jaspar_pwms,
     threshold = 1e-4,
     method = "log",
     bkg = c(A=0.25, C=0.25, G=0.25, T=0.25),
@@ -344,8 +367,9 @@ TF cooperativity often requires specific motif spacing:
 
 ```bash
 # Find GATA and TAL1 motifs in co-occupied peaks
-fimo --thresh 1e-4 gata_motif.meme cooccupied_peaks.fa > gata_hits.tsv
-fimo --thresh 1e-4 tal1_motif.meme cooccupied_peaks.fa > tal1_hits.tsv
+# --text sends TSV to stdout; without it FIMO writes to (and overwrites) fimo_out/
+fimo --text --thresh 1e-4 gata_motif.meme cooccupied_peaks.fa > gata_hits.tsv
+fimo --text --thresh 1e-4 tal1_motif.meme cooccupied_peaks.fa > tal1_hits.tsv
 
 # Analyze spacing between GATA and TAL1 motifs in same peaks
 # Characteristic spacing indicates cooperative binding
@@ -367,7 +391,7 @@ fimo --thresh 1e-4 tal1_motif.meme cooccupied_peaks.fa > tal1_hits.tsv
 | TF ChIP-seq Target | Unexpected Enriched Motif | JASPAR ID | p-value | Interpretation |
 |-------------------|-------------------------|----------|---------|---------------|
 | HNF4A in liver | FOXA2 | MA0047.3 | 1e-78 | Known co-binding at liver enhancers |
-| GATA1 in K562 | TAL1 | MA0140.2 | 1e-234 | Erythroid TF complex |
+| GATA1 in K562 | GATA1::TAL1 (composite) | MA0140.2 | 1e-234 | Erythroid TF complex |
 | TP53 | SP1 | MA0079.5 | 1e-12 | Co-regulation at GC-rich promoters |
 
 ## Pitfalls & Edge Cases
@@ -390,13 +414,13 @@ fimo --thresh 1e-4 tal1_motif.meme cooccupied_peaks.fa > tal1_hits.tsv
 encode_search_experiments(assay_title="Histone ChIP-seq", organ="liver", target="H3K27ac", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (1 of 9 results shown; fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR100LIV", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "liver"}
+    {"accession": "ENCSR981UJA", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "Homo sapiens right lobe of liver tissue female adult (53 years)"}
   ],
-  "total": 6,
+  "total": 9,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -407,21 +431,29 @@ Expected output:
 ### Step 2: Download enhancer peak files
 
 ```
-encode_list_files(experiment_accession="ENCSR100LIV", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR981UJA", file_format="bed", output_type="replicated peaks", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of files; fields abridged):
+Histone ChIP-seq has no IDR thresholded peaks (those exist for TF ChIP-seq, ATAC-seq and DNase-seq); use "replicated peaks", or "pseudoreplicated peaks" for a single-replicate experiment.
+
+Expected output (an object with the files and pagination; file fields abridged):
 ```json
-[
-  {"accession": "ENCFF150ENH", "output_type": "IDR thresholded peaks", "file_format": "bed", "file_type": "bed narrowPeak", "assembly": "GRCh38", "file_size": 1153434, "file_size_human": "1.1 MB", "preferred_default": true}
-]
+{
+  "files": [
+    {"accession": "ENCFF230MQN", "output_type": "replicated peaks", "file_format": "bed", "file_type": "bed narrowPeak", "assembly": "GRCh38", "file_size": 2504843, "file_size_human": "2.4 MB", "status": "released", "preferred_default": false},
+    {"accession": "ENCFF475YWE", "output_type": "replicated peaks", "file_format": "bed", "file_type": "bed narrowPeak", "assembly": "GRCh38", "file_size": 2944766, "file_size_human": "2.8 MB", "status": "released", "preferred_default": true}
+  ],
+  "total": 2,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### Step 3: Query JASPAR for liver-relevant TF motifs
 
-Using JASPAR REST API (via skill guidance):
+JASPAR has no tissue filter, so choose the liver TFs by name or matrix ID (list below) and query each one:
 ```
-GET https://jaspar.elixir.no/api/v2/matrix/?tax_id=9606&collection=CORE&profile_class=liver
+GET https://jaspar.elixir.no/api/v1/matrix/?tax_id=9606&collection=CORE&name=HNF4A
 ```
 
 Key liver TFs and their JASPAR matrix IDs:
@@ -433,10 +465,10 @@ Key liver TFs and their JASPAR matrix IDs:
 
 ```bash
 # Extract sequences under peaks
-bedtools getfasta -fi GRCh38.fa -bed ENCFF150ENH.bed -fo enhancer_seqs.fa
+bedtools getfasta -fi GRCh38.fa -bed ENCFF475YWE.bed.gz -fo enhancer_seqs.fa
 
 # Scan with MEME/FIMO using JASPAR motifs
-fimo --thresh 1e-4 JASPAR_liver_motifs.meme enhancer_seqs.fa > motif_hits.tsv
+fimo --text --thresh 1e-4 JASPAR_liver_motifs.meme enhancer_seqs.fa > motif_hits.tsv
 ```
 
 **Interpretation**: If HNF4A motifs are enriched 5× over background in liver enhancers, this confirms HNF4A as a key driver. Unexpected motifs (e.g., TP53) may suggest stress response enhancers.
@@ -447,13 +479,13 @@ fimo --thresh 1e-4 JASPAR_liver_motifs.meme enhancer_seqs.fa > motif_hits.tsv
 encode_search_experiments(assay_title="TF ChIP-seq", organ="liver", target="HNF4A", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (1 of 5 results shown; the others are HepG2 and a second liver donor; fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR200HNF", "assay_title": "TF ChIP-seq", "target": "HNF4A", "biosample_summary": "liver"}
+    {"accession": "ENCSR601OGE", "assay_title": "TF ChIP-seq", "target": "HNF4A", "biosample_summary": "Homo sapiens with nonobstructive coronary artery disease; liver tissue male adult (32 years)"}
   ],
-  "total": 3,
+  "total": 5,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -476,54 +508,70 @@ Expected output:
 encode_get_facets(assay_title="TF ChIP-seq", organ="liver", organism="Homo sapiens")
 ```
 
-Expected output (top-level keys are ENCODE facet field names):
+Expected output (top-level keys are ENCODE facet field names; abridged to the top `target.label` terms; counts include revoked experiments and HepG2, which is most of the 888):
 ```json
 {
   "target.label": [
-    {"term": "HNF4A", "count": 3},
-    {"term": "CEBPA", "count": 2},
-    {"term": "FOXA2", "count": 2},
-    {"term": "RXRA", "count": 2},
-    {"term": "TP53", "count": 1}
-  ]
+    {"term": "CTCF", "count": 11},
+    {"term": "RAD21", "count": 7},
+    {"term": "FOXA1", "count": 6},
+    {"term": "JUND", "count": 6},
+    {"term": "POLR2A", "count": 6},
+    {"term": "FOXA2", "count": 5},
+    {"term": "HNF4A", "count": 5}
+  ],
+  "truncated_facets": {
+    "target.label": {"shown": 50, "total_terms": 732}
+  }
 }
 ```
 
 ### 2. Compare predicted vs. observed TF binding
 ```
-encode_compare_experiments(accession1="ENCSR100LIV", accession2="ENCSR200HNF")
+encode_compare_experiments(accession1="ENCSR981UJA", accession2="ENCSR601OGE")
 ```
 
 Expected output (both experiments must be tracked first; differences surface as prose strings in `warnings` / `issues`):
 ```json
 {
-  "experiment_1": {"accession": "ENCSR100LIV", "assay": "Histone ChIP-seq", "biosample": "liver tissue male adult (54 years)"},
-  "experiment_2": {"accession": "ENCSR200HNF", "assay": "TF ChIP-seq", "biosample": "liver tissue male adult (54 years)"},
+  "experiment_1": {"accession": "ENCSR981UJA", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens right lobe of liver tissue female adult (53 years)"},
+  "experiment_2": {"accession": "ENCSR601OGE", "assay": "TF ChIP-seq", "biosample": "Homo sapiens with nonobstructive coronary artery disease; liver tissue male adult (32 years)"},
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
-  "compatible_aspects": ["Same organism: Homo sapiens", "Same assembly: GRCh38", "Same organ: liver"],
+  "compatible_aspects": [
+    "Same organism: Homo sapiens",
+    "Same assembly: GRCh38, hg19",
+    "Same biosample type: tissue"
+  ],
   "issues": [],
   "warnings": [
     "Different assay types: Histone ChIP-seq vs TF ChIP-seq. Multi-omic integration may be needed.",
-    "Different targets: H3K27ac vs HNF4A."
+    "Different organs/tissues: liver, endocrine gland, exocrine gland vs exocrine gland, endocrine gland, liver.",
+    "Different targets: H3K27ac vs HNF4A.",
+    "Different labs: Bradley Bernstein, Broad vs Richard Myers, HAIB. Batch effects possible."
   ]
 }
 ```
 
+The organ warning comes from the comparison, not the samples: both experiments list the same three organ terms in different orders, and the tool compares the lists in order. The two experiments come from different donors, so an overlap between H3K27ac and HNF4A peaks also carries donor differences.
+
 ### 3. Track motif analysis experiments
 ```
-encode_track_experiment(accession="ENCSR100LIV", notes="Liver H3K27ac for JASPAR motif scanning - HNF4A/CEBPA/FOXA2")
+encode_track_experiment(accession="ENCSR981UJA", notes="Liver H3K27ac for JASPAR motif scanning - HNF4A/CEBPA/FOXA2")
 ```
 
-Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`):
+Expected output (abridged: author list, abstract and software lists cut, 1 of 3 pipelines shown; the other two are the archived "ENCODE3 GRCh38" and "ENCODE3 hg19" analyses; `notes` is stored, not echoed — read it back with `encode_list_tracked`):
 ```json
 {
-  "tracking": {"accession": "ENCSR100LIV", "action": "tracked"},
-  "publications_found": 0,
-  "publications": [],
-  "pipelines_found": 1,
+  "tracking": {"accession": "ENCSR981UJA", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE96504"}],
+  "publications_found": 1,
+  "publications": [
+    {"pmid": "32728046", "doi": "10.1038/s41467-020-14743-w", "title": "An integrative ENCODE resource for cancer genomics", "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ...", "journal": "Nature Communications", "year": "2020", "abstract": "ENCODE comprises thousands of functional genomics datasets, ..."}
+  ],
+  "pipelines_found": 3,
   "pipelines": [
-    {"title": "Histone ChIP-seq 2 (unreplicated)", "version": "1.7.1", "software": [{"name": "bowtie2", "version": "2.3.4.3"}], "status": "released"}
+    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"}
   ]
 }
 ```

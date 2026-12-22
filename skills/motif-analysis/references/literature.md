@@ -142,7 +142,7 @@ regulatory sequence analysis.
   open-access database of transcription factor binding profiles. Nucleic Acids
   Research, 42(D1):D142-D147, 2014.
 - **DOI:** [10.1093/nar/gkt997](https://doi.org/10.1093/nar/gkt997)
-- **PMID:** 24194598 | **PMC:** PMC3965078
+- **PMID:** 24194598 | **PMC:** PMC3965086
 - **Citations:** ~1,500
 - **Key findings:** JASPAR 2014 introduced 205 new curated TF binding profiles, expanding
   the vertebrate collection by 135% over JASPAR 2010 to reach 205 vertebrate profiles.
@@ -242,7 +242,7 @@ regulatory sequence analysis.
 - **Citation:** Stormo GD. Modeling the specificity of protein-DNA interactions.
   Quantitative Biology, 1(2):115-130, 2013.
 - **DOI:** [10.1007/s40484-013-0012-4](https://doi.org/10.1007/s40484-013-0012-4)
-- **PMID:** 25093161 | **PMC:** PMC4119722
+- **PMID:** 25045190 | **PMC:** PMC4101922
 - **Citations:** ~400
 - **Key findings:** Comprehensive theoretical review of computational approaches to model
   TF-DNA binding specificity, ranging from simple consensus sequences through position

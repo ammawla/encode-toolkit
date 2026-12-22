@@ -4,85 +4,96 @@
 
 ## What This Skill Does
 
-Guides cross-study single-cell RNA-seq meta-analysis -- combining datasets from multiple labs and platforms into a unified cell atlas with batch correction, label transfer, and reproducibility assessment. Follows the Mawla et al. 2019 framework for detection-limit-aware interpretation and cross-study marker validation.
+Guides cross-study single-cell RNA-seq meta-analysis -- combining datasets from multiple donors, labs and platforms into a unified cell atlas with batch correction, label transfer, and reproducibility assessment. Follows the Mawla & Huising 2019 framework for detection-limit-aware interpretation and cross-study marker validation.
 
 ## When to Use This
 
 - You need to answer "what cell types exist in my tissue and what genes define them?" using data from multiple studies.
-- You are building a tissue-level cell atlas by integrating scRNA-seq across donors, labs, and platforms.
+- You are building a tissue-level cell atlas by integrating single-cell or single-nucleus RNA-seq across donors, labs, and platforms.
 - You want to assess which marker genes are reproducible across independent datasets versus study-specific artifacts.
 
 ## Example Session
 
-A researcher integrates three human pancreatic islet scRNA-seq studies to build a reproducible cell type atlas and identify high-confidence marker genes.
+A researcher builds a human pancreas cell atlas from the single-nucleus RNA-seq donors on ENCODE, as the ENCODE component of a meta-analysis with published islet studies.
 
-### Step 1: Find and Quality-Gate scRNA-seq Experiments
+### Step 1: Find and Quality-Gate Single-Cell Experiments
 
-```
-encode_search_experiments(assay_title="scRNA-seq", organ="pancreas", limit=100)
-```
-
-| Study | Accession | Platform | Cells | Lab | Genes/cell | Mito % |
-|---|---|---|---|---|---|---|
-| A | ENCSR241VNQ | 10x Chromium v3 | 8,412 | Ren, UCSD | 3,200 | 6.2% |
-| B | ENCSR579GTO | 10x Chromium v2 | 5,837 | Snyder, Stanford | 2,100 | 8.1% |
-| C | ENCSR918KLF | Smart-seq2 | 1,204 | Gingeras, CSHL | 6,400 | 4.3% |
-
-Three labs, three platforms, fourteen donors. All pass QC: no ERROR audits, genes/cell above threshold (>1,000 droplet / >3,000 plate), mito% < 20%, mapping rate > 80%. Smart-seq2 (Study C) has higher genes/cell but lower throughput -- integration must correct for platform-specific detection rates.
+ENCODE has no pancreas experiments under `scRNA-seq`; its pancreas single-cell data is single-nucleus:
 
 ```
-encode_track_experiment(accession="ENCSR241VNQ", notes="scRNA meta-analysis, pancreas")
-encode_track_experiment(accession="ENCSR579GTO", notes="scRNA meta-analysis, pancreas")
-encode_track_experiment(accession="ENCSR918KLF", notes="scRNA meta-analysis, pancreas")
+encode_search_experiments(assay_title="snRNA-seq", organ="pancreas", limit=100)
+encode_get_experiment(accession="ENCSR478FQR")
 ```
 
-### Step 2: Download Gene Quantifications
+| Donor | Accession | Nuclei (est.) | Median genes/nucleus | Median UMI/nucleus | Uniquely mapped |
+|---|---|---|---|---|---|
+| male, 26 y | ENCSR261BXB | 16,861 | 1,296 | 2,038 | 77.75% |
+| female, 47 y | ENCSR478FQR | 5,748 | 1,547 | 3,546 | 81.21% |
+| female, 16 y | ENCSR281NBH | 7,117 | 1,758 | 3,348 | 81.91% |
+| female, 59 y | ENCSR472RRP | 12,431 | 1,651 | 3,387 | 90.06% |
+| female, 41 y | ENCSR445LCA | 16,891 | 1,505 | 2,585 | 88.01% |
+| female, 61 y | ENCSR684KYI | 8,071 | 2,229 | 4,195 | 90.15% |
+
+Six donors, one lab (Michael Snyder, Stanford), one platform (10x Genomics Chromium, nuclei) and one processing pipeline, 67,119 nuclei in total; the metrics are the portal's STARsolo and STAR quality metrics. No experiment has an ERROR or NOT_COMPLIANT audit; each has one WARNING (mixed read lengths). All pass the droplet thresholds for genes and UMIs per cell. ENCSR261BXB is below the 80% mapping-rate guide but well above the 60% red flag, so keep it and note it. The portal reports no mitochondrial fraction; compute it after download. Because all six share a lab and platform, donor is the batch variable here; published islet studies (found with geo-connector) add the lab and platform differences the cross-study step tests.
 
 ```
-encode_list_files(experiment_accession="ENCSR241VNQ", file_format="h5ad", assembly="GRCh38", preferred_default=True)
+encode_track_experiment(accession="ENCSR478FQR", notes="scRNA meta-analysis, pancreas")
+```
+
+Repeat for the other five donors.
+
+### Step 2: Download Count Matrices
+
+```
+encode_list_files(experiment_accession="ENCSR478FQR", output_type="sparse gene count matrix of unique reads", assembly="GRCh38")
+```
+
+```json
+{
+  "files": [
+    {"accession": "ENCFF906UPF", "output_type": "sparse gene count matrix of unique reads", "file_format": "tar", "assembly": "GRCh38", "file_size": 30997562, "file_size_human": "29.6 MB", "preferred_default": false, "status": "released"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
+```
+
+The other donors' matrices are ENCFF891KNV, ENCFF480YUM, ENCFF898HAT, ENCFF533GTN and ENCFF128EVP. Do not filter with `preferred_default=True`: the preferred-default file is the `... of all reads` matrix, which also counts multi-mapping reads. No human experiment on ENCODE has an h5ad file.
+
+```
 encode_download_files(
-    file_accessions=["ENCFF312ABQ", "ENCFF847RTN", "ENCFF503LKW"],
-    download_dir="/data/islet_scrna_meta/", organize_by="experiment"
+    file_accessions=["ENCFF891KNV", "ENCFF906UPF", "ENCFF480YUM", "ENCFF898HAT", "ENCFF533GTN", "ENCFF128EVP"],
+    download_dir="/data/pancreas_scrna_meta/", organize_by="experiment"
 )
 ```
 
-All files GRCh38, MD5-verified. For Study C (Smart-seq2), fall back to TSV gene quantifications if h5ad is unavailable.
+All files GRCh38, MD5-verified. Each tar archive holds a sparse matrix with its barcode and gene lists.
 
 ### Step 3: Integrate with Harmony
 
-Mixed platforms require explicit batch correction. Following Tran et al. 2020, Harmony is the recommended first choice -- fast, robust across platform types. Alternatives: scVI (best unsupervised per Luecken et al. 2022 benchmark), scANVI (semi-supervised when partial labels exist), Seurat CCA/rPCA.
+Following Tran et al. 2020, Harmony is the recommended first choice -- fast, robust across platform types. Alternatives: scVI (best unsupervised per Luecken et al. 2022 benchmark), scANVI (semi-supervised when partial labels exist), Seurat CCA/rPCA.
 
-Pre-integration per dataset: filter cells (nGene > 200, mito% < 20%), remove ambient RNA with CellBender, remove doublets with Scrublet, normalize with scran pooling, select 3,000 HVGs.
+Pre-integration per dataset: filter cells (nGene > 200, mito% < 20%), remove ambient RNA with CellBender (on the unfiltered matrices), remove doublets with Scrublet, normalize with scran pooling, select 3,000 HVGs.
 
 ```python
 import scanpy as sc, scanpy.external as sce
 
-adata = sc.concat([study_a, study_b, study_c], label="study", keys=["A", "B", "C"])
-sc.pp.highly_variable_genes(adata, n_top_genes=3000, batch_key="study")
+adata = sc.concat(donors, label="donor", keys=["ENCSR261BXB", "ENCSR478FQR", "ENCSR281NBH", "ENCSR472RRP", "ENCSR445LCA", "ENCSR684KYI"])
+sc.pp.highly_variable_genes(adata, n_top_genes=3000, batch_key="donor")
 sc.tl.pca(adata)
-sce.pp.harmony_integrate(adata, key="study")
+sce.pp.harmony_integrate(adata, key="donor")
 sc.pp.neighbors(adata, use_rep="X_pca_harmony")
 sc.tl.leiden(adata, resolution=0.6)
 ```
 
-Verify clusters reflect biology, not batch. Known islet cell types -- beta (INS), alpha (GCG), delta (SST), ductal (KRT19) -- should each form single clusters containing cells from all three studies.
+When published studies are added, use study (and donor within study) as the batch key. Verify clusters reflect biology, not batch. Known pancreas cell types -- acinar (PRSS1), ductal (KRT19), beta (INS), alpha (GCG), delta (SST) -- should each form clusters containing nuclei from every donor. Whole-pancreas nuclei are mostly exocrine, so the endocrine clusters are small.
 
-### Step 4: Reproducibility Assessment (Mawla et al. 2019)
+### Step 4: Reproducibility Assessment (Mawla & Huising 2019)
 
-Identify marker genes per cell type within each study independently, then intersect:
+Identify marker genes per cell type within each study independently, then intersect. Report, for each cell type, how many markers were found in only one study, in some, and in all of them. Genes found in every study are high-confidence markers; study-specific markers are more likely detection-limit artifacts than biology.
 
-```
-Beta-cell markers across studies:
-  Study A only:       312 genes
-  Study B only:       287 genes
-  Study C only:       198 genes
-  All three studies:   41 genes  (high-confidence markers)
-  Any two studies:    124 genes  (supported markers)
-```
-
-The 41 genes in all three studies are high-confidence beta-cell markers -- INS, IAPP, HADH, NPTX2 among them. Study-specific markers likely reflect detection-limit artifacts, not true biology.
-
-Cross-contamination check: GCG detection in beta-cell clusters at 1.8% of reads falls within the 0.26-2.44% ambient RNA range (Macosko et al. 2015) and cannot be taken as evidence of bihormonal cells.
+Cross-contamination check: detection of GCG in beta-cell clusters (or INS in alpha-cell clusters) at a level within the 0.26-2.44% ambient RNA range (Macosko et al. 2015) cannot be taken as evidence of bihormonal cells.
 
 ### Step 5: Pseudobulk Differential Expression
 
@@ -92,12 +103,12 @@ For condition comparisons, aggregate cells per donor and use DESeq2, edgeR, or l
 
 ```
 encode_log_derived_file(
-    file_path="/data/islet_scrna_meta/integrated_islet_atlas.h5ad",
-    source_accessions=["ENCSR241VNQ", "ENCSR579GTO", "ENCSR918KLF"],
-    description="Integrated pancreatic islet scRNA-seq atlas, 3 studies, 14 donors, 15,453 cells post-QC",
+    file_path="/data/pancreas_scrna_meta/integrated_pancreas_atlas.h5ad",
+    source_accessions=["ENCSR261BXB", "ENCSR478FQR", "ENCSR281NBH", "ENCSR472RRP", "ENCSR445LCA", "ENCSR684KYI"],
+    description="Integrated pancreas snRNA-seq atlas, 6 ENCODE donors",
     file_type="integrated_atlas",
-    tool_used="Scanpy 1.10 + Harmony 0.1.0",
-    parameters="HVGs=3000, harmony_key=study, leiden_resolution=0.6, CellBender ambient removal"
+    tool_used="Scanpy + Harmony (harmonypy)",
+    parameters="HVGs=3000, harmony_key=donor, leiden_resolution=0.6, CellBender ambient removal"
 )
 ```
 
@@ -111,6 +122,7 @@ encode_log_derived_file(
 ## Related Skills
 
 - **single-cell-encode** -- Finding and downloading ENCODE single-cell datasets before integration.
+- **geo-connector** -- Finding published single-cell datasets to add as further studies.
 - **multi-omics-integration** -- Combine the scRNA-seq atlas with ENCODE epigenomic layers (ATAC-seq, histone marks).
 - **cellxgene-context** -- Validate the integrated atlas against CellxGene Census expression data.
 - **quality-assessment** -- Evaluate ENCODE experiment quality metrics during the QC-gating step.

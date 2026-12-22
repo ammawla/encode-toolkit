@@ -4,39 +4,40 @@
 
 ## What This Skill Does
 
-Annotates ENCODE peak calls with genomic features (promoter, intron, intergenic), links distal peaks to target genes using GREAT and the ABC model, and overlaps peaks with ENCODE SCREEN cCREs. Turns a BED file of coordinates into a biologically interpretable catalog.
+Annotates ENCODE peak calls with genomic features (promoter, intron, intergenic), links distal peaks to target genes using GREAT and ENCODE's enhancer-gene predictions (ENCODE-rE2G, built on the Activity-by-Contact model), and overlaps peaks with the ENCODE cCRE registry. Turns a BED file of coordinates into a biologically interpretable catalog.
 
 ## When to Use This
 
 - You have ATAC-seq or ChIP-seq peaks and need to know what genes they regulate and where they sit in the genome.
-- You want to link distal enhancer peaks to target genes using the Activity-by-Contact model rather than nearest-gene assignment.
+- You want to link distal enhancer peaks to target genes using ENCODE's enhancer-gene predictions rather than nearest-gene assignment.
 - You need to anchor your peaks against the ENCODE cCRE registry to classify known regulatory elements.
 
 ## Example Session
 
-A scientist annotates ATAC-seq peaks from human pancreatic islets using three complementary strategies: GREAT for functional enrichment, the ABC model for enhancer-gene linking, and SCREEN cCRE overlap.
+A scientist annotates ATAC-seq peaks from human pancreas tissue using three complementary strategies: GREAT for functional enrichment, ENCODE-rE2G predictions for enhancer-gene linking, and cCRE overlap. (ENCODE has no ATAC-seq on isolated pancreatic islets; its pancreas ATAC-seq experiments are on pancreas or body-of-pancreas tissue, plus the Panc1 cell line.)
 
 ### Step 1: Download ATAC-seq Peaks
 
 ```
 encode_search_experiments(
-    assay_title="ATAC-seq", organ="pancreas",
-    biosample_term_name="islet of Langerhans", status="released"
+    assay_title="ATAC-seq", organ="pancreas", biosample_type="tissue"
 )
 encode_list_files(
-    experiment_accession="ENCSR162FMV", file_format="bed",
-    output_type="IDR thresholded peaks", assembly="GRCh38", preferred_default=True
+    experiment_accession="ENCSR530XBF", file_format="bed",
+    output_type="IDR thresholded peaks", assembly="GRCh38"
 )
 encode_download_files(
-    file_accessions=["ENCFF441ZFQ"], download_dir="/data/islet_atac/peaks"
+    file_accessions=["ENCFF981WQJ"], download_dir="/data/pancreas_atac/peaks"
 )
 ```
+
+ENCSR530XBF is ATAC-seq on pancreas tissue (female, 16 years); ENCFF981WQJ is its IDR thresholded peak set on GRCh38. ENCODE marks the pseudoreplicated peak file of this experiment (ENCFF029YUG) as `preferred_default`, so adding `preferred_default=True` to the IDR request returns no files.
 
 Remove blacklisted regions before any annotation (Amemiya et al. 2019):
 
 ```bash
-bedtools intersect -a ENCFF441ZFQ.bed -b hg38-blacklist.v2.bed -v > islet_atac_clean.bed
-# 84,219 peaks remain
+bedtools intersect -a ENCFF981WQJ.bed.gz -b hg38-blacklist.v2.bed -v > pancreas_atac_clean.bed
+wc -l pancreas_atac_clean.bed   # peaks left after blacklist filtering
 ```
 
 ### Step 2: GREAT Functional Enrichment
@@ -45,68 +46,80 @@ GREAT (McLean et al. 2010) assigns biological meaning to non-coding regions usin
 
 ```r
 library(rGREAT)
-peaks <- rtracklayer::import("islet_atac_clean.bed")
+peaks <- rtracklayer::import("pancreas_atac_clean.bed")
 great_job <- submitGreatJob(peaks, species = "hg38", version = "4.0.4")
 go_bp <- getEnrichmentTables(great_job, ontology = "GO Biological Process")
 ```
 
-Top terms: regulation of insulin secretion (4.8x, FDR 1.2e-18), glucose homeostasis (3.9x, FDR 8.7e-14), pancreas development (5.1x, FDR 2.3e-11). GREAT confirms peaks are enriched near islet-relevant genes -- a sanity check that the data reflects expected biology.
+Check that the top terms fit the tissue. Bulk pancreas is mostly exocrine tissue, so islet programs such as insulin secretion are a minor part of the signal; terms that make no sense for the tissue point to a problem with the peak set. GREAT 4 offers GO and phenotype ontologies only; for MSigDB Hallmark gene sets use rGREAT's local `great(..., gene_sets = "msigdb:h")`.
 
-### Step 3: ABC Model for Enhancer-Gene Linking
+### Step 3: ENCODE-rE2G Enhancer-Gene Links
 
-For distal peaks (>3 kb from any TSS), nearest-gene assignment is unreliable. The ABC model (Fulco et al. 2019) predicts enhancer-gene links by combining accessibility signal with Hi-C contact frequency:
+For distal peaks (>3 kb from any TSS), nearest-gene assignment is unreliable. ENCODE distributes enhancer-gene predictions as `element gene links` and `thresholded element gene links` files. Most of the pancreas files are ENCODE-rE2G predictions (the annotation description says "ENCODE-rE2G predictions for ..."; a few come from other enhancer-gene methods, so check the annotation before use). ENCODE-rE2G (Gschwind et al. 2023, bioRxiv 10.1101/2023.11.09.563812) is a model that scores element-gene pairs from features that include the Activity-by-Contact (ABC) score of Fulco et al. (2019), accessibility and 3D contact:
 
 ```
 encode_search_files(
-    output_type="element gene links",
-    organ="pancreas", assembly="GRCh38", preferred_default=True
+    output_type="thresholded element gene links",
+    organ="pancreas", biosample_type="tissue", assembly="GRCh38", preferred_default=True
+)
+encode_download_files(
+    file_accessions=["ENCFF676KZA"], download_dir="/data/pancreas_atac/e2g"
+)
+```
+
+ENCFF676KZA holds the thresholded ENCODE-rE2G predictions for a pancreas tissue sample (annotation ENCSR685YUN). The thresholded file already contains only the links that pass the model's cutoff, so no further score filter is needed. Its columns are `chr start end name class TargetGene TargetGeneEnsemblID TargetGeneTSS isSelfPromoter CellType`, then the model features (including `ABC.Score.Feature`) and the final `Score`:
+
+```bash
+bedtools intersect -a pancreas_atac_clean.bed -b ENCFF676KZA.bed.gz -wa -wb \
+    > atac_e2g_links.tsv
+cut -f 16 atac_e2g_links.tsv | sort -u > e2g_target_genes.txt   # TargetGene (10 narrowPeak columns + 6)
+```
+
+The predicted target of a distal element is often not the nearest gene -- this is the key advantage over proximity-based methods.
+
+### Step 4: cCRE Overlap
+
+ENCODE's registry of candidate cis-regulatory elements classifies elements by biochemical signature; the registry described by Moore et al. (2020) has 926,535 human cCREs. This example uses the portal's GRCh38 ENCODE v3 registry file, ENCFF234XEZ (annotation ENCSR487PRC); record the file accession, since releases differ in size. The newer ENCODE v4 registry (ENCSR800VNX, file ENCFF420VPZ) is larger and uses different class names (PLS, pELS, dELS, CA-H3K4me3, CA-CTCF, CA-TF, CA, TF). Overlapping ATAC peaks with cCREs reveals which are known regulatory elements:
+
+```
+encode_download_files(
+    file_accessions=["ENCFF234XEZ"], download_dir="/data/pancreas_atac/ccre"
 )
 ```
 
 ```bash
-bedtools intersect -a islet_atac_clean.bed -b abc_predictions.tsv -wa -wb \
-    > atac_abc_links.tsv
-awk '$NF >= 0.015' atac_abc_links.tsv > atac_abc_high_conf.tsv
-# 12,847 high-confidence peak-gene links (ABC score >= 0.015)
+bedtools intersect -a pancreas_atac_clean.bed -b ENCFF234XEZ.bed.gz -wa -wb > atac_ccre_overlap.tsv
+awk -F'\t' '{split($NF, c, ","); print c[1]}' atac_ccre_overlap.tsv | sort | uniq -c   # overlaps per class
+bedtools intersect -a pancreas_atac_clean.bed -b ENCFF234XEZ.bed.gz -v | wc -l         # peaks with no cCRE
 ```
 
-Roughly 40% of ABC links skip the nearest gene entirely (Fulco et al. 2019) -- this is the key advantage over proximity-based methods.
+| cCRE class (ENCODE v3 file) | Meaning |
+|---|---|
+| dELS | Distal enhancer-like signature |
+| pELS | Proximal enhancer-like signature (within 2 kb of a TSS) |
+| PLS | Promoter-like signature |
+| CTCF-only | CTCF-bound without enhancer or promoter signature |
+| DNase-H3K4me3 | H3K4me3 without a promoter-like position |
 
-### Step 4: SCREEN cCRE Overlap
-
-ENCODE SCREEN catalogs 926,535 human cCREs classified by biochemical signature. Overlapping ATAC peaks with cCREs reveals which are known regulatory elements:
-
-```bash
-bedtools intersect -a islet_atac_clean.bed -b GRCh38-cCREs.bed -wa -wb > atac_ccre_overlap.tsv
-```
-
-| cCRE Type | Peaks | Fraction |
-|---|---|---|
-| dELS (distal enhancer-like) | 31,402 | 37.3% |
-| pELS (proximal enhancer-like) | 18,944 | 22.5% |
-| PLS (promoter-like) | 14,738 | 17.5% |
-| CTCF-only | 6,329 | 7.5% |
-| No cCRE overlap | 12,806 | 15.2% |
-
-The 15% without cCRE overlap may represent islet-specific regulatory elements absent from the pan-tissue SCREEN catalog -- flag these for follow-up rather than discarding them.
+The class column can carry a `,CTCF-bound` suffix (for example `dELS,CTCF-bound`); the `awk` above keeps the main class. Peaks without cCRE overlap may represent tissue-specific regulatory elements absent from the registry -- flag these for follow-up rather than discarding them.
 
 ### Step 5: Log Provenance
 
 ```
 encode_log_derived_file(
-    file_path="/data/islet_atac/atac_abc_high_conf.tsv",
-    source_accessions=["ENCSR162FMV"],
-    description="Islet ATAC peaks with ABC enhancer-gene links and SCREEN cCRE overlap",
-    tool_used="bedtools v2.31.0, rGREAT v2.0.0, SCREEN v3 cCREs",
-    parameters="blacklist=hg38-blacklist.v2.bed; GREAT v4.0.4; ABC>=0.015"
+    file_path="/data/pancreas_atac/atac_e2g_links.tsv",
+    source_accessions=["ENCSR530XBF", "ENCSR685YUN", "ENCSR487PRC"],
+    description="Pancreas ATAC peaks with ENCODE-rE2G enhancer-gene links and cCRE overlap",
+    tool_used="bedtools v2.31.0, rGREAT v2.0.0, ENCODE cCRE registry v3 (ENCFF234XEZ)",
+    parameters="blacklist=hg38-blacklist.v2.bed; GREAT v4.0.4; ENCODE-rE2G thresholded links (ENCFF676KZA)"
 )
 ```
 
 ## Key Principles
 
-- **Use all three layers together.** GREAT tells you WHAT pathways the peaks regulate, ABC tells you WHICH gene each distal peak contacts, and cCRE overlap tells you WHETHER a peak is a known regulatory element.
-- **ABC beats nearest-gene for distal peaks.** Nearest-gene annotation is acceptable for promoter peaks but misleading for enhancers where the target gene is often not the closest one.
-- **Report the cCRE gap.** Peaks without cCRE overlap are biologically interesting -- they may be tissue-specific elements absent from the pan-tissue catalog.
+- **Use all three layers together.** GREAT tells you WHAT pathways the peaks regulate, enhancer-gene predictions tell you WHICH gene each distal peak is predicted to regulate, and cCRE overlap tells you WHETHER a peak is a known regulatory element.
+- **Enhancer-gene predictions beat nearest-gene for distal peaks.** Nearest-gene annotation is acceptable for promoter peaks but misleading for enhancers where the target gene is often not the closest one.
+- **Report the cCRE gap.** Peaks without cCRE overlap are biologically interesting -- they may be tissue-specific elements absent from the registry.
 
 ## Related Skills
 

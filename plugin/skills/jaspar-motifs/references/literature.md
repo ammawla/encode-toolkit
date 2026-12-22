@@ -27,7 +27,7 @@
   protein binding microarray experiments, each assigned a quality score based
   on the level of experimental validation and independent confirmation. The
   RESTful API (jaspar.elixir.no/api/v1/) supports programmatic retrieval of
-  position frequency matrices (PFMs), position weight matrices (PWMs), and TF
+  position frequency matrices (PFMs, in JASPAR, TRANSFAC and MEME formats) and TF
   metadata including structural classification, UniProt accession, and source
   publication. JASPAR's defining feature is manual curation — every profile is
   reviewed by domain experts and cross-validated against independent data,

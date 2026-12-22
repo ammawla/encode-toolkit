@@ -69,7 +69,7 @@
 
 ### Rougier et al. 2014 — Ten simple rules for better figures
 
-- **Citation:** Rougier NP, Droettboom M, Bing PE. Ten simple rules for better figures. PLoS Computational Biology, 10(9):e1003833, 2014.
+- **Citation:** Rougier NP, Droettboom M, Bourne PE. Ten simple rules for better figures. PLoS Computational Biology, 10(9):e1003833, 2014.
 - **DOI:** [10.1371/journal.pcbi.1003833](https://doi.org/10.1371/journal.pcbi.1003833)
 - **PMID:** 25210732 | **PMC:** PMC4161295
 - **Citations:** ~600
@@ -97,4 +97,4 @@ The scientific-writing skill generates four standard supplementary tables follow
 - **Table S3** (Differential Results): Statistical results with gene/peak ID, fold change, p-value, adjusted p-value, tool and version
 - **Table S4** (Peak/Region Summary): Genomic coordinates, annotation, signal values, supporting evidence
 
-These formats are derived from supplementary tables in ENCODE consortium publications and Dr. Mawla's published methods (Mawla & Huising 2019, Cell Metabolism; Mawla et al. 2023, Cell Reports).
+These formats are derived from supplementary tables in ENCODE consortium publications and Dr. Mawla's published methods (Mawla & Huising 2019, Diabetes; Mawla et al. 2023, BMC Genomics).

@@ -31,7 +31,7 @@
 
 ### Roadmap Epigenomics Consortium 2015 — Reference human epigenomes
 
-- **Citation:** Roadmap Epigenomics Consortium, Kundaje A, Meuleman W, Ernst J, Bilenky M, Yen A, Heravi-Moussavi A, Kheradpour P, Zhang Z, Wang J, Ziller MJ, Amin V, Whitaker JW, Schultz MD, Ward LD, Sarkar A, Quon G, Sandstrom RS, Eaton ML, Wu YC, Pfenning AR, Wang X, Claussnitzer M, Liu Y, Coarfa C, Harris RA, Shoresh N, Epstein CB, Gjoneska E, Leung D, Xie W, Hawkins RD, Lister R, Hong C, Gasber P, Mungall AJ, Moore R, Chuah E, Tam A, Canfield TK, Hansen RS, Kaul R, Sabo PJ, Banber MS, Garber M, Gong P, Friel BJ, Zhang MQ, Smith ZD, Bernastein BC, Meissner A, Ecker JR, Stamatoyannopoulos JA, Kellis M. Integrative analysis of 111 reference human epigenomes. *Nature*, 518(7539), 317-330, 2015.
+- **Citation:** Roadmap Epigenomics Consortium, Kundaje A, Meuleman W, Ernst J, Bilenky M, Yen A, Heravi-Moussavi A, Kheradpour P, Zhang Z, Wang J, Ziller MJ, et al. Integrative analysis of 111 reference human epigenomes. *Nature*, 518(7539), 317-330, 2015.
 - **DOI:** [10.1038/nature14248](https://doi.org/10.1038/nature14248)
 - **PMID:** 25693563 | **PMC:** PMC4530010
 - **Citations:** ~4,500
@@ -53,7 +53,7 @@
 
 ### Finucane et al. 2015 — Partitioning heritability by functional annotation
 
-- **Citation:** Finucane HK, Bulik-Sullivan B, Gusev A, Trynka G, Reshef Y, Loh PR, Anttila V, Xu H, Zang C, Farh K, Ripke S, Day FR, ReproGen Consortium, Schizophrenia Working Group of the Psychiatric Genomics Consortium, RACI Consortium, Purcell S, Smoller JW, Raychaudhuri S, Lander ES, Neale BM, Price AL. Partitioning heritability by functional annotation using genome-wide association summary statistics. *Nature Genetics*, 47(11), 1228-1235, 2015.
+- **Citation:** Finucane HK, Bulik-Sullivan B, Gusev A, Trynka G, Reshef Y, Loh PR, Anttila V, Xu H, Zang C, Farh K, Ripke S, Day FR, ReproGen Consortium, Schizophrenia Working Group of the Psychiatric Genomics Consortium, RACI Consortium, Purcell S, Stahl E, Lindstrom S, Perry JR, Okada Y, Raychaudhuri S, Daly MJ, Patterson N, Neale BM, Price AL. Partitioning heritability by functional annotation using genome-wide association summary statistics. *Nature Genetics*, 47(11), 1228-1235, 2015.
 - **DOI:** [10.1038/ng.3404](https://doi.org/10.1038/ng.3404)
 - **PMID:** 26414678 | **PMC:** PMC4626285
 - **Citations:** ~2,500
@@ -75,9 +75,9 @@
 
 ### Nasser et al. 2021 — ABC Model for enhancer-gene connections
 
-- **Citation:** Nasser J, Bergman DT, Fulco CP, Gusev A, Engreitz JM. Genome-wide enhancer maps link risk variants to disease genes. *Nature*, 593(7858), 238-243, 2021.
+- **Citation:** Nasser J, Bergman DT, Fulco CP, Guckelberger P, Doughty BR, et al. Genome-wide enhancer maps link risk variants to disease genes. *Nature*, 593(7858), 238-243, 2021.
 - **DOI:** [10.1038/s41586-021-03446-x](https://doi.org/10.1038/s41586-021-03446-x)
-- **PMID:** 33981038 | **PMC:** PMC8492567
+- **PMID:** 33828297 | **PMC:** PMC9153265
 - **Citations:** ~800
 - **Key findings:** Applied the Activity-by-Contact (ABC) model to create genome-wide maps linking enhancers to their target genes across 131 biosamples, using ENCODE chromatin accessibility and H3K27ac data combined with Hi-C contact frequencies. Used these maps to connect GWAS variants to likely causal genes for 72 diseases. The ABC model provides a principled framework for linking ENCODE-defined regulatory elements to disease genes, which is a core function of the disease-research skill.
 
@@ -85,9 +85,9 @@
 
 ### Gasperini et al. 2019 — CRISPR-based enhancer mapping at scale
 
-- **Citation:** Gasperini M, Hill AJ, McFaline-Figueroa JL, Martin B, Kim S, Zhang MD, Jackson D, Leith A, Schreiber J, Noble WS, Trapnell C, Ahfeldt T, Shendure J. A genome-scale screen for enhancers at single-cell resolution. *Cell*, 176(6), 1428-1443.e21, 2019.
-- **DOI:** [10.1016/j.cell.2018.12.038](https://doi.org/10.1016/j.cell.2018.12.038)
-- **PMID:** 30612741 | **PMC:** PMC6886585
+- **Citation:** Gasperini M, Hill AJ, McFaline-Figueroa JL, Martin B, Kim S, Zhang MD, Jackson D, Leith A, Schreiber J, Noble WS, Trapnell C, Ahituv N, Shendure J. A Genome-wide Framework for Mapping Gene Regulation via Cellular Genetic Screens. *Cell*, 176(1-2), 377-390.e19, 2019.
+- **DOI:** [10.1016/j.cell.2018.11.029](https://doi.org/10.1016/j.cell.2018.11.029)
+- **PMID:** 30612741 | **PMC:** PMC6690346
 - **Citations:** ~900
 - **Key findings:** Used CRISPR interference (CRISPRi) coupled with single-cell RNA-seq to test 5,920 candidate enhancers at scale, identifying 470 enhancer-gene links and demonstrating that enhancer effects are often cell-type-specific and distance-independent. This work provides experimental validation for computationally predicted enhancer-gene links from ENCODE data and demonstrates that many ENCODE-defined cCREs have measurable effects on gene expression, directly supporting the disease-research workflow's functional annotation of regulatory variants.
 

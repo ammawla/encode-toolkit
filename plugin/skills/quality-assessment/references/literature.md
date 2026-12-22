@@ -11,7 +11,7 @@ assay-specific QC guidance. Quality is never determined by a single metric — i
 interpretation of library complexity, signal-to-noise ratios, replicate concordance, and
 assay-specific benchmarks.
 
-These 12 papers are organized by assay type, covering the quality standards for each major
+These 11 papers are organized by assay type, covering the quality standards for each major
 functional genomics method represented in ENCODE. The final section covers universal tools and
 filtering requirements that apply across all assay types.
 
@@ -41,7 +41,9 @@ is essential because the ENCODE audit system derives its ChIP-seq quality flags 
 - **PMID:** 22955991 | **PMC:** PMC3431496
 - **Citations:** ~3,400
 - **Key findings:** The definitive quality framework for ChIP-seq, establishing four core metrics:
-  FRiP (fraction of reads in peaks, >= 1% for broad marks, typically 5-20% for TFs),
+  FRiP (fraction of reads in peaks; ENCODE scrutinizes data sets below 1%, a first-cut
+  guideline that works when there are thousands of called sites; passing or failing it is
+  not decisive),
   NSC (normalized strand coefficient, >1.05),
   RSC (relative strand coefficient, >0.8), and
   NRF (non-redundant fraction, >= 0.8).
@@ -78,7 +80,7 @@ is essential because the ENCODE audit system derives its ChIP-seq quality flags 
   removal on ChIP quality metrics in ChIP-seq and ChIP-exo data. *Frontiers in Genetics*,
   5, 75, 2014.
 - **DOI:** [10.3389/fgene.2014.00075](https://doi.org/10.3389/fgene.2014.00075)
-- **PMID:** 24782889 | **PMC:** PMC3988386
+- **PMID:** 24782889 | **PMC:** PMC3989762
 - **Citations:** ~600
 - **Key findings:** Investigated how artifact removal steps (duplicate filtering, blacklist
   filtering, mapability masking) affect downstream ChIP-seq quality metrics. Demonstrated that
@@ -205,25 +207,6 @@ computationally distinguished from true methylation.
 
 ---
 
-### Schwartzman & Tanay 2015 — Statistical frameworks for bisulfite sequencing QC
-
-- **Citation:** Schwartzman O, Tanay A. Single-cell epigenomics: techniques and emerging
-  applications. *Nature Reviews Genetics*, 16, 716-726, 2015.
-- **DOI:** [10.1038/nrg3980](https://doi.org/10.1038/nrg3980)
-- **PMID:** 26460349
-- **Citations:** ~500
-- **Key findings:** Reviewed the analytical challenges of bisulfite sequencing data including
-  incomplete conversion artifacts, alignment biases in repetitive regions, and the statistical
-  frameworks needed for methylation calling at different coverage depths. Established that
-  per-CpG methylation estimates require binomial modeling with a minimum of 5x coverage for
-  reliable calls, and that smoothing approaches (BSmooth, methylKit) can improve estimates
-  in low-coverage regions by borrowing information from neighboring CpGs. The quality-assessment
-  skill uses these statistical principles when evaluating whether WGBS coverage is sufficient,
-  distinguishing between global methylation profiling (5-10x sufficient), DMR calling
-  (30x+ recommended), and single-CpG resolution analysis (50x+ recommended).
-
----
-
 ## Hi-C and 3D Genome Quality Standards
 
 Hi-C quality metrics are distinct from linear assays because the signal of interest is the
@@ -301,13 +284,15 @@ composition and assembly errors. The blacklist is the single most impactful qual
 - **Citations:** ~1,400
 - **Key findings:** Defined the ENCODE Blacklist v2 — genomic regions producing artifact signal
   across all functional genomics assays due to anomalous mappability from collapsed repeats,
-  satellite sequences, and assembly gaps. The blacklist covers 910 regions in GRCh38 (0.5%
-  of the genome, ~15 Mb) but can contain >50% of the signal in input/control samples.
+  satellite sequences, and assembly gaps. The hg38 v2 blacklist has 636 regions covering
+  about 227 Mb, and these regions can contain >50% of the signal in input/control samples.
   Blacklist filtering should be applied before all quality metric calculations and peak
   calling — failing to do so inflates peak counts and distorts quality scores. The
-  quality-assessment skill checks whether experiments have been filtered against the blacklist
-  (ENCFF356LFX for GRCh38, ENCFF547MET for mm10) and flags those that have not, as
-  unfiltered data will produce unreliable quality assessments.
+  quality-assessment skill asks the user to confirm blacklist filtering before interpreting
+  peak-based metrics, as unfiltered data will produce unreliable quality assessments. The
+  ENCODE portal also distributes its own DAC exclusion lists (annotation ENCSR636HFF):
+  ENCFF356LFX for GRCh38 (910 regions, ~72 Mb) and ENCFF547MET for mm10. These are different
+  files from the Boyle-Lab v2 blacklists above.
 
 ---
 

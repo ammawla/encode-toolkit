@@ -14,7 +14,7 @@ Plain and gzipped (.gz) inputs and blacklists are both accepted.
 
 import argparse
 import gzip
-import statistics
+import math
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -36,6 +36,7 @@ LAYOUTS = {
 }
 
 MAX_COLUMN_ERRORS = 5
+MAX_LISTED_ERRORS = 50
 
 
 def parse_args():
@@ -82,13 +83,36 @@ def open_text(path):
     return open(path)
 
 
-def quartiles(values):
-    """25th percentile, median and 75th percentile (interpolated)."""
-    median = statistics.median(values)
-    if len(values) < 2:
-        return values[0], median, values[0]
-    q1, _, q3 = statistics.quantiles(values, n=4, method="inclusive")
-    return q1, median, q3
+def quartiles(counts):
+    """25th percentile, median and 75th percentile of a value -> count histogram.
+
+    Interpolated exactly as statistics.quantiles(method="inclusive") and statistics.median would
+    be on the expanded values, without holding one list entry per record in memory.
+    """
+    items = sorted(counts.items())
+    total = sum(counts.values())
+
+    def value_at(rank):
+        """The value at a 0-based rank of the sorted, expanded data."""
+        seen = 0
+        for value, count in items:
+            seen += count
+            if rank < seen:
+                return value
+        raise IndexError(rank)
+
+    if total < 2:
+        return items[0][0], items[0][0], items[0][0]
+    result = []
+    for i in (1, 2, 3):
+        j, delta = divmod(i * (total - 1), 4)
+        result.append((value_at(j) * (4 - delta) + value_at(j + 1) * delta) / 4)
+    return tuple(result)
+
+
+def count_between(items, lo, hi):
+    """Number of records whose value v satisfies lo <= v < hi, from sorted histogram items."""
+    return sum(count for value, count in items if lo <= value < hi)
 
 
 def load_blacklist(path):
@@ -134,23 +158,103 @@ def layout_matches(detected_format, n_cols):
     return n_cols == MINIMAL_COLS
 
 
-def decide_scale(requested, detected_format, values):
-    """Decide once per file whether the methylation column holds percentages or fractions."""
+def data_lines(path):
+    """Yield (line number, fields) for every data line; comments, track/browser lines and blanks are skipped."""
+    with open_text(path) as f:
+        for line_num, line in enumerate(f, 1):
+            if line.startswith("#") or line.startswith("track") or line.startswith("browser"):
+                continue
+            line = line.strip()
+            if line:
+                yield line_num, line.split("\t")
+
+
+def parse_record(fields, cov_col, meth_col):
+    """Parse one row of the detected layout.
+
+    Returns (problems, record). record is (chrom, start, end, strand, coverage, methylation) when
+    every field is usable, else None. The methylation range depends on the file's scale and is
+    checked by the caller.
+    """
+    chrom = fields[0]
+    if chrom not in VALID_CHROMS and not chrom.startswith("chr"):
+        return [f"invalid chromosome '{chrom}'"], None
+
+    try:
+        start = int(fields[1])
+        end = int(fields[2])
+    except ValueError:
+        return ["non-integer coordinates"], None
+
+    problems = []
+    if start < 0:
+        problems.append(f"negative start coordinate ({start})")
+    if end < 0:
+        problems.append(f"negative end coordinate ({end})")
+    if start >= end:
+        problems.append(f"start ({start}) >= end ({end})")
+    # an impossible interval is malformed: its other fields are not looked at
+    if problems:
+        return problems, None
+
+    strand = fields[5]
+    if strand not in VALID_STRANDS:
+        problems.append(f"invalid strand '{strand}' (expected +, -, or .)")
+
+    try:
+        coverage = int(float(fields[cov_col]))  # some tools write coverage as a float
+    except (ValueError, OverflowError):  # 'nan' raises ValueError, 'inf' OverflowError
+        problems.append(f"invalid coverage in column {cov_col + 1}")
+    else:
+        if coverage < 0:
+            problems.append(f"negative coverage ({coverage})")
+
+    try:
+        meth = float(fields[meth_col])
+    except ValueError:
+        problems.append(f"invalid methylation value in column {meth_col + 1}")
+    else:
+        if not math.isfinite(meth):
+            problems.append(f"non-finite methylation value ({fields[meth_col]})")
+        elif meth < 0:
+            problems.append(f"negative methylation value ({meth})")
+
+    if problems:
+        return problems, None
+    return [], (chrom, start, end, strand, coverage, meth)
+
+
+def decide_scale(requested, detected_format, input_path, cov_col, meth_col):
+    """Decide once per file whether the methylation column holds percentages or fractions.
+
+    Only the minimal layout with --scale auto depends on the data: a first pass over the file
+    finds the largest methylation value among the rows whose fields all parse.
+    """
     if requested != "auto":
         return requested
     # ENCODE bedMethyl column 11 is a percentage (0-100) by specification.
     if detected_format == "encode_bedmethyl":
         return "percent"
-    return "fraction" if values and max(values) <= 1.0 else "percent"
+    largest = None
+    for _, fields in data_lines(input_path):
+        if not layout_matches(detected_format, len(fields)):
+            continue
+        _, record = parse_record(fields, cov_col, meth_col)
+        if record is not None and (largest is None or record[5] > largest):
+            largest = record[5]
+    return "fraction" if largest is not None and largest <= 1.0 else "percent"
 
 
 def validate_methylation(input_path, min_coverage, blacklist_path, requested_scale):
-    errors = []
+    errors = []  # the first MAX_LISTED_ERRORS messages; error_count counts every error
+    error_count = 0
     warnings = []
     chrom_counts = Counter()
     strand_counts = Counter()
-    coverage_values = []
-    records = []  # rows whose fields all parsed: (line, chrom, strand, coverage, methylation, in blacklist)
+    # value -> number of CpGs. Histograms keep memory flat on whole-genome files: coverage is an
+    # integer and methylation a ratio of small integers, so both have few distinct values.
+    coverage_counts = Counter()
+    methylation_counts = Counter()
     total_lines = 0
     # Every line excluded from the statistics below counts as malformed, so
     # total_lines == valid_records + bad_lines always holds.
@@ -158,6 +262,12 @@ def validate_methylation(input_path, min_coverage, blacklist_path, requested_sca
     column_errors = 0
     low_coverage = 0
     blacklist_overlaps = 0
+
+    def add_error(message):
+        nonlocal error_count
+        error_count += 1
+        if len(errors) < MAX_LISTED_ERRORS:
+            errors.append(message)
 
     blacklist = None
     if blacklist_path:
@@ -170,133 +280,65 @@ def validate_methylation(input_path, min_coverage, blacklist_path, requested_sca
         print(f"ERROR: Input file not found: {input_path}", file=sys.stderr)
         sys.exit(1)
 
-    detected_format = None
-    expected_desc = None
-    cov_col = None  # 0-indexed column for coverage
-    meth_col = None  # 0-indexed column for methylation
-
-    with open_text(input_path) as f:
-        for line_num, line in enumerate(f, 1):
-            if line.startswith("#") or line.startswith("track") or line.startswith("browser"):
-                continue
-            line = line.strip()
-            if not line:
-                continue
-
-            total_lines += 1
-            fields = line.split("\t")
-
-            # The first data line fixes the layout for the whole file
-            if detected_format is None:
-                detected_format = detect_format(len(fields))
-                if detected_format is None:
-                    print(
-                        f"ERROR: Could not detect bedMethyl format. "
-                        f"Expected 8 columns (minimal) or >= 11 columns (ENCODE bedMethyl), got {len(fields)}",
-                        file=sys.stderr,
-                    )
-                    sys.exit(1)
-                cov_col, meth_col, expected_desc = LAYOUTS[detected_format]
-
-            if not layout_matches(detected_format, len(fields)):
-                bad_lines += 1
-                column_errors += 1
-                if column_errors <= MAX_COLUMN_ERRORS:
-                    errors.append(
-                        f"Line {line_num}: expected {expected_desc} columns ({detected_format}), got {len(fields)}"
-                    )
-                elif column_errors == MAX_COLUMN_ERRORS + 1:
-                    errors.append("... suppressing further column-count errors")
-                continue
-
-            chrom = fields[0]
-            if chrom not in VALID_CHROMS:
-                if not chrom.startswith("chr"):
-                    errors.append(f"Line {line_num}: invalid chromosome '{chrom}'")
-                    bad_lines += 1
-                    continue
-
-            # Coordinate validation
-            try:
-                start = int(fields[1])
-                end = int(fields[2])
-            except ValueError:
-                errors.append(f"Line {line_num}: non-integer coordinates")
-                bad_lines += 1
-                continue
-
-            if start < 0:
-                errors.append(f"Line {line_num}: negative start coordinate ({start})")
-            if end < 0:
-                errors.append(f"Line {line_num}: negative end coordinate ({end})")
-            if start >= end:
-                errors.append(f"Line {line_num}: start ({start}) >= end ({end})")
-            # an impossible interval is malformed: count it once and keep it out of the statistics
-            if start < 0 or end < 0 or start >= end:
-                bad_lines += 1
-                continue
-
-            # Every field is checked before anything is counted: a row with an unusable strand,
-            # coverage or methylation value is malformed and stays out of every statistic.
-            row_ok = True
-            strand = fields[5]
-            if strand not in VALID_STRANDS:
-                errors.append(f"Line {line_num}: invalid strand '{strand}' (expected +, -, or .)")
-                row_ok = False
-
-            try:
-                coverage = int(float(fields[cov_col]))  # some tools write coverage as a float
-            except ValueError:
-                errors.append(f"Line {line_num}: invalid coverage in column {cov_col + 1}")
-                row_ok = False
-            else:
-                if coverage < 0:
-                    errors.append(f"Line {line_num}: negative coverage ({coverage})")
-                    row_ok = False
-
-            try:
-                meth = float(fields[meth_col])
-            except ValueError:
-                errors.append(f"Line {line_num}: invalid methylation value in column {meth_col + 1}")
-                row_ok = False
-            else:
-                if meth < 0:
-                    errors.append(f"Line {line_num}: negative methylation value ({meth})")
-                    row_ok = False
-
-            if not row_ok:
-                bad_lines += 1
-                continue
-
-            # The methylation scale is known only after the whole file is read, so the row is
-            # kept here and counted below, once its value is known to be in range.
-            in_blacklist = bool(blacklist) and overlaps_blacklist(chrom, start, end, blacklist)
-            records.append((line_num, chrom, strand, coverage, meth, in_blacklist))
-
-    if total_lines == 0:
+    # The first data line fixes the layout for the whole file
+    lines = data_lines(input_path)
+    first = next(lines, None)
+    lines.close()
+    if first is None:
         print(f"ERROR: no data rows in {input_path} (only comments, headers or blank lines)", file=sys.stderr)
         sys.exit(1)
+    detected_format = detect_format(len(first[1]))
+    if detected_format is None:
+        print(
+            f"ERROR: Could not detect bedMethyl format. "
+            f"Expected 8 columns (minimal) or >= 11 columns (ENCODE bedMethyl), got {len(first[1])}",
+            file=sys.stderr,
+        )
+        sys.exit(1)
+    cov_col, meth_col, expected_desc = LAYOUTS[detected_format]
 
-    # --- Apply one scale to every methylation value, then count the rows that are in range ---
-    scale = decide_scale(requested_scale, detected_format, [record[4] for record in records])
+    # One scale for every methylation value, decided before the rows are counted
+    scale = decide_scale(requested_scale, detected_format, input_path, cov_col, meth_col)
     upper, factor = (1.0, 100) if scale == "fraction" else (100, 1)
-    methylation_values = []
-    for line_num, chrom, strand, coverage, meth, in_blacklist in records:
-        if meth > upper:
-            if scale == "fraction":
-                errors.append(f"Line {line_num}: methylation value {meth} > 1 with --scale fraction (expected 0-1).")
+
+    for line_num, fields in data_lines(input_path):
+        total_lines += 1
+
+        if not layout_matches(detected_format, len(fields)):
+            bad_lines += 1
+            column_errors += 1
+            if column_errors <= MAX_COLUMN_ERRORS:
+                add_error(f"Line {line_num}: expected {expected_desc} columns ({detected_format}), got {len(fields)}")
             else:
-                errors.append(f"Line {line_num}: methylation value > 100 ({meth}). Expected 0-100 (percentage).")
+                error_count += 1  # counted, not listed
+            continue
+
+        # Every field is checked before anything is counted: a row with an unusable value is
+        # malformed and stays out of every statistic.
+        problems, record = parse_record(fields, cov_col, meth_col)
+        if record is None:
+            for problem in problems:
+                add_error(f"Line {line_num}: {problem}")
             bad_lines += 1
             continue
+
+        chrom, start, end, strand, coverage, meth = record
+        if meth > upper:
+            if scale == "fraction":
+                add_error(f"Line {line_num}: methylation value {meth} > 1 with --scale fraction (expected 0-1).")
+            else:
+                add_error(f"Line {line_num}: methylation value > 100 ({meth}). Expected 0-100 (percentage).")
+            bad_lines += 1
+            continue
+
         chrom_counts[chrom] += 1
         strand_counts[strand] += 1
-        coverage_values.append(coverage)
+        coverage_counts[coverage] += 1
         if coverage < min_coverage:
             low_coverage += 1
-        if in_blacklist:
+        if blacklist and overlaps_blacklist(chrom, start, end, blacklist):
             blacklist_overlaps += 1
-        methylation_values.append(meth * factor)
+        methylation_counts[meth * factor] += 1
 
     valid_records = total_lines - bad_lines
 
@@ -320,16 +362,16 @@ def validate_methylation(input_path, min_coverage, blacklist_path, requested_sca
     print(f"Methylation scale: {scale_label} [{scale_source}]")
     print()
 
-    if coverage_values:
-        sorted_cov = sorted(coverage_values)
-        n = len(sorted_cov)
-        cov_q1, cov_median, cov_q3 = quartiles(sorted_cov)
+    if coverage_counts:
+        cov_items = sorted(coverage_counts.items())
+        n = valid_records
+        cov_q1, cov_median, cov_q3 = quartiles(coverage_counts)
         print("--- Coverage Distribution ---")
-        print(f"Min:    {sorted_cov[0]:>6}")
+        print(f"Min:    {cov_items[0][0]:>6}")
         print(f"25th:   {cov_q1:>6.1f}")
         print(f"Median: {cov_median:>6.1f}")
         print(f"75th:   {cov_q3:>6.1f}")
-        print(f"Max:    {sorted_cov[-1]:>6}")
+        print(f"Max:    {cov_items[-1][0]:>6}")
 
         # Coverage buckets
         buckets = [
@@ -342,20 +384,20 @@ def validate_methylation(input_path, min_coverage, blacklist_path, requested_sca
         ]
         print("\n  Coverage buckets:")
         for label, lo, hi in buckets:
-            count = sum(1 for c in coverage_values if lo <= c < hi)
+            count = count_between(cov_items, lo, hi)
             print(f"    {label:<8} {count:>10,}  ({100 * count / n:.1f}%)")
         print()
 
-    if methylation_values:
-        sorted_meth = sorted(methylation_values)
-        n_m = len(sorted_meth)
-        meth_q1, meth_median, meth_q3 = quartiles(sorted_meth)
+    if methylation_counts:
+        meth_items = sorted(methylation_counts.items())
+        n_m = valid_records
+        meth_q1, meth_median, meth_q3 = quartiles(methylation_counts)
         print("--- Methylation Distribution (as %) ---")
-        print(f"Min:    {sorted_meth[0]:>6.1f}%")
+        print(f"Min:    {meth_items[0][0]:>6.1f}%")
         print(f"25th:   {meth_q1:>6.1f}%")
         print(f"Median: {meth_median:>6.1f}%")
         print(f"75th:   {meth_q3:>6.1f}%")
-        print(f"Max:    {sorted_meth[-1]:>6.1f}%")
+        print(f"Max:    {meth_items[-1][0]:>6.1f}%")
 
         # Methylation state buckets
         buckets = [
@@ -367,7 +409,7 @@ def validate_methylation(input_path, min_coverage, blacklist_path, requested_sca
         ]
         print("\n  Methylation state distribution:")
         for label, lo, hi in buckets:
-            count = sum(1 for m in methylation_values if lo <= m < hi)
+            count = count_between(meth_items, lo, hi)
             print(f"    {label:<30} {count:>10,}  ({100 * count / n_m:.1f}%)")
         print()
 
@@ -419,16 +461,24 @@ def validate_methylation(input_path, min_coverage, blacklist_path, requested_sca
         print(w, file=sys.stderr)
 
     # --- Errors ---
-    if errors:
-        print(f"\n--- Errors ({len(errors)}) ---", file=sys.stderr)
-        for e in errors[:50]:
+    if error_count:
+        print(f"\n--- Errors ({error_count}) ---", file=sys.stderr)
+        for e in errors:
             print(f"  {e}", file=sys.stderr)
-        if len(errors) > 50:
-            print(f"  ... and {len(errors) - 50} more errors", file=sys.stderr)
+        # Column-count errors past the first MAX_COLUMN_ERRORS are counted but never listed.
+        suppressed_column_errors = max(column_errors - MAX_COLUMN_ERRORS, 0)
+        if suppressed_column_errors:
+            print(
+                f"  ... suppressing further column-count errors ({suppressed_column_errors} more)",
+                file=sys.stderr,
+            )
+        unlisted = error_count - len(errors) - suppressed_column_errors
+        if unlisted:
+            print(f"  ... and {unlisted} more errors", file=sys.stderr)
 
-    has_errors = len(errors) > 0
+    has_errors = error_count > 0
     if has_errors:
-        print(f"\nRESULT: FAIL -- {len(errors)} error(s) found", file=sys.stderr)
+        print(f"\nRESULT: FAIL -- {error_count} error(s) found", file=sys.stderr)
     else:
         print(f"\nRESULT: PASS -- file is valid {detected_format}")
 

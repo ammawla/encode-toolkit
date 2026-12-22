@@ -27,15 +27,15 @@ A typical GWAS locus contains dozens to hundreds of variants in linkage disequil
 
 ### The ENCODE Solution: Candidate cis-Regulatory Elements (cCREs)
 
-The ENCODE Phase 3 project (ENCODE Project Consortium 2020, Nature, ~1,656 citations) established a registry of **926,535 human candidate cis-regulatory elements (cCREs)** covering 7.9% of the genome. These are classified into:
+The ENCODE Phase 3 project (ENCODE Project Consortium 2020, Nature, ~1,656 citations) established a registry of **926,535 human candidate cis-regulatory elements (cCREs)** covering 7.9% of the genome. These are classified into (counts from the SCREEN registry V2; see ENCODE Project Consortium 2020 Fig. 1):
 
 | cCRE Class | Abbreviation | Definition | Count (human) |
 |-----------|-------------|-----------|--------------|
-| Promoter-like | PLS | DNase + H3K4me3 ± H3K27ac near TSS | ~34,000 |
-| Proximal enhancer-like | pELS | DNase + H3K27ac within 2kb of TSS | ~46,000 |
-| Distal enhancer-like | dELS | DNase + H3K27ac >2kb from TSS | ~670,000 |
-| CTCF-only | CTCF-only | DNase + CTCF, no H3K4me3/H3K27ac | ~83,000 |
-| DNase-H3K4me3 | DNase-H3K4me3 | DNase + H3K4me3, not near TSS | ~93,000 |
+| Promoter-like | PLS | DNase + H3K4me3 ± H3K27ac near TSS | ~34,800 |
+| Proximal enhancer-like | pELS | DNase + H3K27ac within 2kb of TSS | ~141,800 |
+| Distal enhancer-like | dELS | DNase + H3K27ac >2kb from TSS | ~667,600 |
+| CTCF-only | CTCF-only | DNase + CTCF, no H3K4me3/H3K27ac | ~56,800 |
+| DNase-H3K4me3 | DNase-H3K4me3 | DNase + H3K4me3, not near TSS | ~25,500 |
 
 These cCREs are accessible via the SCREEN web interface and provide the foundation for variant annotation.
 
@@ -98,7 +98,7 @@ encode_get_facets(organ="pancreas")
 encode_get_facets(organ="liver")
 ```
 
-**If the relevant tissue has limited ENCODE data**: check whether Tier 1 cell lines (K562, GM12878, H1-hESC) or Roadmap Epigenomics data can serve as proxies. Document the tissue mismatch explicitly.
+**If the relevant tissue has limited ENCODE data**: check whether Tier 1 cell lines (K562, GM12878, H1) or Roadmap Epigenomics data can serve as proxies. Document the tissue mismatch explicitly.
 
 ## Step 3: Retrieve Tissue-Specific Functional Data
 
@@ -131,25 +131,38 @@ encode_search_experiments(assay_title="TF ChIP-seq", target="CTCF", organ="...")
 
 ### Layer 4: 3D Chromatin (enhancer-gene connections)
 ```
-encode_search_experiments(assay_title="Hi-C", organ="...")
+encode_search_experiments(assay_title="intact Hi-C", organ="...")
 encode_search_experiments(assay_title="ChIA-PET", organ="...")
 ```
+
+Most ENCODE Hi-C experiments are titled "intact Hi-C"; "in situ Hi-C", "dilution Hi-C", "Hi-C" and "capture Hi-C" are separate assay titles with fewer experiments, so search them too when intact Hi-C is missing for your tissue.
 
 ### Layer 5: Gene Expression (for target gene validation)
 ```
 encode_search_experiments(assay_title="total RNA-seq", organ="...", biosample_type="tissue")
 ```
 
-For each experiment, get peak files:
+For each experiment, get peak files. The peak output type depends on the assay: ATAC-seq and TF ChIP-seq have "IDR thresholded peaks"; Histone ChIP-seq has no IDR thresholded peaks, only "replicated peaks" (or "pseudoreplicated peaks" for single-replicate experiments):
 ```
+# ATAC-seq, TF ChIP-seq
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
     output_type="IDR thresholded peaks",
     assembly="GRCh38",
-    preferred_default=True
+    status="released"
+)
+# Histone ChIP-seq
+encode_list_files(
+    experiment_accession="ENCSR...",
+    file_format="bed",
+    output_type="replicated peaks",
+    assembly="GRCh38",
+    status="released"
 )
 ```
+
+Do not combine `output_type="IDR thresholded peaks"` with `preferred_default=True` for ATAC-seq: the default peak file of an ATAC-seq experiment is its pseudoreplicated peaks, so that combination returns no files.
 
 Track all experiments used:
 ```
@@ -248,8 +261,9 @@ Activity-By-Contact model uses ENCODE ATAC-seq + H3K27ac + Hi-C to predict enhan
 
 ### Approach 2: Hi-C/ChIA-PET Chromatin Contacts
 ```
-encode_search_experiments(assay_title="Hi-C", organ="...")
+encode_search_experiments(assay_title="intact Hi-C", organ="...")
 ```
+Intact Hi-C experiments include loop calls (`output_type="loops"`, `file_format="bedpe"`); check whether one loop anchor contains the variant and the other a gene promoter.
 - Check whether the variant's enhancer physically contacts a gene promoter
 - Loop-level resolution (~5–10 kb) is sufficient for most enhancer-gene assignments
 - **Caveat**: Not all enhancer-promoter contacts are functional
@@ -302,7 +316,7 @@ encode_log_derived_file(
     description="Functional annotation of [N] GWAS variants for [disease] using ENCODE H3K27ac, ATAC-seq, TF ChIP-seq, and Hi-C in [tissue]",
     file_type="variant_annotation",
     tool_used="bedtools intersect + custom scoring",
-    parameters="LD expansion r2>0.8 EUR, GRCh38, IDR thresholded peaks, priority scoring v1"
+    parameters="LD expansion r2>0.8 EUR, GRCh38, IDR thresholded peaks (ATAC-seq, TF ChIP-seq), replicated peaks (Histone ChIP-seq), priority scoring v1"
 )
 ```
 
@@ -350,7 +364,7 @@ encode_link_reference(
 - Always use enhancer-gene linking (ABC model, Hi-C) rather than simple proximity
 
 ### Cell Line vs. Primary Tissue
-- ENCODE Tier 1 cell lines (K562, GM12878, H1-hESC) have the most comprehensive data but are transformed/immortalized
+- ENCODE Tier 1 cell lines (K562, GM12878, H1) have the most comprehensive data but are transformed/immortalized
 - Regulatory landscapes in cell lines may differ substantially from primary tissue
 - Use cell line data as a starting point, but validate key findings against tissue data when available
 
@@ -382,9 +396,9 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR400PAN", "assay_title": "ATAC-seq", "biosample_summary": "islet of Langerhans", "status": "released"}
+    {"accession": "ENCSR705KEB", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens pancreas tissue female adult (59 years)", "status": "released"}
   ],
-  "total": 6,
+  "total": 10,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -395,18 +409,18 @@ Expected output:
 ### Step 2: Download peaks and extract variant positions
 
 ```
-encode_download_files(file_accessions=["ENCFF500ISL"], download_dir="/data/variant_annotation")
+encode_download_files(file_accessions=["ENCFF360KWB"], download_dir="/data/variant_annotation")
 ```
 
 ### Step 3: Layer 1 — Ensembl VEP consequence prediction
 
-Using Ensembl REST API:
+Using Ensembl REST API (GRCh38 coordinates; rs7903146 is chr10:112998590 C>T):
 ```
 POST https://rest.ensembl.org/vep/human/region
-{"variants": ["10 114758349 . T C"]}
+{"variants": ["10 112998590 . C T"]}
 ```
 
-Result: `regulatory_region_variant` in active promoter region.
+Result: `intron_variant` in TCF7L2 (the most severe consequence in the default output).
 
 ### Step 4: Layer 2 — ClinVar clinical significance
 
@@ -414,41 +428,46 @@ Result: `regulatory_region_variant` in active promoter region.
 GET https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=clinvar&term=rs7903146
 ```
 
-Result: `Pathogenic` for type 2 diabetes mellitus.
+Result: `risk factor` for type 2 diabetes mellitus susceptibility (VCV000007413); ClinVar does not classify it as pathogenic.
 
 ### Step 5: Layer 3 — gnomAD population frequency
 
 ```graphql
 {
-  variant(dataset: gnomad_r4, variantId: "10-114758349-T-C") {
-    genome { af populations { id af } }
+  variant(dataset: gnomad_r4, variantId: "10-112998590-C-T") {
+    genome { af ac an populations { id ac an } }
   }
 }
 ```
 
-Result: AF=0.30 globally, AF=0.08 in East Asian populations.
+`VariantPopulation` has no `af` field; compute each population's AF as `ac / an`.
+
+Result: AF=0.27 globally, AF=0.03 in East Asian (`eas`) populations.
 
 ### Step 6: Layer 4 — GWAS Catalog trait association
 
 ```
-GET https://www.ebi.ac.uk/gwas/rest/api/singleNucleotidePolymorphisms/rs7903146
+GET https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs7903146
+GET https://www.ebi.ac.uk/gwas/rest/api/v2/associations?rs_id=rs7903146&sort=p_value&direction=asc
 ```
 
-Result: Associated with type 2 diabetes (p=2.4×10⁻¹²), fasting glucose, insulin resistance.
+The first call returns the SNP record (GRCh38 position, mapped gene TCF7L2); the second returns its trait associations. The v2 API uses snake_case fields (`p_value`, `efo_traits`, `snp_effect_allele`); `p_value` reads 0.0 when the value is too small for a double, so read `pvalue_mantissa` and `pvalue_exponent` instead. The legacy `/gwas/rest/api/singleNucleotidePolymorphisms/` endpoint is deprecated and rate limited.
+
+Result: Several hundred associations, led by type 2 diabetes (strongest reported p ≈ 3×10⁻¹³¹⁵), plus glucose, HbA1c and body mass index.
 
 ### Step 7: Generate unified annotation report
 
 Combine all layers:
 | Field | Value |
 |---|---|
-| Variant | rs7903146 (chr10:114758349 T>C) |
-| VEP consequence | regulatory_region_variant |
-| ClinVar significance | Pathogenic |
-| gnomAD AF | 0.30 (global) |
-| GWAS trait | Type 2 diabetes (p=2.4e-12) |
-| ENCODE context | In islet ATAC-seq peak (open chromatin) |
+| Variant | rs7903146 (chr10:112998590 C>T, GRCh38) |
+| VEP consequence | intron_variant (TCF7L2) |
+| ClinVar significance | Risk factor (VCV000007413) |
+| gnomAD AF | 0.27 (global), 0.03 (East Asian) |
+| GWAS trait | Type 2 diabetes (strongest p ≈ 3e-1315) |
+| ENCODE context | No IDR thresholded ATAC-seq peak in 9 bulk pancreas tissue samples (ENCSR808ZMK's pseudoreplicated peaks ENCFF480ITE overlap it); H3K27ac peak in both endocrine pancreas (islet) donors |
 
-**Interpretation**: This is a well-characterized T2D risk variant in an islet-specific regulatory element. The 30% global AF confirms it's a common risk variant, consistent with its role in polygenic T2D risk.
+**Interpretation**: This is a well-characterized T2D risk variant. In ENCODE its site carries H3K27ac only in endocrine pancreas tissue, not in bulk pancreas, which is mostly exocrine; islet-resolved data are needed to see the element. ClinVar lists it as a risk factor, not a pathogenic variant, and the 27% global AF makes it a common allele with a modest per-allele effect, consistent with its role in polygenic T2D risk.
 
 ### Integration with downstream skills
 - ENCODE peaks from → **regulatory-elements** define the variant search space
@@ -469,9 +488,9 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR400PAN", "assay_title": "ATAC-seq", "biosample_summary": "islet of Langerhans"}
+    {"accession": "ENCSR705KEB", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens pancreas tissue female adult (59 years)"}
   ],
-  "total": 6,
+  "total": 10,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -481,30 +500,37 @@ Expected output:
 
 ### 2. Get peak files for variant intersection
 ```
-encode_list_files(experiment_accession="ENCSR400PAN", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR705KEB", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38", status="released")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (file records abridged):
 ```json
-[
-  {"accession": "ENCFF500ISL", "output_type": "IDR thresholded peaks", "file_format": "bed", "file_type": "bed narrowPeak", "file_size_human": "0.8 MB"}
-]
+{
+  "files": [
+    {"accession": "ENCFF360KWB", "output_type": "IDR thresholded peaks", "file_format": "bed", "file_type": "bed narrowPeak", "file_size_human": "2.4 MB", "assembly": "GRCh38", "status": "released", "preferred_default": false}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### 3. Track variant annotation experiments
 ```
-encode_track_experiment(accession="ENCSR400PAN", notes="Islet ATAC-seq for multi-source variant annotation pipeline")
+encode_track_experiment(accession="ENCSR705KEB", notes="Pancreas ATAC-seq for multi-source variant annotation pipeline")
 ```
 
-Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`):
+Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`; software lists abridged). The experiment's GEO cross-reference is linked automatically, and both of its analyses are listed, including the revoked one:
 ```json
 {
-  "tracking": {"accession": "ENCSR400PAN", "action": "tracked"},
+  "tracking": {"accession": "ENCSR705KEB", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE169809"}],
   "publications_found": 0,
   "publications": [],
-  "pipelines_found": 1,
+  "pipelines_found": 2,
   "pipelines": [
-    {"title": "ATAC-seq (replicated)", "version": "2.2.1", "software": [{"name": "bowtie2", "version": "2.3.4.3"}], "status": "released"}
+    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.1.1"}], "status": "revoked"},
+    {"title": "ENCODE4 v1.9.1 GRCh38", "version": "1.9.1", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.1.1"}], "status": "released"}
   ]
 }
 ```

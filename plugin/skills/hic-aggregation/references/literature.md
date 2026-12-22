@@ -1,6 +1,6 @@
 # Hi-C Aggregation — Literature References
 
-**Last updated:** 2026-03-07
+**Last updated:** 2026-09-22
 **Purpose:** Reference catalog for the hic-aggregation skill — papers supporting the union-based approach for aggregating Hi-C chromatin loop calls across experiments, resolution-aware anchor matching, and the critical finding that loop callers produce highly discordant results.
 
 ---
@@ -11,19 +11,20 @@
 
 ### Reyna et al. 2025 — Loop Catalog: comprehensive chromatin loop resource
 
-- **Citation:** Reyna J, et al. Loop Catalog: a comprehensive, cell type-specific resource of chromatin loops. Nucleic Acids Research, 2025.
-- **Citations:** ~20
-- **Key findings:** Created the largest union catalog of chromatin loops, containing 4.19 million unique loops across 1,089 Hi-C datasets from human cell types and tissues. Used resolution-aware merging at 5kb, 10kb, and 25kb bins, matching loop anchors within one bin-width tolerance to account for resolution-dependent positional uncertainty. Demonstrated that the union approach captures both constitutive loops (shared across >50% of cell types) and cell-type-specific loops, providing the most comprehensive 3D genome map available. This catalog validates the union-based aggregation strategy used in this skill.
+- **Citation:** Reyna J, Fetter K, Ignacio R, et al. Loop Catalog: a comprehensive HiChIP database of human and mouse samples. Genome Biology, 26:175, 2025.
+- **DOI:** [10.1186/s13059-025-03615-5](https://doi.org/10.1186/s13059-025-03615-5)
+- **PMID:** 40542429 | **PMC:** PMC12180236
+- **Key findings:** Web database of loop calls from 1,334 HiChIP samples (over 1,000 distinct, from more than 150 studies) plus 44 high-resolution Hi-C samples, human and mouse, uniformly processed. HiChIP loops were called with FitHiChIP at 5 kb, 10 kb and 25 kb; the catalog holds more than 4.19 million unique loops at 5 kb resolution. Relevant here as a precedent for pooling loop calls from many samples into one catalog; the paper does not describe a Hi-C union-merging method.
 
 ---
 
 ### Wolff et al. 2022 — Loop caller benchmarking
 
-- **Citation:** Wolff J, Bhardwaj V, Nothjunge S, Richard G, Renschler G, Gilsbach R, Manke T, Backofen R, Ramírez F, Grüning BA. Galaxy HiCExplorer 3: a web server for reproducible Hi-C, capture Hi-C and single-cell Hi-C data analysis, quality control and visualization. Nucleic Acids Research, 50(W1):W697-W705, 2022.
-- **DOI:** [10.1093/nar/gkac407](https://doi.org/10.1093/nar/gkac407)
-- **PMID:** 35639517
-- **Citations:** ~100
-- **Key findings:** Benchmark showing that different Hi-C loop callers (HiCCUPS, HICCUPS2, Mustache, HiCExplorer, Fit-Hi-C2, chromosight) intersect by approximately 50% at most when applied to the same dataset. This ~50% concordance rate is the critical context for why union-based aggregation is necessary: no single caller captures all real loops, and combining calls from multiple callers and experiments provides the most complete contact map. This finding parallels the principle from histone ChIP-seq that absence of a peak does not mean absence of a binding site.
+- **Citation:** Wolff J, Backofen R, Grüning B. Loop detection using Hi-C data with HiCExplorer. GigaScience, 11:giac061, 2022.
+- **DOI:** [10.1093/gigascience/giac061](https://doi.org/10.1093/gigascience/giac061)
+- **PMID:** 35809047 | **PMC:** PMC9270730
+- **Citations:** ~80
+- **Key findings:** Introduces HiCExplorer's loop caller and compares it with HiCCUPS, HOMER, chromosight, cooltools, Fit-Hi-C 2 and Peakachu on the Rao et al. 2014 in situ Hi-C maps at 10 kb resolution. The loop sets of these callers intersect by approximately 50% at most when applied to the same dataset (HiCExplorer and HiCCUPS share 46% of their loops), which the authors attribute largely to noise in the Hi-C data. This ~50% concordance rate is the critical context for why union-based aggregation is necessary: no single caller captures all real loops, and combining calls from multiple callers and experiments provides the most complete contact map. This finding parallels the principle from histone ChIP-seq that absence of a peak does not mean absence of a binding site.
 
 ---
 
@@ -31,7 +32,7 @@
 
 - **Citation:** Roayaei Ardakany A, Gezer HT, Lonardi S, Ay F. Mustache: multi-scale detection of chromatin loops from Hi-C and Micro-C maps using scale-space representation. Genome Biology, 21:256, 2020.
 - **DOI:** [10.1186/s13059-020-02167-0](https://doi.org/10.1186/s13059-020-02167-0)
-- **PMID:** 33023656 | **PMC:** PMC7537270
+- **PMID:** 32998764 | **PMC:** PMC7528378
 - **Citations:** ~165
 - **Key findings:** Introduced Mustache, a multi-scale loop caller that uses scale-space theory to detect loops at multiple resolutions simultaneously. Recovers more experimentally validated loops than HiCCUPS, particularly at lower sequencing depths, because multi-scale analysis captures both sharp and diffuse contact enrichments. Relevant to aggregation because combining Mustache and HiCCUPS calls from the same dataset substantially increases the loop catalog — further supporting the union approach.
 
@@ -67,15 +68,20 @@
 
 ### Chakraborty et al. 2025 — AQuA Tools
 
-- **Citation:** Chakraborty A, et al. AQuA Tools: toolkit for paired-region analysis of Hi-C and related data. 2025.
-- **Key findings:** Computational toolkit for BEDPE intersection, union, and annotation, specifically designed for Hi-C loop analysis. Handles the paired-region arithmetic required for loop aggregation: two loops are considered "the same" only if both anchors overlap (not just one). Provides functions for resolution-aware anchor matching where anchor overlap is defined within one bin-width tolerance (e.g., anchors within 10kb of each other at 10kb resolution are considered matching).
+- **Citation:** Chakraborty M, Morgan L, Scacheri Q, et al. AQuA Tools: clear and reliable BEDPE operations for 3D genomics. Bioinformatics, 41(9):btaf510, 2025.
+- **DOI:** [10.1093/bioinformatics/btaf510](https://doi.org/10.1093/bioinformatics/btaf510)
+- **PMID:** 40973037 | **PMC:** PMC12453685
+- **Code:** https://github.com/axiotl/aqua-tools
+- **Key findings:** Suite of shell- and R-based command-line tools for core operations on contact matrices and BEDPE files, designed to chain with standard UNIX commands. `union_bedpe` handles the paired-region arithmetic required for loop aggregation: two loops are merged only if both anchors overlap (not just one). It has no distance tolerance, so anchors that do not overlap are not matched; harmonize anchors to a common resolution first.
 
 ---
 
-### Flores et al. 2024 — mariner: R/Bioconductor for BEDPE operations
+### Davis et al. 2024 — mariner: R/Bioconductor for Hi-C loop operations
 
-- **Citation:** Flores EK, et al. mariner: an R/Bioconductor package for exploring Hi-C data. Bioinformatics, 2024.
-- **Key findings:** R/Bioconductor package for BEDPE manipulation including merging loops across experiments with configurable anchor tolerance. Provides functions for loop intersection, union, and annotation within the Bioconductor framework, integrating with InteractionSet and GenomicRanges. Useful for users who prefer R-based analysis of aggregated Hi-C loop catalogs.
+- **Citation:** Davis ES, Parker SM, Kramer NE, Flores EK, Kiran M, Phanstiel DH. Mariner: explore the Hi-Cs. Bioinformatics, 40(6):btae352, 2024.
+- **DOI:** [10.1093/bioinformatics/btae352](https://doi.org/10.1093/bioinformatics/btae352)
+- **PMID:** 38814811 | **PMC:** PMC11176088
+- **Key findings:** R/Bioconductor package for Hi-C data, including merging loops across experiments within a set distance (`mergePairs`, which clusters pairs within a radius). Integrates with InteractionSet and GenomicRanges. Useful for users who prefer R-based analysis of aggregated Hi-C loop catalogs.
 
 ---
 
@@ -87,7 +93,7 @@
 
 - **Citation:** Yardimci GG, Ozadam H, Sauria MEG, et al. Measuring the reproducibility and quality of Hi-C data. Genome Biology, 20:57, 2019.
 - **DOI:** [10.1186/s13059-019-1658-7](https://doi.org/10.1186/s13059-019-1658-7)
-- **PMID:** 30890173 | **PMC:** PMC6425651
+- **PMID:** 30890172 | **PMC:** PMC6423771
 - **Citations:** ~250
 - **Key findings:** Established that cis/trans ratio and long-range cis fraction are the most informative quality metrics for Hi-C data. Experiments with poor quality metrics should be excluded from loop aggregation. Loop calling requires substantially deeper sequencing than compartment or TAD analysis — minimum 500M+ valid contacts for loops at 5-10kb resolution. These quality thresholds gate which experiments are included in the aggregation workflow.
 

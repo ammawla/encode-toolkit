@@ -1,6 +1,6 @@
 # Publication Trust — Literature References
 
-**Last updated:** 2026-03-07
+**Last updated:** 2026-09-22
 **Purpose:** Reference catalog for the publication-trust skill — papers on research reproducibility, publication quality assessment, image integrity, retraction patterns, and assay-specific quality standards used to evaluate the trustworthiness of genomic studies.
 
 ---
@@ -31,7 +31,7 @@
 
 - **Citation:** Steen RG, Casadevall A, Fang FC. Why has the number of scientific retractions increased? *PLoS ONE*, 8(7), e68397, 2013.
 - **DOI:** [10.1371/journal.pone.0068397](https://doi.org/10.1371/journal.pone.0068397)
-- **PMID:** 23874614 | **PMC:** PMC3715440
+- **PMID:** 23861902 | **PMC:** PMC3704583
 - **Citations:** ~500
 - **Key findings:** Analyzed 2,047 retracted biomedical and life-science articles indexed in PubMed and found that the increase in retractions was due to both increased scrutiny and an increase in the fraction of articles requiring retraction. Fraud accounted for 43% of retractions, with duplicate publication (14%) and plagiarism (10%) also prominent. Understanding retraction patterns helps the publication-trust skill identify red flags in cited literature and provides context for why automated quality checks are valuable.
 
@@ -41,7 +41,7 @@
 
 - **Citation:** Bik EM, Casadevall A, Fang FC. The prevalence of inappropriate image duplication in biomedical research publications. *mBio*, 7(3), e00809-16, 2016.
 - **DOI:** [10.1128/mBio.00809-16](https://doi.org/10.1128/mBio.00809-16)
-- **PMID:** 27273827 | **PMC:** PMC4916379
+- **PMID:** 27273827 | **PMC:** PMC4941872
 - **Citations:** ~400
 - **Key findings:** Screened 20,621 papers from 40 journals and found that 3.8% contained problematic figures with inappropriately duplicated images, with about half of these representing deliberate manipulation. The prevalence was consistent across journals and over time. This work highlights a specific category of research integrity issues that the publication-trust skill should flag when evaluating experimental evidence, particularly for studies claiming novel functional genomic findings.
 
@@ -61,7 +61,7 @@
 
 ### Landt et al. 2012 — ChIP-seq quality guidelines
 
-- **Citation:** Landt SG, Marinov GK, Kundaje A, Kheradpour P, Pauli F, Batzoglou S, Bernstein BE, Bickel P, Brown JB, Cayting P, Chen Y, DeSalvo G, Epstein C, Fisher-Aylor KI, Euskirchen G, Gerstein M, Gertz J, Hartemink AJ, Hoffman MM, Iyer VR, Jung YL, Karmakar S, Kellis M, Kharchenko PV, Li Q, Liu T, Liu XS, Ma L, Miber A, Morrison A, Mnoz D, Myers RM, Park PJ, Pazin MJ, Perry MD, Raha D, Reddy TE, Rozowsky J, Shoresh N, Sidow A, Slattery M, Stamatoyannopoulos JA, Tolstorukov MY, White KP, Xi S, Farnham PJ, Green RD, Hager GL, Spencer V, Snyder M. ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia. *Genome Research*, 22(9), 1813-1831, 2012.
+- **Citation:** Landt SG, Marinov GK, Kundaje A, Kheradpour P, Pauli F, Batzoglou S, Bernstein BE, Bickel P, Brown JB, Cayting P, Chen Y, DeSalvo G, Epstein C, Fisher-Aylor KI, Euskirchen G, Gerstein M, Gertz J, Hartemink AJ, Hoffman MM, Iyer VR, Jung YL, Karmakar S, Kellis M, Kharchenko PV, Li Q, Liu T, Liu XS, Ma L, Milosavljevic A, Myers RM, Park PJ, Pazin MJ, Perry MD, Raha D, Reddy TE, Rozowsky J, Shoresh N, Sidow A, Slattery M, Stamatoyannopoulos JA, Tolstorukov MY, White KP, Xi S, Farnham PJ, Lieb JD, Wold BJ, Snyder M. ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia. *Genome Research*, 22(9), 1813-1831, 2012.
 - **DOI:** [10.1101/gr.136184.111](https://doi.org/10.1101/gr.136184.111)
 - **PMID:** 22955991 | **PMC:** PMC3431496
 - **Citations:** ~3,400
@@ -73,7 +73,7 @@
 
 - **Citation:** Amemiya HM, Kundaje A, Boyle AP. The ENCODE Blacklist: identification of problematic regions of the genome. *Scientific Reports*, 9(1), 9354, 2019.
 - **DOI:** [10.1038/s41598-019-45839-z](https://doi.org/10.1038/s41598-019-45839-z)
-- **PMID:** 31249361 | **PMC:** PMC6597562
+- **PMID:** 31249361 | **PMC:** PMC6597582
 - **Citations:** ~1,400
 - **Key findings:** Defined genomic regions that produce artifactual signal in functional genomics experiments due to excessive mappability, assembly errors, or problematic repeat content. The blacklist covers regions in human (GRCh38, hg19), mouse (mm10), worm, and fly genomes. Failure to apply the ENCODE Blacklist is a significant quality concern that the publication-trust skill checks for, as peaks or signals in blacklisted regions represent technical artifacts rather than genuine biological signal.
 

@@ -31,25 +31,47 @@ Like histone marks and accessibility, chromatin loops are a **detection question
 
 **BEDPE format** (Paired-End BED):
 ```
-chr1  start1  end1  chr2  start2  end2  name  score  strand1  strand2
+chr1  start1  end1  chr2  start2  end2  name  score  strand1  strand2  [extra columns]
 ```
-Each row represents a contact between two genomic anchor regions.
+Each row represents a contact between two genomic anchor regions. The first six columns are always the two anchors.
+
+**ENCODE Hi-C loop files** are HiCCUPS output from Juicer, served gzipped (`ENCFF....bedpe.gz`):
+- Files from the ENCODE processing pipeline start with two `#` header lines: the column names and `# juicer_tools version ...`. Older lab-submitted files have only the column-name line.
+- 24 columns. Files from juicer_tools 2.13.07 append 9 localizer columns (`highRes_start_1` ... `localPeakID`), which are `NA` when unset, for 33 in total.
+- `name`, `score`, `strand1` and `strand2` (columns 7-10) are `.`. The significance values are in columns 12-20:
+
+| Column(s) | Field(s) |
+|-----------|----------|
+| 11 | color |
+| 12 | observed |
+| 13-16 | expectedBL, expectedDonut, expectedH, expectedV |
+| 17-20 | fdrBL, fdrDonut, fdrH, fdrV |
+| 21-24 | numCollapsed, centroid1, centroid2, radius |
+
+- Anchor widths can differ within one file (for example 1, 2, 5 and 10 kb), because HiCCUPS merges calls made at several resolutions.
 
 ### Literature Support
-- **Loop Catalog** (Reyna et al. 2025, Nucleic Acids Research): Created a union catalog of 4.19M unique loops across 1,089 Hi-C datasets. Demonstrated that union approach captures tissue-specific and constitutive loops. Used resolution-aware merging at 5kb, 10kb, and 25kb bins.
-- **AQuA Tools** (Chakraborty et al. 2025): Toolkit for BEDPE intersection, union, and annotation. Handles paired-region arithmetic.
-- **mariner** (Flores et al. 2024, Bioinformatics): R/Bioconductor package for BEDPE manipulation including merging loops across experiments with configurable anchor tolerance.
-- **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Integrated Hi-C data across tissues to define regulatory loops connecting enhancers to promoters.
+- **Loop Catalog** (Reyna et al. 2025, Genome Biology): Database of loop calls from 1,334 HiChIP samples (over 1,000 distinct) and 44 high-resolution Hi-C samples, with more than 4.19M unique loops at 5 kb resolution. Loops were called at 5, 10 and 25 kb. A precedent for pooling loop calls from many samples into one catalog.
+- **AQuA Tools** (Chakraborty et al. 2025, Bioinformatics): Shell and R command-line tools for BEDPE operations, including union and intersection of loop sets.
+- **mariner** (Davis et al. 2024, Bioinformatics): R/Bioconductor package for Hi-C data that clusters and merges loop pairs across files within a set distance (`mergePairs`).
 - **ENCODE Blacklist** (Amemiya et al. 2019, Scientific Reports, 1,372 citations): Problematic genomic regions to filter from loop anchors. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
 - **Mustache** (Roayaei Ardakany et al. 2020, Genome Biology, 165 citations): Multi-scale loop caller that recovers more validated loops than HICCUPS. Different callers produce discordant loop sets.
 - **Wolff et al. 2022** (GigaScience): Benchmark showing loop callers intersect by **~50% at most** — critical context for why union approach is necessary.
 
 ## Step 1: Find All Available Hi-C Data
 
+ENCODE files Hi-C experiments under several assay titles: mostly `intact Hi-C` and `in situ Hi-C`, plus a few `dilution Hi-C` and plain `Hi-C`. The portal matches `assay_title` exactly, so run one search per title and merge the results:
+
 ```
 encode_search_experiments(
-    assay_title="Hi-C",
+    assay_title="intact Hi-C",
     organ="pancreas",           # user's tissue of interest
+    biosample_type="tissue",
+    limit=100
+)
+encode_search_experiments(
+    assay_title="in situ Hi-C",
+    organ="pancreas",
     biosample_type="tissue",
     limit=100
 )
@@ -61,9 +83,10 @@ Present a summary to the user:
 - Unique donors/biosamples
 - Resolution(s) available (check experiment metadata)
 
-Use `encode_get_facets` to check availability:
+Use `encode_get_facets` to check availability, again once per assay title:
 ```
-encode_get_facets(assay_title="Hi-C", organ="pancreas")
+encode_get_facets(assay_title="intact Hi-C", organ="pancreas")
+encode_get_facets(assay_title="in situ Hi-C", organ="pancreas")
 ```
 
 **Note**: Hi-C data is computationally expensive to produce, so there are typically fewer experiments per tissue than ChIP-seq or ATAC-seq. Even 2-3 experiments can be valuable for union catalogs.
@@ -146,6 +169,8 @@ anchor resolution, which Step 4 needs; gzipped inputs are read directly.
 python3 scripts/validate_loops.py sample.bedpe [--min-distance 20000] [--expected-resolution 10000]
 ```
 
+The awk and bedtools steps below read plain text, so decompress each file first (`gunzip -k ENCFF....bedpe.gz`).
+
 ## Step 4: Understanding Hi-C Resolution and Anchors
 
 ### Critical: Resolution-Aware Processing
@@ -161,17 +186,18 @@ Hi-C loop anchors are **binned regions**, not precise positions. The resolution 
 **All loops being merged must be at the same resolution**, or anchors must be harmonized to a common resolution.
 
 ### Harmonizing Resolution
-If experiments have loops called at different resolutions:
+If experiments have loops called at different resolutions, or a file mixes anchor widths (ENCODE HiCCUPS files do):
 ```bash
-# Expand 5kb anchors to 10kb resolution
-awk -v res=10000 'BEGIN{OFS="\t"} {
+# Expand 5kb anchors to 10kb resolution; '#' header lines pass through unchanged,
+# and all other columns are kept (Step 5b needs the HiCCUPS columns)
+awk -v res=10000 'BEGIN{OFS="\t"} /^#/{print; next} {
     # Bin anchor 1
-    bin1_start = int($2/res) * res
-    bin1_end = bin1_start + res
+    $2 = int($2/res) * res
+    $3 = $2 + res
     # Bin anchor 2
-    bin2_start = int($5/res) * res
-    bin2_end = bin2_start + res
-    print $1, bin1_start, bin1_end, $4, bin2_start, bin2_end, $7, $8, $9, $10
+    $5 = int($5/res) * res
+    $6 = $5 + res
+    print
 }' fine_res_loops.bedpe > harmonized_loops.bedpe
 ```
 
@@ -196,15 +222,16 @@ comm -12 <(sort clean_rows_1.txt) <(sort clean_rows_2.txt) > clean_rows.txt
 awk 'NR==FNR{a[$1];next} FNR in a' clean_rows.txt sample.bedpe > sample.filtered.bedpe
 ```
 
-### 5b. Score Filtering
-Filter by interaction score/significance:
+### 5b. Enrichment Filtering
+The `score` column (col 8) of ENCODE loop files is `.`, so it cannot be used. Every loop in the file has already passed HiCCUPS's FDR cutoff (default 0.1), and the donut FDR (col 18) of the calls is usually far below that, so an FDR cut removes little. Rank loops by donut enrichment instead, observed (col 12) / expectedDonut (col 14), and drop the weakest 25%:
 ```bash
-# If BEDPE has a score column (col 8), filter to significant interactions
-# Keep top 75% by score (true distribution quantile, not range-based)
-TOTAL=$(wc -l < sample.filtered.bedpe)
-LINE_25=$(echo "$TOTAL" | awk '{printf "%d", $1 * 0.25}')
-THRESHOLD=$(sort -k8,8n sample.filtered.bedpe | awk -v line="$LINE_25" 'NR==line{print $8}')
-awk -v t="$THRESHOLD" '$8 >= t' sample.filtered.bedpe > sample.qfiltered.bedpe
+# Needs the HiCCUPS columns: a file with fewer than 14 columns has nothing to rank, so skip this step for it
+awk '!/^#/ && NF < 14 {print "not HiCCUPS output: skip Step 5b" > "/dev/stderr"; exit 1}' sample.filtered.bedpe
+# Keep the top 75% by enrichment (true distribution quantile, not range-based)
+awk 'BEGIN{OFS="\t"} /^#/{next} $14 + 0 > 0 {print $12 / $14, $0}' sample.filtered.bedpe | \
+    sort -k1,1g > sample.ranked.tmp
+DROP=$(awk 'END{printf "%d", NR * 0.25}' sample.ranked.tmp)
+tail -n +$((DROP + 1)) sample.ranked.tmp | cut -f2- > sample.qfiltered.bedpe
 ```
 
 ### 5c. Remove Self-Ligation Artifacts
@@ -230,71 +257,64 @@ Loop 2:    [anchor2A]------[anchor2B]
 
 These should merge if anchor1A overlaps anchor2A AND anchor1B overlaps anchor2B.
 
-### Method A: bedtools pairToPair (Recommended for simple union)
+Both methods below read each sample's `*.clean.bedpe` directly, one file per sample, and count **distinct samples** per loop. A sample can put more than one call into the same bin pair (rare at 10 kb in ENCODE HiCCUPS files, more common at coarser bins), and counting calls would then overstate support.
+
+### Method A: Loop IDs from Binned Anchors (awk)
 
 ```bash
-# Concatenate all filtered loops
-cat sample1.clean.bedpe sample2.clean.bedpe ... > all_loops.bedpe
-
-# Sort by anchor 1 coordinates
-sort -k1,1 -k2,2n -k4,4 -k5,5n all_loops.bedpe > all_loops.sorted.bedpe
-
-# Use a custom merge approach:
-# 1. Bin anchors to resolution, creating a loop ID
-# 2. Group by loop ID
-# 3. Count support
-
-awk -v res=10000 'BEGIN{OFS="\t"} {
-    # Create binned anchor coordinates as loop identifier
-    a1_bin = $1 ":" int($2/res)*res
-    a2_bin = $4 ":" int($5/res)*res
-    # Canonical order (smaller coordinate first) to handle orientation
-    if (a1_bin < a2_bin) loop_id = a1_bin "-" a2_bin
-    else loop_id = a2_bin "-" a1_bin
-    print loop_id, $0
-}' all_loops.sorted.bedpe | \
-sort -k1,1 | \
+# 1. Bin anchors to the resolution to build a loop ID; tag each call with its file (sample)
+# 2. Group calls by loop ID
+# 3. Count distinct samples per loop ID
+# ENCODE HiCCUPS files are intra-chromosomal with anchor 1 upstream of anchor 2;
+# for other sources, put anchors in that order first (see Method B)
+awk -v res=10000 'BEGIN{OFS="\t"} /^#/{next} {
+    loop_id = $1 ":" int($2/res)*res "-" $4 ":" int($5/res)*res
+    print loop_id, FILENAME, $1, $2, $3, $4, $5, $6
+}' sample*.clean.bedpe | \
+sort -k1,1 -k2,2 | \
 awk 'BEGIN{OFS="\t"} {
     if ($1 != prev_id) {
-        if (NR > 1) print chr1, start1, end1, chr2, start2, end2, count, max_score
-        prev_id = $1
-        chr1=$2; start1=$3; end1=$4; chr2=$5; start2=$6; end2=$7
-        count = 1; max_score = $9
+        if (NR > 1) print chr1, start1, end1, chr2, start2, end2, n_samples
+        prev_id = $1; prev_sample = $2
+        chr1=$3; start1=$4; end1=$5; chr2=$6; start2=$7; end2=$8
+        n_samples = 1
     } else {
-        count++
-        if ($9 > max_score) max_score = $9
+        if ($2 != prev_sample) { n_samples++; prev_sample = $2 }
         # Expand anchors to encompass all overlapping calls
-        if ($3 < start1) start1 = $3
-        if ($4 > end1) end1 = $4
-        if ($6 < start2) start2 = $6
-        if ($7 > end2) end2 = $7
+        if ($4 < start1) start1 = $4
+        if ($5 > end1) end1 = $5
+        if ($7 < start2) start2 = $7
+        if ($8 > end2) end2 = $8
     }
 } END {
-    print chr1, start1, end1, chr2, start2, end2, count, max_score
+    if (NR > 0) print chr1, start1, end1, chr2, start2, end2, n_samples
 }' > union_loops.bedpe
+# Columns: chr1, start1, end1, chr2, start2, end2, n_supporting_samples
 ```
 
-### Method B: Resolution-Binned Approach (Loop Catalog method)
+### Method B: Resolution-Binned Approach
 
-Following the Loop Catalog (Reyna et al. 2025) approach:
+Every anchor is binned to a fixed resolution; loops that fall in the same pair of bins are the same loop.
 
 ```bash
-# Bin all loop anchors to a fixed resolution
-awk -v res=10000 'BEGIN{OFS="\t"} {
+# Bin each sample's loop anchors, tagging every row with its file (sample)
+awk -v res=10000 'BEGIN{OFS="\t"} /^#/{next} {
     a1_start = int($2/res) * res
     a1_end = a1_start + res
     a2_start = int($5/res) * res
     a2_end = a2_start + res
     # Canonical ordering
     if ($1 < $4 || ($1 == $4 && a1_start <= a2_start))
-        print $1, a1_start, a1_end, $4, a2_start, a2_end
+        print $1, a1_start, a1_end, $4, a2_start, a2_end, FILENAME
     else
-        print $4, a2_start, a2_end, $1, a1_start, a1_end
-}' all_loops.sorted.bedpe | \
+        print $4, a2_start, a2_end, $1, a1_start, a1_end, FILENAME
+}' sample*.clean.bedpe | \
 sort -u | \
+cut -f1-6 | \
 sort -k1,1 -k2,2n -k4,4 -k5,5n | \
 uniq -c | \
 awk 'BEGIN{OFS="\t"} {print $2,$3,$4,$5,$6,$7,$1}' > union_loops_binned.bedpe
+# sort -u keeps one row per (loop, sample); uniq -c then counts samples
 # Columns: chr1, start1, end1, chr2, start2, end2, n_supporting_samples
 ```
 
@@ -303,17 +323,18 @@ awk 'BEGIN{OFS="\t"} {print $2,$3,$4,$5,$6,$7,$1}' > union_loops_binned.bedpe
 **mariner** (R/Bioconductor):
 ```r
 library(mariner)
-# Read BEDPE files as GInteractions
-loops <- lapply(bedpe_files, read.table)
-# Convert to GInteractions and merge
-gi <- as_ginteractions(loops)
+# read.table skips the '#' header lines (comment.char = "#" is the default)
+loops <- lapply(bedpe_files, read.table, sep = "\t")
+# as_ginteractions takes one data.frame, so convert each file's anchor columns separately
+gi <- lapply(loops, function(d) as_ginteractions(d[, 1:6], starts.in.df.are.0based = TRUE))
 merged <- mergePairs(gi, radius = 10000)  # 10kb tolerance
 ```
 
-**AQuA Tools** (Python):
-```python
-# BEDPE union with anchor overlap tolerance
-aqua bedpe-union -i sample1.bedpe sample2.bedpe -o union.bedpe --slop 5000
+**AQuA Tools** (shell and R; installed from https://github.com/axiotl/aqua-tools, which sets up `union_bedpe` as an alias for `union_bedpe.sh`):
+```bash
+# Merges pairs whose two anchors both overlap and prints the six anchor columns (no support count).
+# It rejects '#' lines, so pass the header-free *.clean.bedpe files.
+union_bedpe -P sample1.clean.bedpe -P sample2.clean.bedpe > union_aqua.bedpe
 ```
 
 ## Step 7: Confidence Annotation
@@ -335,7 +356,7 @@ awk -v N=4 '{
 }' union_loops_binned.bedpe > union_loops.annotated.bedpe
 ```
 
-**Context for singletons**: Hi-C loop detection is very sensitive to sequencing depth. Many singletons may simply be under-powered in other samples rather than biologically absent. The Loop Catalog found that a union approach captures ~3x more loops than any individual experiment.
+**Context for singletons**: Hi-C loop detection is very sensitive to sequencing depth. Many singletons may simply be under-powered in other samples rather than biologically absent.
 
 ## Step 8: Separate Analysis for TADs and Compartments
 
@@ -368,7 +389,7 @@ encode_log_derived_file(
     description="Union chromatin loops across N pancreas Hi-C experiments",
     file_type="aggregated_loops",
     tool_used="bedtools + custom merge at 10kb resolution",
-    parameters="blocklist filtered, score >= 25th pctl, self-ligation >= 20kb removed, 10kb resolution binning"
+    parameters="blocklist filtered, donut enrichment (observed/expectedDonut) >= 25th pctl, self-ligation >= 20kb removed, 10kb resolution binning"
 )
 ```
 
@@ -392,7 +413,7 @@ Report to the user:
 
 2. **Sequencing depth sensitivity**: Loop calling requires deep sequencing (400M+ valid pairs). Shallowly sequenced experiments will call far fewer loops — this is under-detection, not absence.
 
-3. **Algorithm differences are LARGE**: Wolff et al. 2022 (GigaScience) found that HICCUPS, Mustache, Fit-Hi-C, and HiCExplorer loop callers **intersect by ~50% at most**. Mustache tends to recover more validated loops (Roayaei Ardakany et al. 2020). If mixing callers, note this in provenance — and this discordance is itself a reason to prefer the union approach.
+3. **Algorithm differences are LARGE**: Wolff et al. 2022 (GigaScience) found that the HiCExplorer, HiCCUPS, HOMER, chromosight, cooltools, Fit-Hi-C 2 and Peakachu loop callers **intersect by ~50% at most**. Mustache, not part of that comparison, recovers more validated loops than HiCCUPS (Roayaei Ardakany et al. 2020). If mixing callers, note this in provenance — and this discordance is itself a reason to prefer the union approach.
 
 4. **Orientation matters**: BEDPE anchors should be canonically ordered (anchor1 < anchor2 by genomic coordinate) before merging to avoid duplicate counting.
 
@@ -404,7 +425,7 @@ Report to the user:
 
 8. **TADs vs loops**: These are different features. TADs are domains (regions), loops are point contacts (pairs). Do not mix them in the same union.
 
-9. **Micro-C as complement**: Micro-C achieves higher resolution than Hi-C and can detect sub-TAD loops. Treat Micro-C loops as compatible with Hi-C loops in a union (Mustache works on both).
+9. **Micro-C as complement**: Micro-C achieves higher resolution than Hi-C and can detect sub-TAD loops. Treat Micro-C loops as compatible with Hi-C loops in a union (Mustache works on both). ENCODE has no released Micro-C experiments, so Micro-C loops come from the user's own data or other sources.
 
 ## Walkthrough: Building a Cross-Tissue Loop Catalog for the MYC Locus
 
@@ -414,18 +435,19 @@ Report to the user:
 ### Step 1: Find Hi-C experiments across tissues
 
 ```
-encode_search_experiments(assay_title="Hi-C", organism="Homo sapiens", limit=50)
+encode_search_experiments(assay_title="intact Hi-C", organism="Homo sapiens", limit=50)
+encode_search_experiments(assay_title="in situ Hi-C", organism="Homo sapiens", limit=50)
 ```
 
-Expected output:
+Expected output of the first call (results abridged; totals as of September 2026):
 ```json
 {
   "results": [
-    {"accession": "ENCSR000AKA", "assay_title": "Hi-C", "biosample_summary": "GM12878", "status": "released"},
-    {"accession": "ENCSR489OCU", "assay_title": "Hi-C", "biosample_summary": "K562", "status": "released"},
-    {"accession": "ENCSR382RFU", "assay_title": "Hi-C", "biosample_summary": "liver", "status": "released"}
+    {"accession": "ENCSR874EIH", "assay_title": "intact Hi-C", "biosample_summary": "Homo sapiens right lobe of liver tissue female adult (41 years)", "status": "released"},
+    {"accession": "ENCSR498AFT", "assay_title": "intact Hi-C", "biosample_summary": "Homo sapiens heart left ventricle tissue female adult (59 years)", "status": "released"},
+    {"accession": "ENCSR569OBN", "assay_title": "intact Hi-C", "biosample_summary": "Homo sapiens stomach tissue female adult (53 years)", "status": "released"}
   ],
-  "total": 89,
+  "total": 340,
   "limit": 50,
   "offset": 0,
   "has_more": true,
@@ -433,28 +455,33 @@ Expected output:
 }
 ```
 
-**Interpretation**: 89 Hi-C experiments available. Select 5–10 spanning diverse tissue types for cross-tissue comparison.
+**Interpretation**: 340 released human intact Hi-C experiments, plus 98 in situ Hi-C from the second call. Most are cell lines; 84 of the intact Hi-C experiments are tissues. Select 5–10 spanning diverse tissue types for cross-tissue comparison.
 
 ### Step 2: List loop files for each experiment
 
 ```
-encode_list_files(experiment_accession="ENCSR000AKA", file_format="bedpe", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR874EIH", file_format="bedpe", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (the file records are under `files`; 2 of the 5 records shown, fields abridged):
 ```json
-[
-  {"accession": "ENCFF001ABC", "output_type": "contact domains", "file_format": "bedpe", "file_size_human": "2.4 MB"},
-  {"accession": "ENCFF002DEF", "output_type": "loops", "file_format": "bedpe", "file_size_human": "1.8 MB"}
-]
+{
+  "files": [
+    {"accession": "ENCFF859TNL", "output_type": "contact domains", "file_format": "bedpe", "preferred_default": true, "file_size_human": "135.4 KB"},
+    {"accession": "ENCFF961GKA", "output_type": "loops", "file_format": "bedpe", "preferred_default": true, "file_size_human": "270.6 KB"}
+  ],
+  "total": 5,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
-**Interpretation**: Use "loops" files for loop aggregation. Contact domains are TADs, not loops.
+**Interpretation**: The 5 bedpe files are two loops files, two contact domains files and one chromatin stripes file. Use "loops" files for loop aggregation. Contact domains are TADs and chromatin stripes are a separate feature, not loops. When an experiment has several loops files, take the one with `preferred_default: true`.
 
 ### Step 3: Download loop files
 
 ```
-encode_download_files(file_accessions=["ENCFF002DEF", "ENCFF003GHI", "ENCFF004JKL"], download_dir="/data/hic_loops")
+encode_download_files(file_accessions=["ENCFF961GKA", "ENCFF702BOL", "ENCFF483FPD"], download_dir="/data/hic_loops")
 ```
 
 Expected output (one of the three `downloaded` entries shown):
@@ -462,10 +489,10 @@ Expected output (one of the three `downloaded` entries shown):
 {
   "downloaded": [
     {
-      "accession": "ENCFF002DEF",
-      "file_path": "/data/hic_loops/ENCFF002DEF.bedpe",
-      "file_size": 1887436,
-      "file_size_human": "1.8 MB",
+      "accession": "ENCFF961GKA",
+      "file_path": "/data/hic_loops/ENCFF961GKA.bedpe.gz",
+      "file_size": 277085,
+      "file_size_human": "270.6 KB",
       "success": true,
       "error": "",
       "md5_verified": true
@@ -476,8 +503,8 @@ Expected output (one of the three `downloaded` entries shown):
     "total_requested": 3,
     "successful": 3,
     "failed": 0,
-    "total_size": 5872025,
-    "total_size_human": "5.6 MB"
+    "total_size": 1974311,
+    "total_size_human": "1.9 MB"
   }
 }
 ```
@@ -485,9 +512,8 @@ Expected output (one of the three `downloaded` entries shown):
 ### Step 4: Aggregate loops with resolution-aware anchor matching
 
 Apply union merge across tissues:
-- Expand loop anchors by ±resolution (e.g., ±5kb for 5kb resolution data)
-- Merge overlapping anchors using bedtools pairToPair
-- Assign tissue support counts to each union loop
+- Decompress the files and harmonize anchors to one resolution (see "Harmonizing Resolution")
+- Merge with Step 6 Method A; with one loops file per tissue, `n_supporting_samples` is the number of tissues
 - Filter: require ≥2 tissue support for conserved loops
 
 ### Step 5: Filter to MYC locus
@@ -509,38 +535,38 @@ awk '$1=="chr8" && $2>=127700000 && $3<=128000000' union_loops.bedpe > myc_loops
 
 ### 1. Survey available Hi-C data by tissue
 ```
-encode_get_facets(assay_title="Hi-C", organism="Homo sapiens")
+encode_get_facets(assay_title="intact Hi-C", organism="Homo sapiens")
 ```
 
-Expected output (facet field names are the top-level keys):
+Repeat with `assay_title="in situ Hi-C"`. Expected output (facet field names are the top-level keys; counts as of September 2026, all statuses):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 24},
-    {"term": "blood", "count": 15}
+    {"term": "blood", "count": 103},
+    {"term": "bodily fluid", "count": 103}
   ]
 }
 ```
 
 ### 2. Get details for a specific Hi-C experiment
 ```
-encode_get_experiment(accession="ENCSR000AKA")
+encode_get_experiment(accession="ENCSR545YBD")
 ```
 
 Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR000AKA",
-  "assay_title": "Hi-C",
-  "biosample_summary": "GM12878",
-  "assembly": ["GRCh38"],
-  "bio_replicate_count": 2,
+  "accession": "ENCSR545YBD",
+  "assay_title": "in situ Hi-C",
+  "biosample_summary": "Homo sapiens K562",
+  "assembly": ["GRCh38", "hg19"],
+  "bio_replicate_count": 4,
   "status": "released",
-  "lab": "Erez Lieberman Aiden, Baylor",
+  "lab": "Erez Aiden, Baylor",
   "audit_error_count": 0,
   "audit_not_compliant_count": 0,
-  "audit_warning_count": 1,
-  "audit_internal_action_count": 0
+  "audit_warning_count": 8,
+  "audit_internal_action_count": 2
 }
 ```
 
@@ -548,25 +574,27 @@ Expected output (fields abridged):
 
 Both experiments must already be tracked; otherwise the tool returns `{"error": "Experiment ... not tracked. Track it first."}`.
 ```
-encode_compare_experiments(accession1="ENCSR000AKA", accession2="ENCSR489OCU")
+encode_compare_experiments(accession1="ENCSR382RFU", accession2="ENCSR545YBD")
 ```
 
 Expected output:
 ```json
 {
-  "experiment_1": {"accession": "ENCSR000AKA", "assay": "Hi-C", "biosample": "GM12878"},
-  "experiment_2": {"accession": "ENCSR489OCU", "assay": "Hi-C", "biosample": "K562"},
+  "experiment_1": {"accession": "ENCSR382RFU", "assay": "in situ Hi-C", "biosample": "Homo sapiens GM12878"},
+  "experiment_2": {"accession": "ENCSR545YBD", "assay": "in situ Hi-C", "biosample": "Homo sapiens K562"},
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
   "compatible_aspects": [
     "Same organism: Homo sapiens",
-    "Same assembly: GRCh38",
-    "Same assay: Hi-C",
-    "Same biosample type: cell line"
+    "Same assembly: GRCh38, hg19",
+    "Same assay: in situ Hi-C",
+    "Same biosample type: cell line",
+    "Same organ: blood, bodily fluid",
+    "Same lab: Erez Aiden, Baylor"
   ],
   "issues": [],
   "warnings": [
-    "Different labs: Erez Lieberman Aiden, Baylor vs Job Dekker, UMass. Batch effects possible."
+    "Different replication: unreplicated vs isogenic."
   ]
 }
 ```

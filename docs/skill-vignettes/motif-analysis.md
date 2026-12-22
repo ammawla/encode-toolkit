@@ -23,36 +23,52 @@ encode_search_experiments(
 )
 ```
 
-Three experiments returned with IDR thresholded peaks available on GRCh38.
+Twelve experiments are returned. Two are endocrine pancreas (islet) tissue, ENCSR324JDC and ENCSR492PXH; the rest are whole pancreas or body of pancreas tissue. Histone ChIP-seq has no IDR thresholded peaks on ENCODE: its peak files are "replicated peaks", or "pseudoreplicated peaks" for single-replicate experiments such as ENCSR324JDC.
 
-### Step 2: Download IDR Thresholded Peaks
+### Step 2: Download Pseudoreplicated Peaks
 
 ```
 encode_list_files(
-    experiment_accession="ENCSR831YAX",
-    file_format="bed", output_type="IDR thresholded peaks",
+    experiment_accession="ENCSR324JDC",
+    file_format="bed", output_type="pseudoreplicated peaks",
     assembly="GRCh38", preferred_default=True
 )
+```
 
+Expected output (fields abridged):
+```json
+{
+  "files": [
+    {"accession": "ENCFF659NCA", "file_format": "bed", "file_type": "bed narrowPeak", "output_type": "pseudoreplicated peaks", "assembly": "GRCh38", "file_size": 1461299, "file_size_human": "1.4 MB", "experiment_accession": "ENCSR324JDC", "preferred_default": true}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
+```
+
+```
 encode_download_files(
-    file_accessions=["ENCFF635JIA"],
+    file_accessions=["ENCFF659NCA"],
     download_dir="/data/motif_analysis/pancreas_h3k27ac"
 )
 ```
 
-One narrowPeak file downloaded and verified by MD5 checksum. 87,641 peaks on GRCh38.
+One gzipped narrowPeak file (`ENCFF659NCA.bed.gz`) downloaded and verified by MD5 checksum: 74,789 peaks on GRCh38.
 
 ### Step 3: Prepare Input Sequences
 
-H3K27ac marks broad enhancer domains, not point TF binding. Use full peak regions and subsample the top peaks by signal:
+H3K27ac marks broad enhancer domains, not point TF binding. Use full peak regions and subsample the top peaks by signal. `awk`, `sort` and HOMER read plain text only, so decompress the download first:
 
 ```bash
+gunzip -k ENCFF659NCA.bed.gz
+
 # Remove blacklisted regions (Amemiya et al. 2019)
-bedtools intersect -a ENCFF635JIA.narrowPeak \
+bedtools intersect -a ENCFF659NCA.bed \
     -b hg38-blacklist.v2.bed -v > peaks_clean.narrowPeak
 
 # Subsample top 10,000 by signalValue (column 7)
-sort -k7,7nr peaks_clean.narrowPeak | head -10000 > top10k.narrowPeak
+sort -k7,7gr peaks_clean.narrowPeak | head -10000 > top10k.narrowPeak
 
 # Extract FASTA for MEME-ChIP (requires genome FASTA)
 bedtools getfasta -fi hg38.fa -bed top10k.narrowPeak -fo top10k.fa
@@ -77,7 +93,7 @@ meme-chip -meme-maxw 30 -meme-nmotifs 10 -meme-minw 6 \
 
 ### Step 6: Interpret Results
 
-Both tools converge on the same islet-specific TF motifs. The top known motif enrichments from HOMER:
+Both tools converge on the same islet-specific TF motifs. The top known motif enrichments from HOMER (illustrative values; a real run reports its own):
 
 | Rank | Motif | Family | p-value | % Targets | % Background | Interpretation |
 |------|-------|--------|---------|-----------|--------------|----------------|
@@ -94,8 +110,8 @@ FOXA2 tops the list as a pioneer factor that opens islet chromatin. PDX1 and NKX
 ```
 encode_log_derived_file(
     file_path="/data/motif_analysis/pancreas_h3k27ac/homer_pancreas_h3k27ac/",
-    source_accessions=["ENCSR831YAX"],
-    description="HOMER + MEME-ChIP motif analysis of top 10k H3K27ac peaks, pancreas",
+    source_accessions=["ENCSR324JDC", "ENCFF659NCA"],
+    description="HOMER + MEME-ChIP motif analysis of top 10k H3K27ac peaks, endocrine pancreas",
     tool_used="HOMER v4.11; MEME Suite v5.5.5",
     parameters="-size given -mask; -meme-maxw 30 -db JASPAR2024; blacklist=hg38-blacklist.v2"
 )

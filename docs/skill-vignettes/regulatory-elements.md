@@ -19,10 +19,10 @@ A scientist classifies cCREs in human brain tissue, distinguishing four element 
 ### Step 1: Survey Available Brain Data
 
 ```
-encode_get_facets(organ="brain", assay_title="Histone ChIP-seq")
+encode_get_facets(organ="brain", assay_title="Histone ChIP-seq", organism="Homo sapiens", biosample_type="tissue")
 ```
 
-Brain has broad coverage: H3K27ac (12 experiments), H3K4me3 (14), H3K4me1 (9), H3K27me3 (11), plus ATAC-seq (7) and CTCF ChIP-seq (5). Sufficient for full classification.
+Human brain tissue has broad histone coverage: H3K4me3 (79 experiments), H3K27me3 (75), H3K27ac (73), H3K4me1 (19). Accessibility data is mostly DNase-seq (797 experiments; ATAC-seq has only 2), and TF ChIP-seq for CTCF has 59. Sufficient for full classification.
 
 ### Step 2: Collect the Four Core Layers
 
@@ -30,20 +30,20 @@ Brain has broad coverage: H3K27ac (12 experiments), H3K4me3 (14), H3K4me1 (9), H
 encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K4me3", organ="brain", biosample_type="tissue", limit=25)
 encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", organ="brain", biosample_type="tissue", limit=25)
 encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K4me1", organ="brain", biosample_type="tissue", limit=25)
-encode_search_experiments(assay_title="ATAC-seq", organ="brain", biosample_type="tissue", limit=25)
+encode_search_experiments(assay_title="DNase-seq", organ="brain", biosample_type="tissue", limit=25)
 encode_search_experiments(assay_title="TF ChIP-seq", target="CTCF", organ="brain", biosample_type="tissue", limit=25)
 ```
 
 Select one high-quality experiment per mark from the same donor where possible to avoid batch effects. Reject any experiment with ERROR-level audits.
 
-### Step 3: Download IDR Peaks and Signal Tracks
+### Step 3: Download the Preferred Peak Files
 
 ```
 encode_list_files(experiment_accession="ENCSR...", file_format="bed",
-    output_type="IDR thresholded peaks", assembly="GRCh38", preferred_default=True)
+    assembly="GRCh38", preferred_default=True)
 ```
 
-For H3K4me1 (broad mark), use `output_type="replicated peaks"` instead. Download all files, then apply blacklist filtering (Amemiya et al. 2019):
+Leave out `output_type`: the preferred peak file differs by assay. Histone ChIP-seq peaks are `pseudoreplicated peaks` or `replicated peaks` (the histone pipeline does not use IDR, so `output_type="IDR thresholded peaks"` returns nothing for histone marks), TF ChIP-seq peaks are `IDR thresholded peaks`, and DNase-seq peaks are `peaks`. The reply is an object whose `files` list holds the file records, with `total`, `has_more`, and `next_offset`. Download all files, then apply blacklist filtering (Amemiya et al. 2019):
 
 ```bash
 bedtools intersect -v -a peaks.bed -b hg38-blacklist.v2.bed > peaks.filtered.bed
@@ -51,24 +51,24 @@ bedtools intersect -v -a peaks.bed -b hg38-blacklist.v2.bed > peaks.filtered.bed
 
 ### Step 4: Classify Elements by Mark Overlap
 
-Starting from ATAC-seq open chromatin peaks as the universe of candidate elements, overlay each mark:
+Starting from DNase-seq open chromatin peaks as the universe of candidate elements, overlay each mark:
 
 ```bash
 # Promoters: accessible + H3K4me3
-bedtools intersect -a atac.filtered.bed -b h3k4me3.filtered.bed -u > promoters.bed
+bedtools intersect -a dnase.filtered.bed -b h3k4me3.filtered.bed -u > promoters.bed
 
 # Active enhancers: accessible + H3K27ac + H3K4me1, NOT H3K4me3
-bedtools intersect -a atac.filtered.bed -b h3k27ac.filtered.bed -u \
+bedtools intersect -a dnase.filtered.bed -b h3k27ac.filtered.bed -u \
   | bedtools intersect -a - -b h3k4me1.filtered.bed -u \
   | bedtools intersect -a - -b h3k4me3.filtered.bed -v > enhancers.bed
 
 # CTCF-bound insulators: accessible + CTCF, NOT H3K4me3, NOT H3K27ac
-bedtools intersect -a atac.filtered.bed -b ctcf.filtered.bed -u \
+bedtools intersect -a dnase.filtered.bed -b ctcf.filtered.bed -u \
   | bedtools intersect -a - -b h3k4me3.filtered.bed -v \
   | bedtools intersect -a - -b h3k27ac.filtered.bed -v > insulators.bed
 
 # Quiescent: accessible but no marks (open chromatin with no classification)
-bedtools intersect -a atac.filtered.bed -b h3k4me3.filtered.bed -v \
+bedtools intersect -a dnase.filtered.bed -b h3k4me3.filtered.bed -v \
   | bedtools intersect -a - -b h3k27ac.filtered.bed -v \
   | bedtools intersect -a - -b ctcf.filtered.bed -v > quiescent.bed
 ```

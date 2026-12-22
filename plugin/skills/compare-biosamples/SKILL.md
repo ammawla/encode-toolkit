@@ -30,7 +30,7 @@ This requires careful matching of datasets, awareness of batch effects, and unde
 | 1 | Roadmap Epigenomics Consortium 2015, Nature, DOI:10.1038/nature14248 (~5,810 cit) | Generated 111 reference epigenomes across tissues/cell types; established the framework for cross-tissue epigenomic comparison. Showed that enhancer chromatin states are the most tissue-variable elements. |
 | 2 | ENCODE Phase 3 2020, Nature, DOI:10.1038/s41586-020-2493-4 (~1,656 cit) | Expanded functional annotations to 1.3M candidate cis-regulatory elements (cCREs) across hundreds of biosamples; defined tissue-activity indices for regulatory elements. |
 | 3 | Andersson et al. 2014, Nature, DOI:10.1038/nature12787 (~1,500 cit) | FANTOM5 atlas of active enhancers across 808 samples; demonstrated that only ~5% of enhancers are active across all tissues, with the majority being highly tissue-specific. |
-| 4 | Heintzman et al. 2009, Nature, DOI:10.1038/nature07917 (~2,200 cit) | Showed histone modifications distinguish cell types: H3K4me1/H3K27ac at enhancers are the most discriminating tissue-specific marks, while H3K4me3 at promoters is largely shared. |
+| 4 | Heintzman et al. 2009, Nature, DOI:10.1038/nature07829 (~2,200 cit) | Showed histone modifications distinguish cell types: H3K4me1/H3K27ac at enhancers are the most discriminating tissue-specific marks, while H3K4me3 at promoters is largely shared. |
 | 5 | Thurman et al. 2012, Nature, DOI:10.1038/nature11232 (~2,000 cit) | Mapped accessible chromatin across 125 cell types; demonstrated that DNase I hypersensitive sites define cell-type identity and that accessibility patterns cluster by tissue of origin. |
 | 6 | Leek et al. 2010, Nat Rev Genet, DOI:10.1038/nrg2825 (~1,200 cit) | Comprehensive review of batch effects in genomic data; showed that lab, platform, and processing date can dominate biological variation if not properly controlled. |
 | 7 | Forrest et al. 2014, Nature, DOI:10.1038/nature13182 (~1,100 cit) | FANTOM5 promoter-level expression atlas across 975 samples; demonstrated that promoter usage (not just gene expression) is tissue-specific and defines cell identity. |
@@ -71,7 +71,7 @@ H3K27ac at enhancers is the single most informative mark for distinguishing tiss
 |-----------|--------|--------------|----------|
 | **K562** | Chronic myelogenous leukemia | Cancer | Hematopoietic chromatin, TF binding, 3D genome |
 | **GM12878** | Lymphoblastoid (EBV-transformed B cells) | Transformed-normal | Immune regulation, 3D genome (Rao et al. 2014 Hi-C reference) |
-| **H1-hESC** | Human embryonic stem cells | Normal | Developmental regulation, bivalent chromatin |
+| **H1** | Human embryonic stem cells | Normal | Developmental regulation, bivalent chromatin |
 
 These three cell lines have the most complete multi-omic profiling in ENCODE. They are excellent positive controls for verifying comparison pipelines before applying to user-specific tissues.
 
@@ -90,11 +90,11 @@ Clarify the comparison type with the user. Each design has different requirement
 
 | Design | Description | Required Matching | Key Tools | Best File Types |
 |--------|-------------|-------------------|-----------|----------------|
-| **Cross-tissue (same assay)** | Same mark/assay in different organs | Same assay, same target, same assembly, same biosample_type | `encode_search_experiments`, `encode_get_facets` | IDR thresholded peaks, fold change over control |
+| **Cross-tissue (same assay)** | Same mark/assay in different organs | Same assay, same target, same assembly, same biosample_type | `encode_search_experiments`, `encode_get_facets` | Peaks (replicated peaks for Histone ChIP-seq; IDR thresholded peaks for TF ChIP-seq / ATAC-seq), fold change over control |
 | **Multi-omic (same tissue)** | Multiple assays in one biosample | Same biosample_term_name, same assembly | `encode_get_facets`, `encode_search_experiments` | Depends on assay |
-| **Disease vs normal** | Pathological vs healthy tissue | Same organ, same assay, matched demographics | `encode_search_experiments` with biosample filter | IDR thresholded peaks, gene quantifications |
+| **Disease vs normal** | Pathological vs healthy tissue | Same organ, same assay, matched demographics | `encode_search_experiments` with biosample filter | Peaks (replicated peaks for Histone ChIP-seq; IDR thresholded peaks for TF ChIP-seq / ATAC-seq), gene quantifications |
 | **Developmental time course** | Same tissue at different life stages | Same organ, same assay, different life_stage | `encode_search_experiments` with life_stage filter | Signal tracks, gene quantifications |
-| **Cell line vs primary tissue** | Transformed vs in vivo | Same organ of origin, same assay | `encode_search_experiments`, `encode_compare_experiments` | IDR thresholded peaks |
+| **Cell line vs primary tissue** | Transformed vs in vivo | Same organ of origin, same assay | `encode_search_experiments`, `encode_compare_experiments` | Peaks (replicated peaks for Histone ChIP-seq; IDR thresholded peaks for TF ChIP-seq / ATAC-seq) |
 | **Cross-species** | Human vs mouse homologous tissues | Same organ, same assay, different organism | `encode_search_experiments` with organism filter | Requires liftOver; use signal tracks |
 
 Ask the user: "What tissues/cell types are you comparing, and what assay are you focusing on?"
@@ -124,7 +124,7 @@ encode_get_facets(assay_title="ATAC-seq")
 
 ### 2c. Build the Availability Matrix
 
-Present to the user a matrix like:
+Present to the user a matrix like the one below (the counts are illustrative; fill each cell from the `encode_get_facets` counts):
 
 | Assay / Target | Pancreas tissue | Liver tissue | Brain tissue | K562 | GM12878 |
 |---------------|:-:|:-:|:-:|:-:|:-:|
@@ -163,7 +163,7 @@ For each experiment pair across tissues, verify:
 | Organism | Yes | Search filter |
 | Life stage | Recommended | Experiment metadata |
 | Sex | Preferred | Experiment metadata |
-| Pipeline version | Preferred | `encode_get_experiment` |
+| Pipeline version | Preferred | `pipelines[].version` from `encode_track_experiment` |
 | Sequencing depth | Comparable (within 2x) | File metadata |
 | Read length | Preferred | File metadata |
 
@@ -187,7 +187,7 @@ The compatibility tool checks:
 - Organism match
 - Assembly match
 - Assay type match
-- Biosample differences (expected for cross-tissue comparison)
+- Biosample type and organ differences (an organ difference is expected for cross-tissue comparison)
 - Target match
 - Replication strategy
 - Lab differences (potential batch effect source)
@@ -244,7 +244,7 @@ encode_list_files(
 
 | Comparison Goal | File Type | Output Type | Why |
 |----------------|-----------|-------------|-----|
-| Peak overlap / tissue-specific peaks | bed narrowPeak | IDR thresholded peaks | Binary: present or absent in each tissue |
+| Peak overlap / tissue-specific peaks | bed narrowPeak | Histone ChIP-seq: replicated peaks (pseudoreplicated peaks if any tissue lacks replicated peaks); TF ChIP-seq / ATAC-seq: IDR thresholded peaks | Binary: present or absent in each tissue |
 | Quantitative signal comparison | bigWig | fold change over control | Normalized signal; comparable across experiments |
 | Differential expression | tsv | gene quantifications | TPM/FPKM for cross-tissue expression comparison |
 | Chromatin state annotation | bed narrowPeak | All histone marks | Required for ChromHMM/chromatin state analysis |
@@ -252,7 +252,7 @@ encode_list_files(
 
 ### Critical: Use Same Output Type Across All Tissues
 
-Do NOT mix IDR thresholded peaks from one tissue with pseudoreplicated peaks from another. This introduces systematic differences in peak number and stringency that confound biological comparison.
+Use the same peak output type for every tissue. The ENCODE histone pipeline does not run IDR, so Histone ChIP-seq experiments offer replicated and pseudoreplicated peaks instead of IDR thresholded peaks. For Histone ChIP-seq, do NOT mix replicated peaks from one tissue with pseudoreplicated peaks from another; if any tissue has only a single replicate (no replicated peaks), use pseudoreplicated peaks for all tissues. For TF ChIP-seq and ATAC-seq, do NOT mix IDR thresholded peaks from one tissue with pseudoreplicated peaks from another. Mixing output types introduces systematic differences in peak number and stringency that confound biological comparison.
 
 ## Step 7: Build the Comparison Matrix
 
@@ -286,7 +286,7 @@ Flag potential issues in the matrix:
 
 Peaks (or signals) present in one tissue but absent in others. The canonical approach:
 
-1. Download IDR thresholded peaks for each tissue
+1. Download the same peak output type for each tissue (replicated peaks for Histone ChIP-seq; IDR thresholded peaks for TF ChIP-seq or ATAC-seq)
 2. Use `bedtools intersect -v` to find peaks unique to each tissue
 3. Annotate tissue-specific peaks with genomic features (promoter, enhancer, intergenic)
 4. Expect: enhancer peaks will be the most tissue-variable (Heintzman 2009, Andersson 2014)
@@ -295,8 +295,8 @@ Peaks (or signals) present in one tissue but absent in others. The canonical app
 
 Peaks present across ALL tissues compared:
 
-1. Use `bedtools multiintersect` across all tissue peak files
-2. Filter for regions present in all (or N-1) tissues
+1. Sort each tissue peak file by coordinate, then run `bedtools multiinter -i a.sorted.bed b.sorted.bed ...`
+2. Filter on the 4th column (number of files overlapping the interval) for regions present in all N (or N-1) tissues
 3. Expect: promoters and CTCF sites will dominate constitutive elements
 4. Use as positive controls to verify comparison pipeline
 
@@ -376,14 +376,14 @@ encode_link_reference(
 encode_search_experiments(assay_title="Histone ChIP-seq", organ="liver", target="H3K27ac", organism="Homo sapiens")
 ```
 
-Expected output (fields abridged):
+Expected output (fields abridged; 2 of the 9 results shown -- the other 7 are 6 more liver tissue experiments and one in vitro differentiated hepatocyte experiment):
 ```json
 {
   "results": [
-    {"accession": "ENCSR100LIV", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "liver tissue male adult (54 years)", "biosample_type": "tissue", "assembly": ["GRCh38"]},
-    {"accession": "ENCSR200HEP", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "HepG2", "biosample_type": "cell line", "assembly": ["GRCh38"]}
+    {"accession": "ENCSR230IMS", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "Homo sapiens liver tissue male adult (31 years)", "biosample_type": "tissue", "replication_type": "unreplicated", "assembly": ["GRCh38", "hg19"]},
+    {"accession": "ENCSR000AMO", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "Homo sapiens HepG2", "biosample_type": "cell line", "replication_type": "isogenic", "assembly": ["GRCh38", "hg19"]}
   ],
-  "total": 8,
+  "total": 9,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -394,35 +394,40 @@ Expected output (fields abridged):
 ### Step 2: Compare the two experiments
 
 ```
-encode_compare_experiments(accession1="ENCSR100LIV", accession2="ENCSR200HEP")
+encode_compare_experiments(accession1="ENCSR230IMS", accession2="ENCSR000AMO")
 ```
 
 Expected output (both experiments must be tracked first, or the tool returns `{"error": "..."}`):
 ```json
 {
-  "experiment_1": {"accession": "ENCSR100LIV", "assay": "Histone ChIP-seq", "biosample": "liver tissue male adult (54 years)"},
-  "experiment_2": {"accession": "ENCSR200HEP", "assay": "Histone ChIP-seq", "biosample": "HepG2"},
+  "experiment_1": {"accession": "ENCSR230IMS", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens liver tissue male adult (31 years)"},
+  "experiment_2": {"accession": "ENCSR000AMO", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens HepG2"},
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
   "compatible_aspects": [
     "Same organism: Homo sapiens",
-    "Same assembly: GRCh38",
+    "Same assembly: GRCh38, hg19",
     "Same assay: Histone ChIP-seq",
-    "Same target: H3K27ac"
+    "Same target: H3K27ac",
+    "Same lab: Bradley Bernstein, Broad"
   ],
   "issues": [],
   "warnings": [
-    "Different biosample types: tissue vs cell line. Results may reflect sample type differences."
+    "Different biosample types: tissue vs cell line. Results may reflect sample type differences.",
+    "Different organs/tissues: exocrine gland, endocrine gland, liver vs epithelium, liver, exocrine gland, endocrine gland.",
+    "Different replication: unreplicated vs isogenic."
   ]
 }
 ```
 
-Matching metadata lands in `compatible_aspects`; differences are split between `issues` (blocking) and `warnings` (non-blocking), both as prose strings.
+Matching metadata lands in `compatible_aspects`; differences are split between `issues` (blocking) and `warnings` (non-blocking), both as prose strings. The organ check compares the two biosamples' organ lists as strings, so here it flags a difference of one term ("epithelium") even though both are liver.
 
 ### Step 3: Download peak files for both
 
+The liver experiment is unreplicated, so it has no replicated peaks; per Step 6, use pseudoreplicated peaks for both. `encode_list_files(experiment_accession=..., file_format="bed", output_type="pseudoreplicated peaks", assembly="GRCh38", preferred_default=True)` returns two bed files for each experiment, one per processing run (without `file_format="bed"` the bigBed copies come back too): for the liver tissue ENCFF805YRQ (ENCODE4 pipeline v1.7.0) and ENCFF976KNB (ENCODE3), for HepG2 ENCFF392KDI (ENCODE4 v1.8.0) and ENCFF749VEQ (ENCODE4 v1.5.1). Take the newest run of each, ENCFF805YRQ and ENCFF392KDI, and record the pipeline version difference.
+
 ```
-encode_download_files(file_accessions=["ENCFF100LIV", "ENCFF200HEP"], download_dir="/data/comparison")
+encode_download_files(file_accessions=["ENCFF805YRQ", "ENCFF392KDI"], download_dir="/data/comparison")
 ```
 
 ### Step 4: Identify differential peaks
@@ -430,7 +435,7 @@ encode_download_files(file_accessions=["ENCFF100LIV", "ENCFF200HEP"], download_d
 ```bash
 bedtools intersect -v -a liver_peaks.bed -b hepg2_peaks.bed > liver_specific.bed
 bedtools intersect -v -a hepg2_peaks.bed -b liver_peaks.bed > hepg2_specific.bed
-bedtools intersect -a liver_peaks.bed -b hepg2_peaks.bed > shared_peaks.bed
+bedtools intersect -u -a liver_peaks.bed -b hepg2_peaks.bed > shared_peaks.bed
 ```
 
 **Interpretation**: HepG2-specific H3K27ac peaks mark cancer-gained enhancers. Liver-specific peaks mark enhancers lost in cancer.
@@ -445,19 +450,19 @@ bedtools intersect -a liver_peaks.bed -b hepg2_peaks.bed > shared_peaks.bed
 
 ### 1. Compare two experiments
 ```
-encode_compare_experiments(accession1="ENCSR100LIV", accession2="ENCSR200HEP")
+encode_compare_experiments(accession1="ENCSR230IMS", accession2="ENCSR000AMO")
 ```
 
-Expected output:
+Expected output (lists abridged):
 ```json
 {
-  "experiment_1": {"accession": "ENCSR100LIV", "assay": "Histone ChIP-seq", "biosample": "liver tissue male adult (54 years)"},
-  "experiment_2": {"accession": "ENCSR200HEP", "assay": "Histone ChIP-seq", "biosample": "HepG2"},
+  "experiment_1": {"accession": "ENCSR230IMS", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens liver tissue male adult (31 years)"},
+  "experiment_2": {"accession": "ENCSR000AMO", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens HepG2"},
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
   "compatible_aspects": ["Same assay: Histone ChIP-seq", "Same target: H3K27ac"],
   "issues": [],
-  "warnings": ["Different biosample types: tissue vs cell line. Results may reflect sample type differences."]
+  "warnings": ["Different biosample types: tissue vs cell line. Results may reflect sample type differences.", "Different replication: unreplicated vs isogenic."]
 }
 ```
 
@@ -470,9 +475,9 @@ Expected output (one entry per experiment; tally the `biosample_summary` / `bios
 ```json
 {
   "results": [
-    {"accession": "ENCSR000AKA", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "K562", "biosample_type": "cell line"}
+    {"accession": "ENCSR000AKP", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "Homo sapiens K562", "biosample_type": "cell line"}
   ],
-  "total": 142,
+  "total": 458,
   "limit": 100,
   "offset": 0,
   "has_more": true,
@@ -482,20 +487,19 @@ Expected output (one entry per experiment; tally the `biosample_summary` / `bios
 
 ### 3. Track compared experiments
 ```
-encode_track_experiment(accession="ENCSR100LIV", notes="Liver H3K27ac - normal tissue control for HepG2 comparison")
+encode_track_experiment(accession="ENCSR230IMS", notes="Liver H3K27ac - normal tissue control for HepG2 comparison")
 ```
 
-Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`):
+Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`; `pipelines` and `software` abridged -- the other 3 pipelines are the archived ENCODE3 GRCh38, ENCODE3 hg19 and Lab custom hg19 runs). This experiment links no publication; its GEO dbxref is linked automatically:
 ```json
 {
-  "tracking": {"accession": "ENCSR100LIV", "action": "tracked"},
-  "publications_found": 1,
-  "publications": [
-    {"pmid": "32728249", "doi": "10.1038/s41586-020-2493-4", "title": "Expanded encyclopaedias of DNA elements in the human and mouse genomes", "authors": "Abascal F, Acosta R, Addleman NJ", "journal": "Nature", "year": "2020", "abstract": ""}
-  ],
-  "pipelines_found": 1,
+  "tracking": {"accession": "ENCSR230IMS", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSM1112809"}],
+  "publications_found": 0,
+  "publications": [],
+  "pipelines_found": 4,
   "pipelines": [
-    {"title": "Histone ChIP-seq 2 (unreplicated)", "version": "1.7.1", "software": [{"name": "bowtie2", "version": "2.3.4.3"}], "status": "released"}
+    {"title": "ENCODE4 v1.7.0 GRCh38", "version": "1.7.0", "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"}
   ]
 }
 ```
@@ -528,6 +532,6 @@ Expected output (`notes` is stored, not echoed — read it back with `encode_lis
 
 ## Presenting Results
 
-- Present comparison as: metric | biosample_1 | biosample_2 | difference. Highlight significant differences. Include compatibility verdict (COMPATIBLE/WARNING/INCOMPATIBLE). Suggest: "Would you like to download the compatible experiments?"
+- Present comparison as: metric | biosample_1 | biosample_2 | difference. Highlight significant differences. Include the compatibility verdict (FULLY_COMPATIBLE / COMPATIBLE_WITH_CAVEATS / NOT_COMPATIBLE). Suggest: "Would you like to download the compatible experiments?"
 
 ## For the request: "$ARGUMENTS"

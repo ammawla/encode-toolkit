@@ -137,7 +137,7 @@ provides position weight matrices connecting binding to sequence mechanisms.
 
 - **Citation:** Castro-Mondragon JA, Riudavets-Puig R, Rauluseviciute I, et al. JASPAR 2022:
   the 9th release of the open-access database of transcription factor binding profiles.
-  *Nucleic Acids Research*, 50(D1), D580-D587, 2022.
+  *Nucleic Acids Research*, 50(D1), D165-D173, 2022.
 - **DOI:** [10.1093/nar/gkab1113](https://doi.org/10.1093/nar/gkab1113)
 - **PMID:** 34850907 | **PMC:** PMC8728201
 - **Citations:** ~1,400

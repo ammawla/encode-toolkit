@@ -13,7 +13,7 @@ fundamentally a multi-assay endeavor — no single mark defines a chromatin stat
 
 These 10 papers are organized into five groups: (1) reference epigenome frameworks, (2) chromatin
 state discovery tools, (3) foundational histone modification maps, (4) DNA methylation
-integration, and (5) international standards and expanded mark catalogs.
+integration, and (5) international standards and consortium reference catalogs.
 
 ---
 
@@ -170,7 +170,7 @@ gene body activity, and enhancer states.
   activity and timing of transcriptome reprogramming during differentiation. *Molecular Cell*,
   56(2), 286-297, 2014.
 - **DOI:** [10.1016/j.molcel.2014.08.026](https://doi.org/10.1016/j.molcel.2014.08.026)
-- **PMID:** 25263596 | **PMC:** PMC4291692
+- **PMID:** 25263596 | **PMC:** PMC4319980
 - **Citations:** ~1,200
 - **Key findings:** Mapped 5hmC genome-wide and showed it accumulates at active and poised
   enhancers, marking a distinct state from 5mC. TET2-mediated oxidation of 5mC to 5hmC at
@@ -218,19 +218,20 @@ gene body activity, and enhancer states.
 
 ---
 
-### Zhang et al. 2020 — ENCODE Phase 3 expanded histone mark catalog
+### ENCODE Project Consortium 2020 — ENCODE Phase III and the cCRE registry
 
-- **Citation:** Zhang D, Huang P, Lam CS, et al. ENCODE Phase 3 histone modification
-  analysis. *Nature*, 583(7818), 706-710, 2020.
-- **DOI:** [10.1038/s41586-020-2489-0](https://doi.org/10.1038/s41586-020-2489-0)
-- **PMID:** 32728246 | **PMC:** PMC7410825
-- **Citations:** ~500
-- **Key findings:** Expanded profiled histone modifications to include marks beyond the core
-  five: H3K27ac, H3K4me2, H3K79me2, H4K20me1, H2AFZ, and acetylation marks (H3K9ac,
-  H3K18ac, H3K14ac). The expanded panel resolves chromatin states with higher granularity,
-  distinguishing subtypes of active promoters, enhancers, and transcribed regions. The
-  epigenome-profiling skill recommends expanded panels for high-resolution profiling when
-  biosample material permits: 25-state and 51-state ChromHMM models require these additional
-  marks for meaningful state discrimination.
+- **Citation:** ENCODE Project Consortium, Moore JE, Purcaro MJ, Pratt HE, et al. Expanded
+  encyclopaedias of DNA elements in the human and mouse genomes. *Nature*, 583(7818),
+  699-710, 2020.
+- **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
+- **PMID:** 32728249 | **PMC:** PMC7410828
+- **Citations:** ~1,600
+- **Key findings:** Describes ENCODE Phase III, which added thousands of new human and mouse
+  experiments (including histone ChIP-seq, DNase-seq, RNA-seq and TF ChIP-seq), and builds
+  the Registry of candidate cis-regulatory elements (cCREs) from DNase-seq, H3K4me3, H3K27ac
+  and CTCF signal, with classes that include promoter-like, enhancer-like and CTCF-only
+  elements. For epigenome profiling, the registry is a reference set of regulatory elements
+  to compare a biosample's own marks against; it is built from four signals and is not a
+  full chromatin state model, so it complements rather than replaces ChromHMM.
 
 ---

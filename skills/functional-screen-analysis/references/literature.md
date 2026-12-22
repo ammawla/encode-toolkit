@@ -1,6 +1,6 @@
 # Functional Screen Analysis — Literature References
 
-**Last updated:** 2026-03-07
+**Last updated:** 2026-09-22
 **Purpose:** Reference catalog for the functional-screen-analysis skill — papers on CRISPR screens, MPRA, STARR-seq, and other functional genomics assays available in ENCODE for testing regulatory element activity.
 
 ---
@@ -97,7 +97,7 @@
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500
-- **Key findings:** ENCODE Phase 3 expanded functional genomics data to include CRISPR screens, MPRA, and STARR-seq assays for experimentally validating predicted regulatory elements. These functional assays complement the observational chromatin profiling assays (ChIP-seq, ATAC-seq, DNase-seq) by directly testing whether predicted elements have regulatory activity. Data from these assays is searchable in the ENCODE portal using `encode_search_experiments(assay_title="CRISPR screen")` or similar queries.
+- **Key findings:** ENCODE Phase 3 expanded functional genomics data to include CRISPR screens, MPRA, and STARR-seq assays for experimentally validating predicted regulatory elements. These functional assays complement the observational chromatin profiling assays (ChIP-seq, ATAC-seq, DNase-seq) by directly testing whether predicted elements have regulatory activity. ENCODE stores these assays as `FunctionalCharacterizationExperiment` objects; `encode_search_experiments(assay_title="MPRA")` (or `"STARR-seq"` or a CRISPR screen title) searches that type, `encode_get_facets(assay_title="MPRA")` counts those experiments, and `encode_get_facets(search_type="File", assay_title="MPRA")` counts their files (see the skill's "Finding ENCODE Screen Data" section).
 
 ---
 
@@ -112,10 +112,3 @@
 - **PMID:** 27083490 | **PMC:** PMC4833924
 - **Citations:** ~400
 - **Key findings:** Introduced BAGEL (Bayesian Analysis of Gene EssentiaLity), an alternative to MAGeCK for CRISPR screen analysis that uses a Bayesian classifier trained on reference essential and non-essential gene sets. BAGEL computes Bayes Factors for each gene, providing a principled statistical framework for gene essentiality classification. BAGEL2 extends this to handle both positive and negative selection screens. Included in this skill as an alternative analysis method alongside MAGeCK.
-
----
-
-### Kim & Bhatt 2021 — Guidelines for MPRA analysis
-
-- **Citation:** Kim S, Bhatt D. Guidelines for designing, analyzing, and interpreting massively parallel reporter assays. Nature Methods, 18:1399-1400, 2021.
-- **Key findings:** Established best practices for MPRA experimental design and analysis: minimum 10-20 barcodes per element for statistical power, DNA normalization to control for cloning bias, replicate correlation >0.8 for quality, and multiple testing correction using Benjamini-Hochberg. These guidelines inform the QC thresholds and statistical approach in this skill's MPRA analysis workflow.

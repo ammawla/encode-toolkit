@@ -15,7 +15,7 @@ disable-model-invocation: true
 - User wants to verify their ENCODE server connection is working
 - User is setting up a new environment and needs the ENCODE plugin
 
-Help the user set up the ENCODE Toolkit server. The server connects Claude to the ENCODE Project genomics database — the largest public catalog of functional genomic elements with 8,000+ experiments across 50+ assay types.
+Help the user set up the ENCODE Toolkit server. The server connects Claude to the ENCODE Project genomics database — the largest public catalog of functional genomic elements with more than 27,000 released experiments across 50+ assay types.
 
 ## Installation
 
@@ -44,12 +44,19 @@ Add to `claude_desktop_config.json`:
 
 Then restart Claude Desktop.
 
-### For VS Code (Claude Extension)
-Add to your VS Code `settings.json` (Ctrl/Cmd + Shift + P → "Preferences: Open Settings (JSON)"):
+### For VS Code (Claude Code Extension)
+The extension shares its MCP configuration with the Claude Code CLI. Run this in VS Code's integrated terminal, or type `/mcp` in the chat panel and add the server there:
+```bash
+claude mcp add encode -- uvx encode-toolkit
+```
+
+### For VS Code (GitHub Copilot)
+Add to `.vscode/mcp.json` in your workspace:
 ```json
 {
-  "claude.mcpServers": {
+  "servers": {
     "encode": {
+      "type": "stdio",
       "command": "uvx",
       "args": ["encode-toolkit"]
     }
@@ -71,7 +78,11 @@ Add to `.cursor/mcp.json` in your project root:
 ```
 
 ### For Windsurf
-Add to `~/.codeium/windsurf/mcp_config.json`:
+Add to the user-level `mcp_config.json` (see https://docs.devin.ai/desktop/cascade/mcp):
+- **macOS / Linux**: `~/.config/devin/mcp_config.json` (or `$XDG_CONFIG_HOME/devin/mcp_config.json`)
+- **Windows**: `%APPDATA%\devin\mcp_config.json`
+- **Older Windsurf builds**: `~/.codeium/windsurf/mcp_config.json`
+
 ```json
 {
   "mcpServers": {
@@ -98,7 +109,7 @@ After setup, test the connection with these verification queries (run them in or
 ### Step 1: Check metadata access
 Ask: "List available ENCODE assay types"
 - This calls `encode_get_metadata(metadata_type="assays")`
-- Expected: Returns 50+ assay types including ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C
+- Expected: Returns 74 assay titles, including Histone ChIP-seq, TF ChIP-seq, ATAC-seq, total RNA-seq, WGBS and intact Hi-C
 
 ### Step 2: Test search
 Ask: "Search for ATAC-seq experiments on human brain"
@@ -108,7 +119,7 @@ Ask: "Search for ATAC-seq experiments on human brain"
 ### Step 3: Test facets
 Ask: "What organs have the most ENCODE data?"
 - This calls `encode_get_facets()`
-- Expected: Returns organ counts showing brain, liver, heart, etc. ranked by experiment count
+- Expected: Returns organ facet terms (blood, brain, liver, lung, etc.) with the experiment count for each
 
 If all three work, your setup is complete.
 
@@ -118,7 +129,7 @@ If all three work, your setup is complete.
 
 Most ENCODE data is public and needs no authentication. For restricted/unreleased data:
 
-1. Get API credentials from https://www.encodeproject.org/profile/ (requires ENCODE account)
+1. Get API credentials (requires an ENCODE account): log in at https://www.encodeproject.org, open your user profile page from the account menu (Profile, at `/users/<id>/`), and choose "Add Access Key". See https://www.encodeproject.org/help/rest-api/ for details
 2. Store them:
    ```
    Ask: "Store my ENCODE credentials"
@@ -140,9 +151,9 @@ After setup, these tools are available:
 | **Experiment Details** | `encode_get_experiment`, `encode_compare_experiments` | Get full experiment metadata, compare two experiments |
 | **Files** | `encode_search_files`, `encode_list_files`, `encode_get_file_info` | Find files, list files for an experiment, get file details |
 | **Download** | `encode_download_files`, `encode_batch_download` | Download individual or batch files with MD5 verification |
-| **Tracking** | `encode_track_experiment`, `encode_list_tracked`, `encode_get_tracking_summary` | Local experiment tracking with SQLite |
+| **Tracking** | `encode_track_experiment`, `encode_list_tracked`, `encode_export_data` | Local experiment tracking with SQLite, export to CSV/TSV/JSON |
 | **Provenance** | `encode_log_derived_file`, `encode_get_provenance` | Log analysis outputs with full lineage |
-| **Citations** | `encode_get_citations`, `encode_link_reference` | Publication data, cross-reference to PubMed/GEO |
+| **Citations** | `encode_get_citations`, `encode_link_reference`, `encode_get_references` | Publication data, cross-reference to PubMed/GEO, list linked references |
 | **Credentials** | `encode_manage_credentials` | Store/remove API credentials |
 | **Collection** | `encode_summarize_collection` | Summarize tracked experiment portfolio |
 
@@ -164,6 +175,8 @@ This walkthrough demonstrates a complete workflow from installation to data expl
 → encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", organism="Homo sapiens")
 ```
 
+In the steps below, `ENCSR123ABC` stands for an experiment accession returned by this search.
+
 ### 3. Examine an experiment
 ```
 "Get details for ENCSR123ABC"
@@ -173,15 +186,17 @@ This walkthrough demonstrates a complete workflow from installation to data expl
 ### 4. Find the right files
 ```
 "List the preferred BED files for ENCSR123ABC"
-→ encode_list_files(experiment_accession="ENCSR123ABC", file_format="bed", assembly="GRCh38")
+→ encode_list_files(experiment_accession="ENCSR123ABC", file_format="bed", assembly="GRCh38", preferred_default=True)
 ```
 
 ### 5. Download data
 ```
-"Download the IDR-thresholded peaks for ENCSR123ABC"
-→ encode_list_files(experiment_accession="ENCSR123ABC", file_format="bed", output_type="IDR thresholded peaks")
+"Download the replicated peaks for ENCSR123ABC"
+→ encode_list_files(experiment_accession="ENCSR123ABC", file_format="bed", output_type="replicated peaks")
 → encode_download_files(file_accessions=["ENCFF..."], download_dir="/data/encode")
 ```
+
+The histone ChIP-seq pipeline produces replicated (or pseudoreplicated) peaks. IDR thresholded peaks come from the TF ChIP-seq and ATAC-seq pipelines, so filtering a histone experiment on `output_type="IDR thresholded peaks"` returns no files.
 
 ### 6. Track your experiment
 ```
@@ -237,7 +252,7 @@ Beyond the 20 tools, the ENCODE Toolkit includes 47 skills providing domain expe
 | Timeout errors | Slow connection or ENCODE API load | Retry; rate limit (10 req/sec) is handled automatically |
 | 403 on downloads | File requires authentication | `encode_manage_credentials(action="store", ...)` |
 | No results returned | Filters too narrow | Broaden filters; use `encode_get_facets` to see available data |
-| "Invalid accession" | Wrong format | Must be ENCSR/ENCFF/ENCBS format (e.g., ENCSR000AAA) |
+| "Invalid accession" | Wrong format | Must be ENCSR/ENCFF/ENCBS format (e.g., ENCSR133RZO) |
 | Empty facets | API connectivity issue | Check internet; try `encode_get_metadata(metadata_type="assays")` |
 | Stale results | Cached data | Cache TTL is 1 hour; restart server to clear |
 
@@ -250,12 +265,12 @@ Beyond the 20 tools, the ENCODE Toolkit includes 47 skills providing domain expe
 encode_get_metadata(metadata_type="assays")
 ```
 
-Expected output (`values` abridged — the full list has 79 assay titles):
+Expected output (`values` abridged — the full list has 74 assay titles):
 ```json
 {
   "metadata_type": "assays",
-  "values": ["Histone ChIP-seq", "TF ChIP-seq", "ATAC-seq", "DNase-seq", "total RNA-seq", "polyA plus RNA-seq", "WGBS", "intact Hi-C", "CUT&RUN", "CUT&Tag", "eCLIP", "STARR-seq", "MPRA", "snATAC-seq", "scRNA-seq"],
-  "count": 79
+  "values": ["Histone ChIP-seq", "TF ChIP-seq", "ATAC-seq", "DNase-seq", "total RNA-seq", "polyA plus RNA-seq", "WGBS", "intact Hi-C", "eCLIP", "STARR-seq", "MPRA", "snATAC-seq", "scRNA-seq"],
+  "count": 74
 }
 ```
 
@@ -264,13 +279,13 @@ Expected output (`values` abridged — the full list has 79 assay titles):
 encode_search_experiments(assay_title="ATAC-seq", organ="brain", organism="Homo sapiens", limit=3)
 ```
 
-Expected output:
+Expected output (illustrative: `ENCSRxxxxxx` stands for a real accession, results are abridged to a few fields, and counts change as ENCODE releases data):
 ```json
 {
   "results": [
-    {"accession": "ENCSR000AAA", "assay_title": "ATAC-seq", "biosample_summary": "brain tissue female adult (53 years)", "organ": "brain", "status": "released"}
+    {"accession": "ENCSRxxxxxx", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens ...", "organ": "brain", "status": "released"}
   ],
-  "total": 32,
+  "total": 13,
   "limit": 3,
   "offset": 0,
   "has_more": true,
@@ -283,15 +298,15 @@ Expected output:
 encode_get_facets(organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (abridged to one facet and a few selected terms; counts as of September 2026 and they change as ENCODE releases data):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 450},
-    {"term": "blood", "count": 380},
-    {"term": "liver", "count": 220},
-    {"term": "heart", "count": 180},
-    {"term": "lung", "count": 150}
+    {"term": "blood", "count": 6399},
+    {"term": "liver", "count": 2047},
+    {"term": "brain", "count": 2042},
+    {"term": "lung", "count": 1185},
+    {"term": "heart", "count": 796}
   ]
 }
 ```

@@ -4,9 +4,9 @@ Reference guide covering concordance between Hi-C loop callers, based on Wolff e
 
 ## The Concordance Problem
 
-Wolff et al. (2022, GigaScience) performed the most comprehensive benchmark of Hi-C loop callers to date. The critical finding:
+Wolff et al. (2022, GigaScience) compared seven loop callers (HiCExplorer, HiCCUPS, HOMER, chromosight, cooltools, Fit-Hi-C 2 and Peakachu) on the Rao et al. 2014 in situ Hi-C maps of GM12878, K562, IMR90, HUVEC, KBM7, NHEK and HMEC at 10 kb resolution. The critical finding:
 
-> Loop callers **intersect by approximately 50% at most**. Different algorithms applied to the same Hi-C data produce substantially different loop sets, even when tuned to similar sensitivity levels.
+> Loop callers **intersect by approximately 50% at most**. Different algorithms applied to the same Hi-C data produce substantially different loop sets. The authors attribute much of the disagreement to noise in the Hi-C data.
 
 This discordance is the primary motivation for the union approach in Hi-C aggregation. Any single caller misses loops that another caller recovers.
 
@@ -38,13 +38,13 @@ This discordance is the primary motivation for the union approach in Hi-C aggreg
 - **Strengths**: Principled statistical framework; handles distance decay properly; provides p-values and q-values
 - **Weaknesses**: Calls many short-range interactions that may not be structural loops; less specific for point interactions
 
-### HiCExplorer (Wolff et al. 2020)
+### HiCExplorer (Wolff et al. 2022)
 
-- **Developer**: Manke Lab (Max Planck Institute)
-- **Method**: Z-score based enrichment relative to expected contact frequency
-- **Resolution**: Configurable, typically 10-50kb
-- **Strengths**: Full Hi-C analysis suite; integrates with other HiCExplorer tools
-- **Weaknesses**: Z-score approach sensitive to normalization method
+- **Developer**: Freiburg Bioinformatics Group (Backofen and Grüning); HiCExplorer began in the Manke Lab (Max Planck Institute)
+- **Method**: Fits observed/expected contacts per genomic distance to a continuous negative binomial distribution to pick candidates, then tests each against its donut neighbourhood (as in HiCCUPS) with a Wilcoxon rank-sum test
+- **Resolution**: Configurable; benchmarked at 10 kb
+- **Strengths**: Fastest CPU implementation on most datasets in the benchmark (CPU HiCCUPS was faster on GM12878); full Hi-C analysis suite; integrates with other HiCExplorer tools
+- **Weaknesses**: In sparse (low-coverage) matrices, more candidates fail the rank-sum test
 
 ### Chromosight (Matthey-Doret et al. 2020)
 
@@ -56,23 +56,21 @@ This discordance is the primary motivation for the union approach in Hi-C aggreg
 
 ## Wolff et al. 2022 Benchmark Results
 
-### Pairwise Overlap Between Callers
+### Overlap Between Callers
 
-| Caller A | Caller B | Overlap (A in B) | Overlap (B in A) |
-|----------|----------|-----------------|-----------------|
-| HiCCUPS | Mustache | ~45% | ~40% |
-| HiCCUPS | FitHiC2 | ~50% | ~30% |
-| HiCCUPS | HiCExplorer | ~40% | ~35% |
-| Mustache | FitHiC2 | ~45% | ~35% |
+- HiCExplorer and HiCCUPS share 46% of all their detected loops.
+- HiCExplorer, HiCCUPS and cooltools return similar loops and have the highest relative intersection.
+- Chromosight has the most intersecting loops in absolute terms, but it predicts about 6 times more interactions, many of them in noisy regions.
+- HOMER, Fit-Hi-C 2 and Peakachu intersect only slightly with the others.
+- Mustache was not part of this comparison.
 
-Note: Exact percentages vary by dataset and parameters. The consistent finding is that **no two callers agree on more than half their loops**.
+The consistent finding is that **no two callers agree on more than about half their loops**.
 
 ### Factors Affecting Concordance
 
-1. **Sequencing depth**: Deeper datasets show better concordance (more power to detect weak loops)
-2. **Resolution**: 10kb resolution shows better concordance than 5kb (larger bins reduce stochastic variation)
-3. **Cell type**: Cell types with strong compartmentalization (e.g., GM12878) show better concordance than those with weaker structure
-4. **Normalization**: KR vs ICE vs VC normalization affects each caller differently
+1. **Read coverage**: The higher the read coverage of a matrix, the more loops are detected; sparse matrices lose candidates.
+2. **Noise**: Some callers, chromosight in particular, place many calls in noisy regions of the matrix. The authors conclude that better agreement between callers needs cleaner Hi-C data.
+3. **Normalization**: Peakachu's published models were trained on ICE-corrected matrices and performed poorly on the KR-corrected matrices used for the comparison.
 
 ## Implications for Union Aggregation
 
@@ -80,7 +78,7 @@ Note: Exact percentages vary by dataset and parameters. The consistent finding i
 
 1. **Different callers have different strengths**: HiCCUPS excels at strong point interactions; Mustache finds weaker but validated loops; FitHiC2 provides robust statistics
 2. **False negatives are the bigger problem**: For a catalog of "what loops exist," missing real loops is worse than including a few false positives
-3. **Loop Catalog precedent**: Reyna et al. (2025) created a union catalog of 4.19M loops across 1,089 datasets using this rationale
+3. **Loop Catalog precedent**: Reyna et al. (2025) pooled loop calls from 1,334 HiChIP samples and 44 Hi-C samples into one catalog of more than 4.19M unique loops
 
 ### Handling Mixed Caller Output
 
@@ -121,9 +119,9 @@ The confidence system (HIGH / SUPPORTED / SINGLETON) naturally handles caller di
 
 ## References
 
-- Wolff et al. 2022, GigaScience -- comprehensive loop caller benchmark (~50% concordance finding)
+- Wolff et al. 2022, GigaScience -- HiCExplorer loop detection compared with six other callers (~50% concordance finding)
 - Roayaei Ardakany et al. 2020, Genome Biology -- Mustache multi-scale loop caller (165 citations)
 - Rao et al. 2014, Cell -- HiCCUPS algorithm and original loop catalog (4,900+ citations)
 - Kaul et al. 2020, Nature Methods -- FitHiC2 with improved statistical model
-- Reyna et al. 2025, Nucleic Acids Research -- Loop Catalog with 4.19M union loops
+- Reyna et al. 2025, Genome Biology -- Loop Catalog, a HiChIP loop database with more than 4.19M unique loops
 - Matthey-Doret et al. 2020, Nature Communications -- Chromosight pattern-based detection

@@ -19,8 +19,8 @@ Help the user connect ENCODE genomics data to the broader scientific literature,
 ## Cross-Reference Workflows
 
 ### ENCODE + PubMed
-1. Track an ENCODE experiment to extract PMIDs from publications
-2. Use `encode_get_citations` or `encode_get_references` to get PMIDs
+1. Track an ENCODE experiment to store the publications ENCODE lists for it
+2. Use `encode_get_citations` to read their PMIDs; `encode_get_references` returns only PMIDs linked with `encode_link_reference` (or auto-linked from a `PMID:` dbxref)
 3. Pass PMIDs to PubMed tools (`search_articles`, `get_article_metadata`, `find_related_articles`)
 4. Find related literature about the same targets, biosamples, or biological questions
 
@@ -101,26 +101,30 @@ Use the Ensembl REST API to cross-reference ENCODE targets and regulatory elemen
 
 ## Code Examples
 
-### 1. PubMed: "Find the original paper for this ENCODE experiment and link it"
+`encode_link_reference` only attaches references to tracked experiments. Run `encode_track_experiment` on the accession first; otherwise it returns "Experiment ... not tracked. Track it first." Every linking step below assumes the experiment is tracked.
+
+### 1. PubMed: "Find the papers ENCODE lists for this experiment and related literature"
 
 ```
-Step 1: Track the experiment to extract publications
-  encode_track_experiment(accession="ENCSR133RZO", fetch_publications=True)
-  -> Extracts PMIDs from experiment metadata
+Step 1: Track the experiment to store its publications
+  encode_track_experiment(accession="ENCSR000AKC", fetch_publications=True)
+  -> Stores the publications ENCODE lists for the experiment (4 for ENCSR000AKC)
 
 Step 2: Get the PMIDs
-  encode_get_references(experiment_accession="ENCSR133RZO", reference_type="pmid")
-  -> Returns: {"references": [{"id": 3, "experiment_accession": "ENCSR133RZO",
-       "reference_type": "pmid", "reference_id": "32728249",
-       "description": "Auto-extracted from ENCODE dbxrefs", "linked_at": 1739452800.22}],
-       "count": 1}   (linked_at is epoch seconds)
+  encode_get_citations(accession="ENCSR000AKC")
+  -> Returns: {"publications": [{"experiment_accession": "ENCSR000AKC",
+       "pmid": "32728046", "doi": "10.1038/s41467-020-14743-w",
+       "title": "An integrative ENCODE resource for cancer genomics", ...}, ...],
+       "count": 4}
+  -> Read the pmid of each publication; it is "" when ENCODE lists no PMID
+     (2 of the 4 here)
 
 Step 3: Fetch full article metadata from PubMed
-  get_article_metadata(pmids=["32728249"])
+  get_article_metadata(pmids=["32728046", "32737473"])
   -> Returns title, authors, journal, abstract, DOI
 
 Step 4: Find related papers
-  find_related_articles(pmids=["32728249"], link_type="pubmed_pubmed", max_results=10)
+  find_related_articles(pmids=["32728046"], link_type="pubmed_pubmed", max_results=10)
   -> Returns similar articles for further reading
 ```
 
@@ -129,7 +133,7 @@ Step 4: Find related papers
 ```
 Step 1: Get experiment details
   encode_get_experiment(accession="ENCSR000AKS")
-  -> Note the target (e.g., H3K27me3), biosample_summary, and description
+  -> Note the target (H3K4me1 here), biosample_summary (K562), and description
   -> (the response carries no DOIs; use encode_get_references for linked identifiers)
 
 Step 2: Search bioRxiv for related preprints
@@ -140,8 +144,8 @@ Step 3: Link discovered preprint
   encode_link_reference(
     experiment_accession="ENCSR000AKS",
     reference_type="preprint_doi",
-    reference_id="10.1101/2024.06.15.598765",
-    description="Preprint analyzing H3K27me3 patterns in same tissue"
+    reference_id="10.1101/YYYY.MM.DD.xxxxxx",
+    description="Preprint analyzing H3K4me1 patterns in K562"
   )
 ```
 
@@ -150,15 +154,19 @@ Step 3: Link discovered preprint
 ```
 Step 1: Check experiment metadata for GEO cross-references
   encode_search_experiments(search_term="ENCSR133RZO")
-  -> Look in the result's dbxrefs for "GEO:GSExxxxxx"
+  -> Look in the result's dbxrefs for "GEO:GSExxxxxx" (here: "GEO:GSE187091")
      (dbxrefs is a search-result field; encode_get_experiment does not return it)
 
-Step 2: Link the GEO accession
+Step 2: Track the experiment; GEO dbxrefs are linked automatically
+  encode_track_experiment(accession="ENCSR133RZO")
+  -> "auto_linked_references": [{"type": "geo_accession", "id": "GSE187091"}]
+
+Step 3: Link a GEO accession that is not in dbxrefs (e.g., a related series found in GEO)
   encode_link_reference(
     experiment_accession="ENCSR133RZO",
     reference_type="geo_accession",
-    reference_id="GSE125066",
-    description="GEO submission with same raw data and supplementary files"
+    reference_id="GSE...",
+    description="Related GEO series in the same biosample"
   )
 ```
 
@@ -177,7 +185,7 @@ Step 3: Link a relevant trial
   encode_link_reference(
     experiment_accession="ENCSR...",
     reference_type="nct_id",
-    reference_id="NCT04567890",
+    reference_id="NCT...",
     description="Phase 2 trial targeting TP53 in solid tumors"
   )
 ```
@@ -216,7 +224,7 @@ Step 3: Query Open Targets for disease associations
         rows {
           disease { id name }
           score
-          datasourceScores { componentId score }
+          datasourceScores { id score }
         }
       }
     } }'
@@ -228,14 +236,16 @@ Step 3: Query Open Targets for disease associations
 Step 4: Query for drugs targeting CTCF-regulated pathways
   query_open_targets_graphql(
     query_string='query { target(ensemblId: "ENSG00000102974") {
-      knownDrugs(size: 10) {
-        rows { drug { name mechanismOfAction } disease { name } phase status }
+      drugAndClinicalCandidates {
+        count
+        rows { drug { name } maxClinicalStage diseases { disease { name } } }
       }
       tractability { label modality value }
     } }'
   )
   -> Tractability scores indicate whether the target is druggable
-  -> knownDrugs lists any compounds in clinical development
+  -> drugAndClinicalCandidates lists drugs and clinical candidates for the target,
+     with their highest clinical stage (count is 0 for CTCF)
   -> Note: many TFs have low tractability -- pathway-level interventions may be more relevant
 
 Step 5: Find and link relevant clinical trials
@@ -276,22 +286,37 @@ Step 2: Download the peak file
   encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
     assembly="GRCh38"
   )
+  -> Histone ChIP-seq peaks come as "replicated peaks"; experiments without
+     replicates have "pseudoreplicated peaks" instead (the histone pipeline
+     does not run IDR, so "IDR thresholded peaks" returns nothing here)
   -> Select the preferred_default file if available
   -> Download with encode_download_files for local analysis
 
 Step 3: Annotate peaks with nearest genes
-  -> Use the peak-annotation skill or run:
-  bedtools closest -a peaks.bed -b gencode.v43.annotation.bed -d
+  -> Use the peak-annotation skill, or build a gene BED from the GENCODE v43 GTF
+     and run bedtools closest (both inputs must be position-sorted):
+  gunzip -c gencode.v43.annotation.gtf.gz \
+    | awk -F'\t' -v OFS='\t' '$3 == "gene" {
+        match($9, /gene_id "[^"]+"/);   id   = substr($9, RSTART + 9,  RLENGTH - 10)
+        match($9, /gene_name "[^"]+"/); name = substr($9, RSTART + 11, RLENGTH - 12)
+        print $1, $4 - 1, $5, name, id, $7 }' \
+    | sort -k1,1 -k2,2n > genes.sorted.bed
+  sort -k1,1 -k2,2n peaks.bed > peaks.sorted.bed
+  bedtools closest -a peaks.sorted.bed -b genes.sorted.bed -d
   -> For each peak, record the nearest gene name, Ensembl ID, and distance
   -> Peaks overlapping a gene promoter (within 2 kb of TSS) are most interpretable
 
 Step 4: Check expression of nearby genes in GTEx liver
   -> Use the gtex-expression skill:
-  -> GTEx REST API: GET /expression/medianTranscriptExpression
-     ?gencodeId=ENSG00000...&tissueSiteDetailId=Liver
+  -> GTEx REST API: GET https://gtexportal.org/api/v2/expression/medianGeneExpression
+     ?gencodeId=ENSG00000148737.17&tissueSiteDetailId=Liver
+  -> gencodeId must carry the version suffix; an unversioned ID returns no data.
+     Resolve it with GET /api/v2/reference/gene?geneId=TCF7L2&gencodeVersion=v39
+     (v39 matches the default dataset gtex_v10; the default v26 gives .16,
+     which only works with datasetId=gtex_v8)
   -> For each annotated gene, retrieve median TPM in liver
   -> Classification:
      TPM > 10   = highly expressed (strong evidence the enhancer is active)
@@ -336,7 +361,7 @@ Always check the GTEx tissue list for exact IDs. Note the case sensitivity and u
 ```
 Step 1: Get variants from the GWAS Catalog
   -> Use the gwas-catalog skill to find variants for a trait
-  -> Example: type 2 diabetes (EFO_0001360)
+  -> Example: type 2 diabetes (MONDO_0005148)
   -> Retrieve lead SNPs with their coordinates (chr, pos, ref, alt)
   -> Note the reported p-value, odds ratio, and mapped genes
   -> Key variants for T2D: rs7903146 (TCF7L2), rs1801282 (PPARG), rs5219 (KCNJ11)
@@ -358,8 +383,10 @@ Step 3: Find ENCODE data overlapping the variant position
   )
   -> Download relevant peak files:
   encode_search_files(
+    assay_title="Histone ChIP-seq",
+    organ="pancreas",
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
     assembly="GRCh38"
   )
   -> Check if the variant coordinates fall within any peak
@@ -369,8 +396,11 @@ Step 3: Find ENCODE data overlapping the variant position
 Step 4: Check ENCODE cCREs via UCSC
   -> Use the ucsc-browser skill to query ENCODE cCRE tracks at the variant position
   -> UCSC REST API: GET /getData/track?genome=hg38&track=encodeCcreCombined
-     &chrom=chr10&start=112998580&end=112998600
-  -> Determine the cCRE classification:
+     &chrom=chr10&start=112996000&end=113001000
+  -> rs7903146 (chr10:112998590) is not inside a registry cCRE; the nearest are two
+     dELS, EH38E1500460 (chr10:113000496-113000772) and EH38E1500461, about 2 kb away.
+     A window of only the variant base returns an empty list.
+  -> Determine the cCRE classification of any cCRE that overlaps the variant:
      PLS = promoter-like signature (high H3K4me3, high DNase)
      pELS = proximal enhancer-like signature (high H3K27ac, within 2 kb of TSS)
      dELS = distal enhancer-like signature (high H3K27ac, distal from TSS)
@@ -388,8 +418,8 @@ Step 5: Link everything back to the tracked experiment
   encode_link_reference(
     experiment_accession="ENCSR...",
     reference_type="other",
-    reference_id="RCV000012345",
-    description="ClinVar: risk factor for type 2 diabetes"
+    reference_id="RCV000007838",
+    description="ClinVar: rs7903146 T, risk factor for type 2 diabetes susceptibility"
   )
 ```
 
@@ -447,13 +477,17 @@ Step 4: Link key papers to tracked experiments
     description="Methodological reference for ATAC-seq analysis"
   )
 
-Step 5: Export a complete bibliography
+Step 5: Export a bibliography
   encode_get_citations(
     accession="ENCSR...",
     export_format="bibtex"
   )
-  -> Generates a BibTeX file with all linked references
-  -> Import directly into reference managers (Zotero, Mendeley, EndNote)
+  -> BibTeX for the publications ENCODE lists for the tracked experiment
+  -> The PMIDs linked in Step 4 are not in this export (it reads only
+     ENCODE-listed publications); list them with
+     encode_get_references(experiment_accession="ENCSR...", reference_type="pmid")
+     and format them separately, e.g. from get_article_metadata(pmids=[...])
+  -> Import the BibTeX into reference managers (Zotero, Mendeley, EndNote)
 ```
 
 **Search strategy by use case**:
@@ -488,6 +522,8 @@ Step 2: Check ENCODE regulatory landscape at the locus
     organism="Homo sapiens"
   )
   -> Find H3K27ac and H3K4me1 experiments covering the TCF7L2 locus
+  -> Track the experiments you use now; the linking steps below need them tracked:
+  encode_track_experiment(accession="ENCSR...", fetch_publications=True)
   -> Also search for ATAC-seq / DNase-seq for chromatin accessibility:
   encode_search_experiments(
     assay_title="ATAC-seq",
@@ -498,24 +534,29 @@ Step 2: Check ENCODE regulatory landscape at the locus
      (a) an active enhancer (H3K27ac peak)
      (b) an accessible chromatin region (ATAC-seq peak)
      (c) a CTCF binding site (CTCF ChIP-seq peak)
-  -> The variant falls in an islet-specific enhancer marked by H3K27ac and H3K4me1
+  -> ENCODE pancreas is bulk tissue, mostly exocrine, and the cCRE registry has no
+     element at rs7903146 (Walkthrough C, Step 4). The islet-specific regulatory
+     element at this SNP comes from islet chromatin maps (Gaulton et al. 2010,
+     Nat Genet, islet FAIRE-seq); use islet data to test the enhancer overlap
 
 Step 3: Identify the target gene
   -> Peak annotation: which gene does this enhancer regulate?
   -> TCF7L2 is the nearest protein-coding gene -- a WNT pathway transcription factor
   -> Check GTEx for expression:
-     GTEx API: tissueSiteDetailId=Pancreas, gencodeId=ENSG00000148737
-  -> TCF7L2 is expressed in pancreatic islets (median TPM > 5)
+     GTEx API: GET /api/v2/expression/medianGeneExpression
+       ?gencodeId=ENSG00000148737.17&tissueSiteDetailId=Pancreas
+  -> TCF7L2 median in GTEx pancreas is about 4.8 TPM (gtex_v10). GTEx pancreas is
+     bulk tissue, mostly exocrine; use islet or single-cell data for islet expression
   -> Also check expression in other T2D-relevant tissues: adipose, liver, skeletal muscle
   -> TCF7L2 is broadly expressed but has islet-specific regulatory patterns
 
 Step 4: Assess population frequency and clinical significance
   -> gnomAD (via gnomad-variants skill):
-     rs7903146 T allele frequency: ~30% in European populations, ~25% global
+     rs7903146 T allele frequency: ~29% in non-Finnish Europeans, ~27% overall (gnomAD v4 genomes)
      This is a common variant, consistent with a GWAS hit
   -> ClinVar (via clinvar-annotation skill):
-     rs7903146 is classified as "risk factor" for type 2 diabetes
-     Review status: multiple submitters with criteria provided
+     rs7903146 (C>T) is classified as "risk factor" for type 2 diabetes susceptibility
+     (RCV000007838); review status: no assertion criteria provided (zero stars)
   -> Also check Ensembl VEP for predicted functional consequences:
      Ensembl REST: GET /vep/human/id/rs7903146
      -> Regulatory region variant, falls in ENSR00000... (Ensembl Regulatory Build)
@@ -531,8 +572,9 @@ Step 5: Evaluate as a drug target via Open Targets
       associatedDiseases(page: {index: 0, size: 5}) {
         rows { disease { name } score }
       }
-      knownDrugs(size: 10) {
-        rows { drug { name } disease { name } phase status }
+      drugAndClinicalCandidates {
+        count
+        rows { drug { name } maxClinicalStage diseases { disease { name } } }
       }
     } }'
   )
@@ -564,9 +606,7 @@ Step 6: Find active clinical trials
   )
 
 Step 7: Document the full chain with provenance
-  -> Track all ENCODE experiments used:
-  encode_track_experiment(accession="ENCSR...", fetch_publications=True)
-  -> Link all references:
+  -> Link all references to the experiments tracked in Step 2:
   encode_link_reference(experiment_accession="ENCSR...", reference_type="other", reference_id="rs7903146",
     description="GWAS lead SNP, TCF7L2 locus, T2D")
   encode_link_reference(experiment_accession="ENCSR...", reference_type="pmid", reference_id="...",
@@ -579,8 +619,10 @@ Step 7: Document the full chain with provenance
     description="Intersection of rs7903146 with H3K27ac peaks in pancreatic islets",
     file_path="/path/to/variant_enhancer_overlap.bed"
   )
-  -> Export the complete reference list:
+  -> Export the ENCODE-listed publications as BibTeX:
   encode_get_citations(accession="ENCSR...", export_format="bibtex")
+  -> The rsID, PMID, and NCT ID linked above are not in this export;
+     list them with encode_get_references(experiment_accession="ENCSR...")
 ```
 
 **Databases used in this workflow**:
@@ -601,13 +643,13 @@ Step 7: Document the full chain with provenance
 
 ## Pitfalls and Edge Cases
 
-1. **PMID format mismatches**: PMIDs are plain numeric strings (e.g., "35486828"), not prefixed with "PMID:" or "pmid:". When passing PMIDs from ENCODE references to PubMed MCP tools, strip any prefix. The `encode_get_references` tool returns clean PMIDs.
+1. **PMID format mismatches**: PMIDs are plain numeric strings (e.g., "35486828"), not prefixed with "PMID:" or "pmid:". When passing PMIDs from ENCODE references to PubMed MCP tools, strip any prefix. `encode_get_citations` and `encode_get_references` return clean PMIDs.
 
 2. **DOI format inconsistency**: Normalize DOIs to the bare format "10.xxxx/..." without the "https://doi.org/" prefix. ENCODE sometimes stores DOIs with the URL prefix; strip it before passing to `encode_link_reference`. Both formats work for lookups but the bare form is canonical.
 
 3. **Preprint vs published DOI**: bioRxiv preprint DOIs (format: "10.1101/YYYY.MM.DD.xxxxxx") differ from the final journal DOIs. A paper may have both. Track both using separate `encode_link_reference` calls with `reference_type="preprint_doi"` and `reference_type="doi"` respectively. Use `search_published_preprints` on bioRxiv MCP to find if a preprint has been published.
 
-4. **GEO accession confusion**: GSE is a series (collection of samples), GSM is a single sample. ENCODE experiments typically map to GSE accessions, not GSM. When linking, use the GSE identifier. You can find GEO accessions in the experiment's `dbxrefs` field via `encode_get_experiment`.
+4. **GEO accession confusion**: GSE is a series (collection of samples), GSM is a single sample. ENCODE dbxrefs can carry either: ENCSR133RZO lists `GEO:GSE187091`, while the older ENCSR000AKC lists `GEO:GSM733771`. When linking, prefer the GSE identifier. GEO accessions are in the `dbxrefs` field of `encode_search_experiments` results, and `encode_track_experiment` links them automatically (see `auto_linked_references` in its output); `encode_get_experiment` does not return dbxrefs.
 
 5. **NCT ID format**: Must be exactly "NCT" followed by 8 digits (e.g., "NCT04567890"). ClinicalTrials.gov tools require this exact format. Do not include spaces or hyphens.
 
@@ -649,7 +691,7 @@ When presenting cross-reference results to the user:
 - For Open Targets results, include the overall association score and top evidence types
 - For GTEx results, report TPM values with tissue name and state the expression threshold used
 - For variant annotations, include the variant coordinates, cCRE classification, and clinical significance
-- After linking references, suggest: "Would you like to export all references in BibTeX format?" (use `encode_get_citations`)
+- After tracking experiments, offer a BibTeX or RIS export of their ENCODE-listed publications (`encode_get_citations`); references added with `encode_link_reference` are not in that export, so list them with `encode_get_references`
 - When multiple databases are involved, group results by database source for clarity
 - In multi-database workflows, present a summary chain showing how data flows between databases
 
@@ -658,11 +700,11 @@ When presenting cross-reference results to the user:
 ## Key Literature
 
 - **ENCODE Phase 3**: The ENCODE Project Consortium. Nature 583, 699-710 (2020). DOI: 10.1038/s41586-020-2493-4 -- Describes the expanded ENCODE encyclopedia including cCREs, the Registry of cCREs, and cross-database integration.
-- **ENCODE Data Reuse**: Hitz et al. 2023 (Nucleic Acids Research). DOI: 10.1093/nar/gkac1067 -- Documents the cross-referencing capabilities of the ENCODE portal including dbxrefs and publication links.
+- **ENCODE Data Portal**: Luo et al. Nucleic Acids Research 48, D882-D889 (2020). DOI: 10.1093/nar/gkz1062 -- Describes the ENCODE data portal, its metadata model, and programmatic access to experiment metadata.
 - **GTEx v8**: The GTEx Consortium. Science 369, 1318-1330 (2020). DOI: 10.1126/science.aaz1776 -- Comprehensive tissue expression atlas used for enhancer-gene validation across 54 human tissues.
-- **Open Targets Platform**: Ochoa et al. Nucleic Acids Research 51, D1302-D1310 (2023). DOI: 10.1093/nar/gkac1064 -- Integrative drug target evidence platform linking genetics, expression, and drugs.
-- **ClinVar 2024**: Landrum et al. Nucleic Acids Research 52, D1324-D1331 (2024). DOI: 10.1093/nar/gkad1077 -- Clinical variant interpretation database critical for variant-to-regulatory-element pipelines.
-- **GWAS Catalog**: Sollis et al. Nucleic Acids Research 51, D1016-D1024 (2023). DOI: 10.1093/nar/gkac1010 -- Curated catalog of published genome-wide association studies.
+- **Open Targets Platform**: Ochoa et al. Nucleic Acids Research 51, D1353-D1359 (2023). DOI: 10.1093/nar/gkac1046 -- Integrative drug target evidence platform linking genetics, expression, and drugs.
+- **ClinVar**: Landrum et al. Nucleic Acids Research 53, D1313-D1321 (2025). DOI: 10.1093/nar/gkae1090 -- Clinical variant interpretation database critical for variant-to-regulatory-element pipelines.
+- **GWAS Catalog**: Sollis et al. Nucleic Acids Research 51, D977-D985 (2023). DOI: 10.1093/nar/gkac1010 -- Curated catalog of published genome-wide association studies.
 - **Identifier Interoperability**: McMurry et al. 2017 (PLOS Biology). DOI: 10.1371/journal.pbio.2001414 -- Foundational work on identifier mapping across biomedical databases, relevant to all cross-referencing workflows.
 
 ---

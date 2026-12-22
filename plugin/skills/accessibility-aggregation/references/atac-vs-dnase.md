@@ -89,8 +89,8 @@ Combine when building a comprehensive accessibility catalog:
 
 | Assay | ENCODE Experiments | Period | Peak Caller |
 |-------|-------------------|--------|-------------|
-| DNase-seq | ~800+ experiments | 2007-present | Hotspot2, MACS2 |
-| ATAC-seq | ~400+ experiments | 2015-present | MACS2 |
+| DNase-seq | ~3,500 released experiments | 2007-present | Hotspot2 |
+| ATAC-seq | ~560 released experiments | 2015-present | MACS2 |
 
 For tissues with both assay types available, combining yields the most comprehensive map. For tissues with only one assay, either is sufficient for accessibility cataloging.
 
@@ -106,7 +106,7 @@ awk -v sid="atac_donor1" 'BEGIN{OFS="\t"} {$4=sid; print}' atac_sample.narrowPea
 awk -v sid="dnase_donor1" 'BEGIN{OFS="\t"} {$4=sid; print}' dnase_sample.narrowPeak >> tagged.bed
 
 # 5. Union merge (treat as equal sources)
-cat *.tagged.bed | bedtools sort | bedtools merge -c 4 -o count_distinct > union.bed
+bedtools sort -i tagged.bed | bedtools merge -i - -c 4 -o count_distinct > union.bed
 
 # 6. Optionally annotate whether support comes from ATAC, DNase, or both
 ```
@@ -118,4 +118,4 @@ cat *.tagged.bed | bedtools sort | bedtools merge -c 4 -o count_distinct > union
 - Thurman et al. 2012, Nature -- DNase-seq regulatory landscape (ENCODE Phase 2)
 - Yan et al. 2020, Genome Biology -- comprehensive Tn5 sequence bias characterization
 - Sung et al. 2014, Nature Methods -- DNase-seq protocol optimization
-- Zhao & Boyle 2020, NAR Genomics -- F-Seq2 peak caller for both ATAC and DNase
+- Zhao & Boyle 2021, NAR Genomics -- F-Seq2 peak caller for both ATAC and DNase

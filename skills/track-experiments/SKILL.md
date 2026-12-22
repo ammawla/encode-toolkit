@@ -46,7 +46,7 @@ When you track an experiment, the following fields are captured from the ENCODE 
 |-------|-------------|---------|
 | `accession` | ENCODE accession (primary key) | ENCSR123ABC |
 | `assay_title` | Assay type | Histone ChIP-seq |
-| `target` | Antibody target (ChIP/eCLIP) | H3K27ac-human |
+| `target` | Antibody target label (ChIP/eCLIP) | H3K27ac |
 | `biosample_summary` | Full biosample description | pancreas tissue male adult (54 years) |
 | `organism` | Species | Homo sapiens |
 | `organ` | Organ or tissue of origin | pancreas |
@@ -54,14 +54,14 @@ When you track an experiment, the following fields are captured from the ENCODE 
 | `status` | ENCODE release status | released |
 | `date_released` | Portal release date | 2020-07-15 |
 | `description` | Experiment description (from PI) | H3K27ac ChIP-seq on human pancreatic islets |
-| `lab` | Submitting laboratory | /labs/bradley-bernstein/ |
-| `award` | Funding award | /awards/U01HG007610/ |
-| `assembly` | Genome assembly | GRCh38 |
+| `lab` | Submitting laboratory (lab title) | Bradley Bernstein, Broad |
+| `award` | Funding project (the award's `project`) | ENCODE |
+| `assembly` | Genome assembly (several are stored as one comma-separated string) | GRCh38 |
 | `replication_type` | Replicate strategy | isogenic, anisogenic |
 | `life_stage` | Developmental stage | adult, embryonic, child |
 | `url` | ENCODE Portal URL | https://www.encodeproject.org/experiments/ENCSR123ABC/ |
 | `notes` | User-provided notes | H3K27ac reference for islet enhancer study |
-| `raw_metadata` | Full JSON from API (up to 512KB) | (stored for future queries) |
+| `raw_metadata` | Full JSON from API, or `{}` when it is over 512KB | (stored for future queries) |
 
 Additionally, the tracker stores timestamps (`tracked_at`, `updated_at`) for audit trail purposes.
 
@@ -75,7 +75,7 @@ The tracker uses a local SQLite database with WAL journal mode and foreign keys 
 
 **`pipeline_info`** -- ENCODE uniform processing pipeline details. Stores pipeline title, version, software list (as JSON array), and analysis status.
 
-**`quality_metrics`** -- Per-file quality metrics from ENCODE audits. Stores file accession, metric type, and metric data (as JSON).
+**`quality_metrics`** -- Per-file quality metrics: file accession, metric type, and metric data (as JSON). The table is part of the schema, but no current tool fills it, so it stays empty. For QC, use the audit counts from `encode_get_experiment` or the quality metrics on the experiment's page at encodeproject.org.
 
 **`derived_files`** -- User-created files derived from ENCODE data. Stores file path, source accessions (as JSON array), tool used, parameters, and description. This is the backbone of provenance tracking.
 
@@ -304,14 +304,14 @@ Import this `.ris` file directly into Zotero, Mendeley, or Endnote. The ENCODE e
 Publications extracted from individual experiments are the papers that generated that specific dataset. You also need to cite the ENCODE consortium papers that describe the project itself. These are NOT auto-extracted because they are project-level, not experiment-level.
 
 Essential consortium citations:
-- **ENCODE Phase 3**: ENCODE Project Consortium. Nature 583, 699-710 (2020). DOI: 10.1038/s41586-020-0636-z
+- **ENCODE Phase 3**: ENCODE Project Consortium. Nature 583, 699-710 (2020). DOI: 10.1038/s41586-020-2493-4
 - **ENCODE Phase 2**: ENCODE Project Consortium. Nature 489, 57-74 (2012). DOI: 10.1038/nature11247
-- **ENCODE Portal**: Hitz et al. Nucleic Acids Research 51, D853-D858 (2023). DOI: 10.1093/nar/gkac1067
+- **ENCODE Portal**: Luo Y, Hitz BC, Gabdank I, et al. Nucleic Acids Research 48, D882-D889 (2020). DOI: 10.1093/nar/gkz1062
 
 Add these to your `.bib` or `.ris` file manually, or link them using `encode_link_reference`:
 
 ```
-encode_link_reference(experiment_accession="ENCSR123ABC", reference_type="doi", reference_id="10.1038/s41586-020-0636-z", description="ENCODE Phase 3 consortium paper")
+encode_link_reference(experiment_accession="ENCSR123ABC", reference_type="doi", reference_id="10.1038/s41586-020-2493-4", description="ENCODE Phase 3 consortium paper")
 ```
 
 ---
@@ -351,8 +351,8 @@ encode_log_derived_file(
   file_path="/analysis/h3k27ac_peaks_filtered.bed",
   source_accessions=["ENCSR123ABC"],
   description="Filtered peaks: ENCODE blacklist v2 removed (Amemiya et al. 2019), canonical chromosomes only (chr1-22, chrX). Input: 45,231 peaks. Output: 42,876 peaks (94.8% retained).",
-  tool_used="bedtools subtract v2.31.0 + grep",
-  parameters="bedtools subtract -A -a peaks.narrowPeak -b hg38-blacklist.v2.bed | grep -E '^chr([0-9]+|X)\t' > peaks_filtered.bed"
+  tool_used="bedtools subtract v2.31.0 + awk",
+  parameters="bedtools subtract -A -a peaks.narrowPeak -b hg38-blacklist.v2.bed | awk '$1 ~ /^chr([0-9]+|X)$/' > peaks_filtered.bed"
 )
 ```
 
@@ -364,11 +364,13 @@ Record input and output counts at every filtering step. This is essential for me
 encode_log_derived_file(
   file_path="/analysis/enhancer_peaks.bed",
   source_accessions=["ENCSR123ABC"],
-  description="H3K27ac peaks overlapping pancreatic islet enhancers from Roadmap Epigenomics (E087). Input: 42,876 peaks. Overlapping enhancers: 18,432 (43.0%).",
-  tool_used="bedtools intersect v2.31.0",
-  parameters="-a h3k27ac_peaks_filtered.bed -b E087_15_coreMarks_hg38lift_dense.bed -u -f 0.5"
+  description="H3K27ac peaks overlapping pancreatic islet enhancer states (6_EnhG, 7_Enh) from the Roadmap Epigenomics 15-state ChromHMM segmentation (E087). Input: 42,876 peaks. Overlapping enhancers: 18,432 (43.0%).",
+  tool_used="awk + bedtools intersect v2.31.0",
+  parameters="awk '$4 ~ /^(6_EnhG|7_Enh)$/' E087_15_coreMarks_hg38lift_dense.bed > E087_enhancers.bed && bedtools intersect -a h3k27ac_peaks_filtered.bed -b E087_enhancers.bed -u -f 0.5"
 )
 ```
+
+The dense segmentation covers the whole genome with all 15 states, so select the enhancer states before intersecting. Against the unfiltered file, a peak passes if it overlaps any state. Add `12_EnhBiv` to the pattern if you also want bivalent enhancers.
 
 ### Step 5: Log the figure generation step
 
@@ -589,9 +591,9 @@ Returns all linked references across all types, giving a complete picture of the
 
 10. **GRCh38 vs hg38**: These refer to the same human genome assembly. ENCODE uses "GRCh38" consistently in its metadata. If your downstream analysis tools (UCSC tools, IGV, bedtools) expect "hg38", you may need to rename chromosome prefixes or use the `liftover-coordinates` skill. The genomic coordinates are identical -- only the naming convention differs.
 
-11. **Raw metadata size limit**: The tracker stores the full API response JSON as `raw_metadata`, capped at 512KB per experiment. Experiments with extremely large metadata (many files, many analyses) may have their raw metadata truncated. The parsed fields (assay_title, target, etc.) are always stored regardless.
+11. **Raw metadata size limit**: The tracker stores the full API response JSON as `raw_metadata` only when it is 512KB or smaller. A larger response is not stored at all: `raw_metadata` is saved as `{}`, not truncated. This happens for many experiments with long file lists (many files, many analyses). The parsed fields (assay_title, target, etc.) are always stored regardless.
 
-12. **Superseded experiments**: Some ENCODE experiments are superseded by newer versions with better data or updated processing. The tracker does not automatically detect supersession. Check the experiment status field -- experiments with `status="revoked"` should be replaced. Use `encode_get_experiment` to check for superseding experiments.
+12. **Superseded experiments**: Some ENCODE experiments are superseded by newer versions with better data or updated processing. The tracker does not automatically detect supersession. Check the experiment status field -- experiments with `status="revoked"` should be replaced. Check supersession on the experiment's page at encodeproject.org (the `supersedes` / `superseded_by` fields); `encode_get_experiment` does not return them.
 
 ## Code Examples
 
@@ -730,9 +732,9 @@ When presenting tracking results to the user:
 
 ## Key Literature
 
-- **FAIR Principles**: Wilkinson et al. 2016 (Scientific Data, ~5,000 citations) DOI: 10.1038/sdata.2016.18 -- The tracking system supports FAIR data management by maintaining provenance, citations, and cross-references. Findable (accessions), Accessible (local SQLite), Interoperable (CSV/JSON/BibTeX export), Reusable (provenance chains).
-- **ENCODE Portal**: Hitz et al. 2023 (Nucleic Acids Research) DOI: 10.1093/nar/gkac1067 -- Documents the experiment metadata structure that tracking relies on. The 18 fields stored per experiment map directly to the ENCODE Portal API schema.
-- **ENCODE Phase 3**: ENCODE Project Consortium. Nature 583, 699-710 (2020) DOI: 10.1038/s41586-020-0636-z -- The source of experiment metadata structure and quality standards. All tracked experiments derive from this data resource. This paper should be cited in any publication using ENCODE data.
+- **FAIR Principles**: Wilkinson et al. 2016 (Scientific Data) DOI: 10.1038/sdata.2016.18 -- The tracking system supports FAIR data management by maintaining provenance, citations, and cross-references. Findable (accessions), Accessible (local SQLite), Interoperable (CSV/JSON/BibTeX export), Reusable (provenance chains).
+- **ENCODE Portal**: Luo et al. 2020 (Nucleic Acids Research 48, D882-D889) DOI: 10.1093/nar/gkz1062 -- Documents the experiment metadata structure that tracking relies on. The 18 fields stored per experiment map directly to the ENCODE Portal API schema.
+- **ENCODE Phase 3**: ENCODE Project Consortium. Nature 583, 699-710 (2020) DOI: 10.1038/s41586-020-2493-4 -- The source of experiment metadata structure and quality standards. All tracked experiments derive from this data resource. This paper should be cited in any publication using ENCODE data.
 - **ENCODE Blacklist**: Amemiya et al. 2019 (Scientific Reports) DOI: 10.1038/s41598-019-45839-z (~1,400 citations) -- Critical for peak filtering in provenance workflows. The blacklist regions should be removed from any ChIP-seq or ATAC-seq peak file before downstream analysis.
 - **STAR Methods**: Cell Press STAR Methods guidelines -- The gold standard for structured, transparent, and reproducible methods reporting. The provenance tracking system is designed to capture all information needed for STAR Methods-compliant methods sections: tool versions, parameters, input/output counts, and reference file sources.
 - **Landt et al. 2012**: Genome Research 22, 1813-1831. DOI: 10.1101/gr.136184.111 (~4,000 citations) -- ENCODE ChIP-seq quality standards. Defines the QC metrics (FRiP, NSC, RSC, NRF) that should be checked for any tracked ChIP-seq experiment before inclusion in analysis.
