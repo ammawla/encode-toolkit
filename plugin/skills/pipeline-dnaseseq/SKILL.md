@@ -1,6 +1,6 @@
 ---
 name: pipeline-dnaseseq
-description: "Run the ENCODE Toolkit DNase-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to hotspots and footprints. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing DNase-seq data, calling DNase hypersensitive sites, performing footprinting analysis. Trigger on: DNase-seq pipeline, DNase hypersensitive, DHS, Hotspot2, footprinting, DNase I, chromatin accessibility DNase."
+description: "Run the ENCODE Toolkit DNase-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to hotspots and footprints. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing DNase-seq data, calling DNase hypersensitive sites, performing footprinting analysis. Trigger on: DNase-seq pipeline, DNase hypersensitive, DHS, Hotspot2, DNase-seq footprinting, process DNase-seq."
 ---
 
 # ENCODE Toolkit DNase-seq Pipeline: FASTQ to Hotspots and Footprints
@@ -255,6 +255,10 @@ filtering), the duplication rate (`alignment/{sample}.dup_metrics.txt`), and the
 (`qc/{sample}.insert_sizes.txt`). Do not read the mapping rate from
 `alignment/{sample}.flagstat.txt`: that file describes the filtered BAM, which
 keeps only mapped, properly paired reads, so it always reports about 100%.
+`raw.flagstat.txt` still counts reads mapped to chrM, which the ENCODE figure in the
+table excludes; to compare like with like, run `samtools idxstats` on the unfiltered
+`{sample}.sorted.bam` (left in the BWA_ALIGN task's `work/` directory; it is not published)
+and subtract its chrM mapped count (third column) from both the mapped and the total read counts.
 NRF, PBC1 and PBC2 are **not** computed;
 derive them manually from the alignment BAM as shown in
 `references/03-filtering.md`.
@@ -626,7 +630,7 @@ When reporting DNase-seq pipeline results:
 - **Hotspot counts**: Report total Hotspot2 DHS calls at the specified FDR threshold and the number remaining after blacklist filtering
 - **Signal-to-noise (SPOT score)**: Report the SPOT score prominently (>=0.4 pass, 0.25-0.4 warning, <0.25 fail; ENCODE accepts 0.25 only for rare primary tissues). This is the DNase-seq equivalent of FRiP
 - **Footprint depth**: If footprinting was performed, report the number of lines in `footprints/{sample}.footprints.bed` and note the sequencing depth (>100M reads recommended for reliable footprints)
-- **Key QC metrics**: Present mapping rate (>75%, excluding chrM, per ENCODE) from `alignment/{sample}.raw.flagstat.txt` and duplication rate (<30%) from `alignment/{sample}.dup_metrics.txt`, and the insert size peak from the `IS` block of `qc/{sample}.insert_sizes.txt`. NRF (>0.8) and PBC1 (>0.9) are not produced by the workflow -- state that they were computed manually (`references/03-filtering.md`) or that they are unavailable
+- **Key QC metrics**: Present mapping rate (>75%, excluding chrM, per ENCODE) from `alignment/{sample}.raw.flagstat.txt` after subtracting the chrM count as described under QC Thresholds and duplication rate (<30%) from `alignment/{sample}.dup_metrics.txt`, and the insert size peak from the `IS` block of `qc/{sample}.insert_sizes.txt`. NRF (>0.8) and PBC1 (>0.9) are not produced by the workflow -- state that they were computed manually (`references/03-filtering.md`) or that they are unavailable
 - **Output paths**: Provide paths to hotspot BED files, narrowPeak files, signal bigWig tracks, and footprint results
 - **Mappability note**: Confirm which Hotspot2 mappability index was used and that it matches the read length
 - **Next steps**: Suggest `motif-analysis` for TF motif enrichment in DHS peaks, or `accessibility-aggregation` for merging DHS data across samples

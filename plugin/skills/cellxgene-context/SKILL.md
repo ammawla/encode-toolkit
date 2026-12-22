@@ -1,6 +1,6 @@
 ---
 name: cellxgene-context
-description: "Guide for integrating CellxGene Census single-cell data with ENCODE bulk experiments. Use when users need cell-type-specific expression context for ENCODE regulatory data, want to deconvolve bulk ENCODE signals, or validate regulatory elements at single-cell resolution. Trigger on: CellxGene, single-cell atlas, cell type expression, Census, cell type specificity, single-cell context, scRNA-seq atlas."
+description: "Guide for integrating CellxGene Census single-cell data with ENCODE bulk experiments. Use when users need cell-type-specific expression context for ENCODE regulatory data, want to deconvolve bulk ENCODE signals, or validate ENCODE regulatory elements at single-cell resolution. Trigger on: CellxGene, CELLxGENE Census, single-cell context for ENCODE data, cell type specificity of ENCODE regulatory elements."
 ---
 
 # Integrating CellxGene Census Single-Cell Data with ENCODE Bulk Experiments

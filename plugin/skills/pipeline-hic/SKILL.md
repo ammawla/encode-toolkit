@@ -1,6 +1,6 @@
 ---
 name: pipeline-hic
-description: "Run the ENCODE Toolkit Hi-C pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to contact matrices and loop calls. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing Hi-C data, generating contact matrices, or calling loops. Trigger on: Hi-C pipeline, chromatin conformation, contact matrix, loop calling, Juicer, HiCCUPS, 3D genome."
+description: "Run the ENCODE Toolkit Hi-C pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to contact matrices and loop calls. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing Hi-C data, generating Hi-C contact matrices, or calling loops. Trigger on: Hi-C pipeline, process Hi-C, Hi-C contact matrix, Hi-C loop calling, Juicer, HiCCUPS."
 ---
 
 # ENCODE Toolkit Hi-C Pipeline: FASTQ to Contact Matrices and Loops

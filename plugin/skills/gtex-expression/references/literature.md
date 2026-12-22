@@ -39,10 +39,10 @@
 
 ---
 
-### Aguet et al. 2017 — Multi-tissue eQTL mapping reveals regulatory mechanisms
+### GTEx Consortium 2017 — Multi-tissue eQTL mapping reveals regulatory mechanisms
 
-- **Citation:** Aguet F, Brown AA, Castel SE, Davis JR, He Y, Jo B, Mohammadi
-  P, Park Y, Parsana P, Segre AV, et al. Genetic effects on gene expression
+- **Citation:** GTEx Consortium; Battle A, Brown CD, Engelhardt BE, Montgomery
+  SB. Genetic effects on gene expression
   across human tissues. Nature, 550(7675):204-213, 2017.
 - **DOI:** [10.1038/nature24277](https://doi.org/10.1038/nature24277)
 - **PMID:** 29022597 | **PMC:** PMC5776756

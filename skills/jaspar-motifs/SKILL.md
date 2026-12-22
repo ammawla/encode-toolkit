@@ -1,6 +1,6 @@
 ---
 name: jaspar-motifs
-description: "Guide for using JASPAR transcription factor binding profiles with ENCODE ChIP-seq data. Use when users need to find TF binding motifs in ENCODE peaks, validate ChIP-seq targets with known motifs, or scan regulatory regions for TF binding potential. Trigger on: JASPAR, motif database, binding profile, PWM, position weight matrix, TF motif, motif enrichment, motif scanning, binding site prediction."
+description: "Guide for using JASPAR transcription factor binding profiles with ENCODE ChIP-seq data. Use when users need to find TF binding motifs in ENCODE peaks, validate ENCODE ChIP-seq targets with known motifs, or scan ENCODE regulatory regions for TF binding potential. Trigger on: JASPAR, JASPAR motifs in ENCODE peaks, PWM scanning of ENCODE peaks, TF motif enrichment in ENCODE ChIP-seq or ATAC-seq peaks."
 ---
 
 # Using JASPAR Transcription Factor Binding Profiles with ENCODE ChIP-seq Data

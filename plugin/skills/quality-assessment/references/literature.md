@@ -186,10 +186,9 @@ computationally distinguished from true methylation.
 
 ### Foox et al. 2021 — WGBS benchmarking and bisulfite conversion quality
 
-- **Citation:** Foox J, Nordlund J, Lalancette C, Gong T, Samber M, Gaggiotti K, Bhatt V,
-  Buber DCE, Mundt F, Butler DJ, Mozsary C, Fehlmann T, Holley J, Prill RJ, Keller A,
-  Mason CE. The SEQC2 epigenomics quality control (EpiQC) study. *Genome Biology*,
-  22, 307, 2021.
+- **Citation:** Foox J, Nordlund J, Lalancette C, Gong T, Lacey M, Lent S, Langhorst BW,
+  Ponnaluri VKC, et al. The SEQC2 epigenomics quality control (EpiQC) study. *Genome Biology*,
+  22, 332, 2021.
 - **DOI:** [10.1186/s13059-021-02529-2](https://doi.org/10.1186/s13059-021-02529-2)
 - **PMID:** 34872606 | **PMC:** PMC8650396
 - **Citations:** ~300
@@ -217,9 +216,9 @@ efficiency, ligation specificity, and sequencing depth relative to the resolutio
 
 ### Yardimci et al. 2019 — Hi-C data quality metrics and normalization assessment
 
-- **Citation:** Yardimci GG, Ozadam H, Saber ME, Aslankurt A, Yang X, Barutcu AR, Singer O,
-  Boone D, Skalska L, Osman F, Razavi M, Libbrecht MW, Lajoie BR, Sanyal A, Dekker J,
-  Noble WS, Mirny LA. Measuring the reproducibility and quality of Hi-C data.
+- **Citation:** Yardımcı GG, Ozadam H, Sauria MEG, Ursu O, Yan KK, Yang T, Chakraborty A, Kaul A,
+  Lajoie BR, Song F, Zhan Y, Ay F, Gerstein M, Kundaje A, Li Q, Taylor J, Yue F,
+  Dekker J, Noble WS. Measuring the reproducibility and quality of Hi-C data.
   *Genome Biology*, 20(1), 57, 2019.
 - **DOI:** [10.1186/s13059-019-1658-7](https://doi.org/10.1186/s13059-019-1658-7)
 - **PMID:** 30890172 | **PMC:** PMC6423771

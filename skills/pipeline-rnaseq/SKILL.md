@@ -1,6 +1,6 @@
 ---
 name: pipeline-rnaseq
-description: "Run the ENCODE Toolkit RNA-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to gene quantification and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing RNA-seq data with STAR alignment, RSEM/Kallisto quantification, or generating expression matrices. Trigger on: RNA-seq pipeline, gene expression, STAR alignment, RSEM quantification, transcript quantification, TPM, FPKM, RNA processing, run RNA-seq."
+description: "Run the ENCODE Toolkit RNA-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to gene quantification and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing RNA-seq data with STAR alignment, RSEM/Kallisto quantification, or generating expression matrices. Trigger on: RNA-seq pipeline, run RNA-seq, process RNA-seq FASTQs, STAR alignment, RSEM quantification, RNA-seq transcript quantification."
 ---
 
 # ENCODE Toolkit RNA-seq Pipeline

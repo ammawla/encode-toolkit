@@ -1,6 +1,6 @@
 ---
 name: motif-analysis
-description: "Guide for de novo and known motif enrichment analysis of ENCODE ChIP-seq and ATAC-seq peaks using HOMER and MEME Suite. Use when users need to discover TF binding motifs in peaks, validate ChIP-seq targets, or find co-binding partners. Trigger on: motif analysis, HOMER, MEME, de novo motif, motif enrichment, findMotifsGenome, AME, MEME-ChIP, known motif, TF binding motif, co-factor, motif discovery."
+description: "Guide for de novo and known motif enrichment analysis of ENCODE ChIP-seq and ATAC-seq peaks using HOMER and MEME Suite. Use when users need to discover TF binding motifs in ENCODE peaks, validate ENCODE ChIP-seq targets, or find co-binding partners. Trigger on: motif analysis of ENCODE peaks, HOMER, MEME, de novo motif discovery in ENCODE peaks, findMotifsGenome, AME, MEME-ChIP, known motif enrichment in ENCODE peaks."
 ---
 
 # Motif Analysis of ENCODE Peak Data

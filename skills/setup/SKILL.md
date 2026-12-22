@@ -212,7 +212,7 @@ The histone ChIP-seq pipeline produces replicated (or pseudoreplicated) peaks. I
 
 ## Cross-Database Integration
 
-The ENCODE Toolkit works alongside other MCP servers and REST APIs:
+The ENCODE Toolkit works alongside other MCP servers and REST APIs. The MCP servers in this table are separate: the plugin does not include them, and the skills use them only when you have connected them.
 
 | Database | Access Method | What It Adds |
 |----------|--------------|--------------|

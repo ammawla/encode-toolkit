@@ -11,7 +11,7 @@
 
 ### Thurman et al. 2012 — The accessible chromatin landscape of the human genome
 
-- **Citation:** Thurman RE, Rynes E, Humbert R, Vierstra J, Maurano MT, Haugen E, Sheffield NC, Stergachis AB, Wang H, Vernot B, Garg K, John S, Sandstrom R, Bates D, Boatman L, Canfield TK, Diegel M, Dunn D, Ebersol AK, Frum T, Giste E, Johnson AK, Johnson EM, Kutyavin T, Laber B, Lee K, Lotakis D, Neph S, Neri F, Nguyen ED, Qu H, Reynolds AP, Roach V, Safi A, Sanchez ME, Sanyal A, Shafer A, Simon JM, Song L, Vong S, Weaver M, Yan Y, Zhang Z, Zhang Z, Lenhard B, Tewari M, Dorschner MO, Hansen RS, Navas PA, Stamatoyannopoulos G, Iyer VR, Lieb JD, Sunyaev SR, Akey JM, Sabo PJ, Kaul R, Furey TS, Dekker J, Crawford GE, Stamatoyannopoulos JA. The accessible chromatin landscape of the human genome. Nature, 489(7414):75-82, 2012.
+- **Citation:** Thurman RE, Rynes E, Humbert R, Vierstra J, Maurano MT, Haugen E, Sheffield NC, Stergachis AB, Wang H, Vernot B, Garg K, John S, Sandstrom R, Bates D, Boatman L, Canfield TK, Diegel M, Dunn D, Ebersol AK, Frum T, Giste E, Johnson AK, Johnson EM, Kutyavin T, Lajoie B, Lee BK, Lee K, London D, Lotakis D, Neph S, Neri F, Nguyen ED, Qu H, Reynolds AP, Roach V, Safi A, Sanchez ME, Sanyal A, Shafer A, Simon JM, Song L, Vong S, Weaver M, Yan Y, Zhang Z, Zhang Z, Lenhard B, Tewari M, Dorschner MO, Hansen RS, Navas PA, Stamatoyannopoulos G, Iyer VR, Lieb JD, Sunyaev SR, Akey JM, Sabo PJ, Kaul R, Furey TS, Dekker J, Crawford GE, Stamatoyannopoulos JA. The accessible chromatin landscape of the human genome. Nature, 489(7414):75-82, 2012.
 - **DOI:** [10.1038/nature11232](https://doi.org/10.1038/nature11232)
 - **PMID:** 22955617 | **PMC:** PMC3721348
 - **Citations:** ~3,000
@@ -65,7 +65,7 @@
 
 ### Li et al. 2019 — HINT-ATAC: TF footprinting from chromatin accessibility
 
-- **Citation:** Li Z, Schulz MH, Look T, Begus M, Zenke M, Costa IG. Identification of transcription factor binding sites using ATAC-seq. Genome Biology, 20(1):45, 2019.
+- **Citation:** Li Z, Schulz MH, Look T, Begemann M, Zenke M, Costa IG. Identification of transcription factor binding sites using ATAC-seq. Genome Biology, 20(1):45, 2019.
 - **DOI:** [10.1186/s13059-019-1642-2](https://doi.org/10.1186/s13059-019-1642-2)
 - **PMID:** 30808370
 - **Citations:** ~300

@@ -1,23 +1,25 @@
 ---
 name: disease-research
-description: Use ENCODE functional genomics data for disease mechanism research. Use when the user wants to connect GWAS variants to regulatory elements, annotate disease-associated loci with functional data, identify therapeutic targets from epigenomic data, build disease regulatory models, cross-reference with clinical trials and drug databases, or conduct any disease-focused, pathology-driven, or clinical variant interpretation workflow. Covers the full pipeline from disease-tissue mapping through GWAS variant annotation, heritability enrichment, cancer epigenomics, drug target identification, and clinical trial cross-referencing. Integrates ENCODE with Open Targets, PubMed, ClinicalTrials.gov, and bioRxiv.
+description: Use ENCODE functional genomics data for disease mechanism research. Use when the user wants to connect GWAS variants to ENCODE regulatory elements, annotate disease-associated loci with ENCODE functional data, prioritize candidate targets from epigenomic data, build disease regulatory models, cross-reference with clinical trials and drug databases, or study disease mechanisms with ENCODE data (research use, not clinical interpretation or medical advice). Covers disease-tissue mapping, GWAS variant annotation, heritability enrichment, cancer epigenomics, candidate drug target identification, and clinical trial cross-referencing. Uses Open Targets, PubMed, ClinicalTrials.gov and bioRxiv MCP servers when they are connected (this plugin does not include them).
 ---
 
 # Disease Research with ENCODE Functional Genomics
 
+Output is research analysis of public data, not medical advice or a clinical variant interpretation.
+
 ## When to Use
 
 - User wants to connect GWAS variants to ENCODE regulatory elements for disease mechanism research
-- User asks about "disease", "pathology", "therapeutic targets", "GWAS interpretation", or "clinical variants"
+- User asks about disease mechanisms in ENCODE data, "therapeutic targets", "GWAS interpretation", or "clinical variants"
 - User needs to annotate disease-associated loci with functional genomics data from ENCODE
 - User wants to identify drug targets from epigenomic evidence using Open Targets integration
 - Example queries: "find enhancers disrupted by diabetes GWAS hits", "identify drug targets from ChIP-seq data", "connect my disease variants to regulatory elements"
 
-Leverage ENCODE's 926,535 cCREs and multi-layer functional data to understand disease mechanisms, interpret disease-associated variants, identify therapeutic targets, and connect genomic findings to clinical applications.
+Leverage ENCODE's 926,535 cCREs and multi-layer functional data to understand disease mechanisms, interpret disease-associated variants, identify therapeutic targets, and generate research hypotheses for follow-up.
 
 ## Scientific Rationale
 
-**The question**: "How can ENCODE functional genomics help me understand a disease's molecular mechanisms and identify actionable targets?"
+**The question**: "How can ENCODE functional genomics help me understand a disease's molecular mechanisms and identify candidate targets?"
 
 Over 90% of disease-associated variants from GWAS fall in non-coding regions (Maurano et al. 2012). They disrupt regulatory elements controlling gene expression, not protein sequences. ENCODE provides the most comprehensive catalog of these elements across hundreds of cell types and tissues. This skill connects (1) genetic association data, (2) ENCODE functional annotations, and (3) clinical/pharmacological databases for druggable targets.
 
@@ -93,6 +95,8 @@ encode_search_experiments(assay_title="CRISPR screen", organ="...")
 1. Search for closest available tissue; 2. Check Roadmap Epigenomics; 3. Use Tier 1 cell lines as baseline; 4. Document tissue proxy limitations.
 
 ## Step 3: Cross-Reference with Disease Databases
+
+PubMed, ClinicalTrials.gov, Open Targets and bioRxiv are separate MCP servers that this plugin does not include. Make the calls below only when the user has that server connected; otherwise give the user the search terms and links.
 
 ### PubMed — Disease Literature
 ```

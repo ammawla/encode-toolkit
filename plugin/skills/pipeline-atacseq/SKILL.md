@@ -1,6 +1,6 @@
 ---
 name: pipeline-atacseq
-description: "Run the ENCODE Toolkit ATAC-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Handles Tn5 transposase offset correction, mitochondrial read removal, and nucleosome-free fragment selection. Use when users need to process ATAC-seq data following ENCODE standards. Trigger on: ATAC-seq pipeline, run ATAC-seq, process ATAC-seq, chromatin accessibility, open chromatin, Tn5 shift, TSS enrichment."
+description: "Run the ENCODE Toolkit ATAC-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Handles Tn5 transposase offset correction, mitochondrial read removal, and nucleosome-free fragment selection. Use when users need to process ATAC-seq data following ENCODE standards. Trigger on: ATAC-seq pipeline, run ATAC-seq, process ATAC-seq, Tn5 shift, ATAC-seq TSS enrichment."
 ---
 
 # ENCODE Toolkit ATAC-seq Pipeline

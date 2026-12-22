@@ -9,7 +9,7 @@ Guides disease-focused research using ENCODE functional genomics data. Connects 
 ## When to Use This
 
 - You have GWAS loci and want to trace variants through regulatory elements to candidate drug targets.
-- You need to build a multi-layer disease regulatory model connecting ENCODE data to clinical applications.
+- You need to build a multi-layer disease regulatory model connecting ENCODE data to research hypotheses for follow-up.
 
 ## Example Session
 
@@ -66,7 +66,7 @@ Confirm enhancer-promoter contacts using ENCODE intact Hi-C and the ABC model (N
 encode_search_experiments(assay_title="intact Hi-C", organ="pancreas")
 ```
 
-The ABC model confirms the rs7903146-containing enhancer contacts the TCF7L2 promoter and the rs10830963 enhancer links to MTNR1B -- bridging non-coding variants to actionable gene targets.
+The ABC model confirms the rs7903146-containing enhancer contacts the TCF7L2 promoter and the rs10830963 enhancer links to MTNR1B -- bridging non-coding variants to candidate gene targets.
 
 ### Step 5: Query Open Targets for Drug and Trial Information
 

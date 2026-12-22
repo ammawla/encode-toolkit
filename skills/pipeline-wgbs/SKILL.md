@@ -1,6 +1,6 @@
 ---
 name: pipeline-wgbs
-description: "Run the ENCODE Toolkit WGBS pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to methylation calls for Whole Genome Bisulfite Sequencing (WGBS) data. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing WGBS/bisulfite-seq data, calling methylation levels, generating bedMethyl files. Trigger on: WGBS pipeline, bisulfite sequencing, methylation calling, DNA methylation pipeline, bismark, bedMethyl."
+description: "Run the ENCODE Toolkit WGBS pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to methylation calls for Whole Genome Bisulfite Sequencing (WGBS) data. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing WGBS/bisulfite-seq data, calling methylation levels, generating bedMethyl files. Trigger on: WGBS pipeline, process WGBS FASTQs, WGBS methylation calling, bismark, bedMethyl."
 ---
 
 # ENCODE Toolkit WGBS Pipeline: FASTQ to Methylation Calls

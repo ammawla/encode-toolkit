@@ -36,8 +36,8 @@
 
 ### Yates et al. 2020 — Ensembl 2020: enabling non-vertebrate genomics research
 
-- **Citation:** Yates AD, Achuthan P, Akanni W, Allen J, Allen J, Alvarez-
-  Jarreta J, Amode MR, Armean IM, Azov AG, Bennett R, et al. Ensembl 2020.
+- **Citation:** Yates AD, Achuthan P, Akanni W, Allen J, Allen J,
+  Alvarez-Jarreta J, Amode MR, Armean IM, Azov AG, Bennett R, et al. Ensembl 2020.
   Nucleic Acids Research, 48(D1):D682-D688, 2020.
 - **DOI:** [10.1093/nar/gkz966](https://doi.org/10.1093/nar/gkz966)
 - **PMID:** 31691826 | **PMC:** PMC7145704
@@ -145,7 +145,7 @@
 
 ---
 
-### Zerbino et al. 2018 — The Ensembl Regulatory Build
+### Zerbino et al. 2015 — The Ensembl Regulatory Build
 
 - **Citation:** Zerbino DR, Wilder SP, Johnson N, Juettemann T, Flicek P. The
   Ensembl Regulatory Build. Genome Biology, 16(1):56, 2015.

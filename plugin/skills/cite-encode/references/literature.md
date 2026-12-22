@@ -37,7 +37,7 @@
 
 ### Luo et al. 2020 — ENCODE portal updates with DOI system
 
-- **Citation:** Luo Y, Hitz BC, Gabdank I, Hilton JA, Kagda MS, Lam B, Myers Z, Sud P, Jou J, Lin K, Baymuradov UK, Graham K, Litton C, Miyasato SR, Strattan JS, Jolanki O, Lee JW, Tanaka FY, Batchelder JE, Takeo I, Cherry JM. New developments on the Encyclopedia of DNA Elements (ENCODE) data portal. *Nucleic Acids Research*, 48(D1), D882-D889, 2020.
+- **Citation:** Luo Y, Hitz BC, Gabdank I, Hilton JA, Kagda MS, Lam B, Myers Z, Sud P, Jou J, Lin K, Baymuradov UK, Graham K, Litton C, Miyasato SR, Strattan JS, Jolanki O, Lee JW, Tanaka FY, Adenekan P, O'Neill E, Cherry JM. New developments on the Encyclopedia of DNA Elements (ENCODE) data portal. *Nucleic Acids Research*, 48(D1), D882-D889, 2020.
 - **DOI:** [10.1093/nar/gkz1062](https://doi.org/10.1093/nar/gkz1062)
 - **PMID:** 31713622 | **PMC:** PMC7061942
 - **Citations:** ~800

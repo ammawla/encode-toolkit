@@ -1,6 +1,6 @@
 ---
 name: clinvar-annotation
-description: "Guide for annotating ENCODE regulatory variants with ClinVar clinical significance. Use when users need to check if variants in ENCODE peaks have clinical associations, find pathogenic variants in regulatory regions, or assess variant clinical impact. Trigger on: ClinVar, clinical significance, pathogenic variant, variant classification, clinical variant, disease variant, VUS, benign, likely pathogenic."
+description: "Guide for annotating ENCODE regulatory variants with ClinVar clinical significance. Use when users need to check if variants in ENCODE peaks have ClinVar entries, find ClinVar pathogenic variants in ENCODE regulatory regions, or see which ClinVar classifications fall in ENCODE regulatory regions (research annotation, not clinical interpretation or medical advice). Trigger on: ClinVar, ClinVar variants in ENCODE peaks or enhancers, ClinVar significance of regulatory variants, VUS in ENCODE regulatory elements."
 ---
 
 ## When to Use
@@ -12,6 +12,8 @@ description: "Guide for annotating ENCODE regulatory variants with ClinVar clini
 - Example queries: "check ClinVar for variants in my ATAC-seq peaks", "find pathogenic variants in pancreas enhancers", "annotate regulatory variants with clinical significance"
 
 # Annotating ENCODE Regulatory Variants with ClinVar Clinical Significance
+
+Output is research annotation of public data. It is not a clinical variant classification and not medical advice; clinical decisions need a qualified clinician or genetic counselor and a clinically validated test.
 
 Cross-reference ENCODE functional genomic elements with ClinVar clinical variant classifications to identify pathogenic variants in regulatory regions and understand non-coding disease mechanisms.
 

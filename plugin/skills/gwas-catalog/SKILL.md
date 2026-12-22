@@ -1,6 +1,6 @@
 ---
 name: gwas-catalog
-description: "Guide for integrating NHGRI-EBI GWAS Catalog associations with ENCODE regulatory data. Use when users need to find GWAS variants in ENCODE peaks, connect regulatory elements to disease associations, or prioritize functional variants using ENCODE annotations. Trigger on: GWAS, genome-wide association, SNP association, trait association, GWAS Catalog, disease association, risk variant, lead SNP, LD proxy."
+description: "Guide for integrating NHGRI-EBI GWAS Catalog associations with ENCODE regulatory data. Use when users need to find GWAS variants in ENCODE peaks, connect ENCODE regulatory elements to trait associations, or prioritize candidate functional variants using ENCODE annotations (research annotation, not clinical risk prediction or medical advice). Trigger on: GWAS Catalog, GWAS variants in ENCODE peaks, GWAS lead SNPs or LD proxies in ENCODE regulatory elements."
 ---
 
 # Integrating NHGRI-EBI GWAS Catalog with ENCODE Regulatory Data

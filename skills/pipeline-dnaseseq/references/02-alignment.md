@@ -68,7 +68,10 @@ The workflow runs this on every sample and publishes it as
 file, not from `<sample>.flagstat.txt`, which describes the filtered BAM.
 
 Expected metrics:
-- **Mapping rate**: >75% excluding chrM (ENCODE DNase-seq standard; 65-75% acceptable)
+- **Mapping rate**: >75% excluding chrM (ENCODE DNase-seq standard; 65-75% acceptable). The
+  flagstat file above counts chrM reads; to compare like with like, subtract the chrM mapped
+  count that `samtools idxstats` reports for the same unfiltered BAM (see Mitochondrial Reads
+  below) from both the mapped and the total read counts.
 - **Properly paired**: >90% of mapped reads
 - **Supplementary**: <5%
 - **Secondary**: <5%

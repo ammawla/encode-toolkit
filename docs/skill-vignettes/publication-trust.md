@@ -1,6 +1,6 @@
 # Publication Trust -- Checking Papers Before You Cite Them
 
-> **Category:** Workflow | **Tools Used:** `get_article_metadata`, `search_articles`, `find_related_articles`, `convert_article_ids`, Consensus `search`
+> **Category:** Workflow | **Tools Used:** `get_article_metadata`, `search_articles`, `find_related_articles`, `convert_article_ids`, Consensus `search` (PubMed and Consensus MCP servers, used when connected; this plugin does not include them)
 
 ## What This Skill Does
 

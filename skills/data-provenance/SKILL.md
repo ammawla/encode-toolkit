@@ -1,6 +1,6 @@
 ---
 name: data-provenance
-description: Track exact provenance for every operation on ENCODE data — tool versions, reference files, scripts, parameters, and timestamps — to enable publication-ready methods writing. Use when the user processes ENCODE files, runs any bioinformatics tool, creates filtered/merged datasets, runs pipelines, performs liftover, uses R/Python/Bash for analysis, or needs to document their analysis chain for reproducibility and publication. Also use when the user says "write me methods" to auto-generate methods sections from the provenance log. This skill implements comprehensive provenance documentation: every tool, every version, every reference file, every parameter, every accession — no shortcuts. Use this skill for ANY processing step, ANY file transformation, ANY analysis operation on ENCODE data.
+description: Track exact provenance for operations on ENCODE data — tool versions, reference files, scripts, parameters, and timestamps — to enable publication-ready methods writing. Use when the user wants to record or review the provenance of files derived from ENCODE data (tools, versions, reference files, parameters, accessions), log a processing step, or write a methods section from that log. Also use when the user says "write me methods" for an ENCODE analysis, to generate a methods section from the provenance log.
 ---
 
 # Exact Provenance Tracking and Methods Writing

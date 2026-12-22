@@ -100,7 +100,7 @@ providing normalization, matrix computation, and publication-ready plotting.
 
 ### Ramirez et al. 2016 — deepTools: genome-wide signal visualization
 
-- **Citation:** Ramirez F, Ryan DP, Gruning B, Bhatt V, Kilpert F, Richter AS, Heyne S,
+- **Citation:** Ramirez F, Ryan DP, Gruning B, Bhardwaj V, Kilpert F, Richter AS, Heyne S,
   Dundar F, Manke T. deepTools2: a next generation web server for deep-sequencing data
   analysis. *Nucleic Acids Research*, 44(W1), W160-W165, 2016.
 - **DOI:** [10.1093/nar/gkw257](https://doi.org/10.1093/nar/gkw257)
@@ -131,7 +131,7 @@ format and provide synchronized views of linear tracks alongside contact frequen
 ### Kerpedjiev et al. 2018 — HiGlass: interactive Hi-C contact maps
 
 - **Citation:** Kerpedjiev P, Abdennur N, Lekschas F, McCallum C, Dinkla K, Strobelt H,
-  Luber JM, Ouellette SB, Azhir A, Kumar N, Hwang J, Lee S, Alber BH, Pfister H,
+  Luber JM, Ouellette SB, Azhir A, Kumar N, Hwang J, Lee S, Alver BH, Pfister H,
   Mirny LA, Park PJ, Gehlenborg N. HiGlass: web-based visual exploration and analysis of
   genome interaction maps. *Genome Biology*, 19(1), 125, 2018.
 - **DOI:** [10.1186/s13059-018-1486-1](https://doi.org/10.1186/s13059-018-1486-1)

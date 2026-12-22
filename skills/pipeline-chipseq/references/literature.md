@@ -23,7 +23,7 @@ These papers define the official ENCODE consortium standards that this pipeline 
 
 ### ENCODE Project Consortium 2020 — Expanded encyclopaedias of DNA elements
 
-- **Citation:** ENCODE Project Consortium, Moore JE, Purcaro MJ, Pratt HE, Epstein CB, Shoresh N, Adrian J, Kawli T, Davis CA, Dobin A, Kaul R, Halow J, Van Nostrand EL, Freese P, Gorkin DU, Shen Y, He Y, Mackiewicz M, Pauli-Behn F, Williams BA, Mortazavi A, Keller CA, Zhang XO, Amin SI, Hardy M, Mber F, Sandstrom R, Bernstein BE, Wold BJ, Kundaje A, Stam M, Partridge EC, Bristow CA, Gerstein M, Gingeras TR, Stamatoyannopoulos JA, Weng Z, Snyder M, Birney E, Myers RM, Hardison RC, Ren B, Cherry JM, Bernstein BE. Expanded encyclopaedias of DNA elements in the human and mouse genomes. Nature, 583(7818):699-710, 2020.
+- **Citation:** ENCODE Project Consortium, Moore JE, Purcaro MJ, Pratt HE, Epstein CB, Shoresh N, Adrian J, Kawli T, Davis CA, Dobin A, et al. Expanded encyclopaedias of DNA elements in the human and mouse genomes. Nature, 583(7818):699-710, 2020.
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500

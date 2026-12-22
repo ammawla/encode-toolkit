@@ -13,24 +13,23 @@ description: Generate proper ENCODE citations for publications, grants, and pres
 - User wants to export citations in BibTeX, RIS, or other reference manager formats
 - Example queries: "cite the ENCODE experiments I used", "generate BibTeX for my tracked experiments", "how do I cite ENCODE in my paper?"
 
-Help the user generate correct citations for ENCODE data following official guidelines. This is the definitive guide to citing ENCODE data in manuscripts, grants, presentations, and supplementary materials.
+Help the user cite ENCODE data as ENCODE's data use policy and citation page ask (https://www.encodeproject.org/help/citing-encode/), in manuscripts, grants, presentations and supplementary materials.
 
 ## ENCODE Citation Requirements
 
 ENCODE data use policy requires citing data in publications. Data is freely available with **no embargo** -- unrestricted use upon release. However, proper attribution is both a scientific obligation and a practical necessity: reviewers will check that you have cited data sources correctly, and incomplete citations are a common reason for revision requests.
 
-## Step 0: Assess Publication Trust Before Citing
+## Step 0 (optional): Check Cited Papers for Retractions
 
-Before citing any study, check its scientific integrity using the **publication-trust** skill. This step catches:
+If the user wants the cited papers checked for retractions or corrections, and a PubMed MCP server is connected, use the **publication-trust** skill. It can catch:
 - Formally retracted papers still in circulation
 - Key findings contradicted by independent groups
 - Expressions of concern from journal editors
-- Authors with patterns of problematic publications
 
 If a study scores Trust Level 1 (Compromised) or 2 (Reliability concerns), flag it prominently in the citation list and note the issue. A compromised citation undermines the entire analysis built on it.
 
 ```
-# For each paper you plan to cite:
+# When the user asks for a retraction check:
 # 1. Get metadata: get_article_metadata(pmids=["PMID"])
 # 2. Check retractions: search_articles(query="PMID[PMID] AND Retracted Publication[pt]")
 # 3. Check contradictions: search for citing articles with refutation language
@@ -475,7 +474,7 @@ When citing ENCODE data, always specify the genome assembly: "GRCh38 (hg38)" for
 If you reprocessed raw ENCODE data (FASTQ) with your own pipeline, state this clearly: "We reprocessed raw sequencing data from ENCODE (accession ENCSR...) using [your pipeline]." Do not cite ENCODE processed files (ENCFF) if you did not use them. Conversely, if you used ENCODE-processed files directly, say so: "We used IDR thresholded peaks (ENCFF...) from the ENCODE uniform analysis pipeline." Name the output type the file actually has: TF ChIP-seq, ATAC-seq and DNase-seq have IDR thresholded peaks, while Histone ChIP-seq peak files are replicated peaks (pseudoreplicated peaks for single-replicate experiments).
 
 ### 6. Citing retracted or corrected papers
-Always verify publication status before submitting your manuscript. Use the `publication-trust` skill to check for retractions, corrections, and expressions of concern. A single retracted citation can undermine reviewer confidence in your entire study.
+Offer to check publication status before the user submits; the `publication-trust` skill does this (retractions, corrections, expressions of concern) when a PubMed server is connected. A single retracted citation can undermine reviewer confidence in your entire study.
 
 ### 7. Preprint vs. published version
 If an ENCODE experiment's publication was originally a preprint (bioRxiv) but has since been published in a peer-reviewed journal, always cite the journal version. Use `convert_article_ids` or check PubMed for the latest version. Citing a preprint when a peer-reviewed version exists signals to reviewers that you are not current with the literature.

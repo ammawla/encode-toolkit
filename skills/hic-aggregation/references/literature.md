@@ -78,7 +78,7 @@
 
 ### Davis et al. 2024 — mariner: R/Bioconductor for Hi-C loop operations
 
-- **Citation:** Davis ES, Parker SM, Kramer NE, Flores EK, Kiran M, Phanstiel DH. Mariner: explore the Hi-Cs. Bioinformatics, 40(6):btae352, 2024.
+- **Citation:** Davis ES, Parker SM, Kramer NE, Flores JP, Kiran M, Phanstiel DH. Mariner: explore the Hi-Cs. Bioinformatics, 40(6):btae352, 2024.
 - **DOI:** [10.1093/bioinformatics/btae352](https://doi.org/10.1093/bioinformatics/btae352)
 - **PMID:** 38814811 | **PMC:** PMC11176088
 - **Key findings:** R/Bioconductor package for Hi-C data, including merging loops across experiments within a set distance (`mergePairs`, which clusters pairs within a radius). Integrates with InteractionSet and GenomicRanges. Useful for users who prefer R-based analysis of aggregated Hi-C loop catalogs.

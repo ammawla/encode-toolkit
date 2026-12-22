@@ -37,7 +37,7 @@
 
 ### Grüning et al. 2018 — Bioconda for reproducible bioinformatics
 
-- **Citation:** Grüning B, Dale R, Sjodin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Koester J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
+- **Citation:** Grüning B, Dale R, Sjödin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Köster J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
 - **DOI:** [10.1038/s41592-018-0046-7](https://doi.org/10.1038/s41592-018-0046-7)
 - **PMID:** 29967506
 - **Citations:** ~1,200

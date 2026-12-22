@@ -1,6 +1,6 @@
 ---
 name: pipeline-guide
-description: Access ENCODE uniform analysis pipelines, generate user-specific Nextflow pipelines, manage compute resources, and integrate with cloud platforms. Use when the user wants to understand ENCODE pipelines, run pipelines on their own data, generate custom Nextflow workflows that follow ENCODE standards, check compute requirements (CPU/GPU/memory), run pipelines in background, or integrate with Google Cloud, AWS, or other cloud platforms. Also use when the user asks about ENCODE pipeline outputs, processing standards, software versions, or wants to process data to ENCODE standards. Covers local execution, HPC, and cloud deployment with resource-aware scheduling. Use this skill for ANY pipeline execution, workflow generation, or compute resource management task involving ENCODE data.
+description: Explain ENCODE's uniform analysis pipelines and run the ENCODE Toolkit Nextflow pipelines (independent workflows that follow ENCODE standards), generate user-specific Nextflow pipelines, manage compute resources, and integrate with cloud platforms. Use when the user wants to understand ENCODE pipelines, run these pipelines on their own data, generate custom Nextflow workflows that follow ENCODE standards, check compute requirements (CPU/GPU/memory), run these pipelines in the background, or run them on Google Cloud, AWS, or other cloud platforms. Also use when the user asks about ENCODE pipeline outputs, processing standards, software versions, or wants to process data to ENCODE standards. Covers local execution, HPC, and cloud deployment with resource-aware scheduling.
 ---
 
 # ENCODE Pipeline Guide and Custom Workflow Generation
@@ -311,7 +311,7 @@ runs also need `--container <registry image>`; the default image name is local-o
 
 ## Step 3: Cloud Integration
 
-### Available Integrations (Official Marketplace)
+### Cloud platforms
 
 For users who cannot run pipelines locally, offer cloud integration:
 

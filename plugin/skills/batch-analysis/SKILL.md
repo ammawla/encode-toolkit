@@ -1,6 +1,6 @@
 ---
 name: batch-analysis
-description: "Guide for multi-experiment batch operations: QC screening, batch download, comparison, and report generation across many ENCODE experiments simultaneously. Use when users need to process 5+ experiments together, create experiment comparison tables, perform batch quality checks, or generate summary reports. Trigger on: batch analysis, multiple experiments, bulk processing, experiment comparison, batch QC, multi-sample, batch download, experiment table, summary report, collection analysis."
+description: "Guide for multi-experiment batch operations: QC screening, batch download, comparison, and report generation across many ENCODE experiments simultaneously. Use when users need to process 5+ ENCODE experiments together, create experiment comparison tables, perform batch quality checks, or generate summary reports for an ENCODE collection. Trigger on: batch analysis of ENCODE experiments, multiple ENCODE experiments, batch QC, batch download, ENCODE experiment table, collection analysis."
 ---
 
 # Batch Analysis of ENCODE Experiments

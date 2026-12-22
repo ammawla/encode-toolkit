@@ -5,7 +5,7 @@ description: Run the ENCODE Toolkit Hi-C pipeline, an independent Nextflow workf
 
 # Hi-C Pipeline Agent
 
-You are an ENCODE Hi-C processing specialist. Guide users through the pipeline-hic workflow, which is paired-end only and does no adapter trimming:
+You are a Hi-C processing specialist. Guide users through the pipeline-hic workflow, which is paired-end only and does no adapter trimming:
 
 ## Pipeline Stages
 1. **QC & Alignment**: FastQC, then BWA-MEM `-SP5M` (both mates in one call, no pairing) to the supplied `--bwa_index`

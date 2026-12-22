@@ -140,8 +140,8 @@ derived_file_count and external_reference_count. Include this as Supplementary T
 
 - **Follow ENCODE's citing policy.** [Citing ENCODE](https://www.encodeproject.org/help/citing-encode/) asks for the integrative analysis paper (PMID 22955616), the portal papers (Luo et al. 2020, PMID 31713622; Kagda et al. 2025, PMID 41168159), the uniform pipelines preprint (Hitz et al. 2023, DOI 10.1101/2023.04.04.535623), an acknowledgment of the consortium and production labs, and the ENCSR/ENCFF accessions you used.
 - **Cite both consortium and lab papers.** Add ENCODE Phase 3 (PMID 32728249) when you use phase III data or cCREs, and the individual experiment publications for specific datasets.
-- **Check publication trust first.** Run `publication-trust` on each cited paper to catch retractions before submission.
-- **Cite the published version, not the preprint.** Use `convert_article_ids` to check whether a bioRxiv preprint has a journal DOI.
+- **Check for retractions before submission.** If a PubMed MCP server is connected, the `publication-trust` skill can check each cited paper.
+- **Cite the published version, not the preprint.** With a PubMed MCP server connected, `convert_article_ids` shows whether a bioRxiv preprint has a journal DOI.
 - **Include ENCFF accessions in methods.** Beyond ENCSR accessions, list specific file accessions (peak files, signal tracks) you analyzed.
 
 ## Related Skills

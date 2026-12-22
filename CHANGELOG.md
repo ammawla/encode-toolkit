@@ -26,8 +26,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New tests: `tests/test_plugin_packaging.py` keeps the bundled server and skills identical to
   their originals, the launch command exact, the lockfile complete, the versions in agreement and
   every file within the directory's size and type limits. `tests/test_checkers.py` covers the two
-  doc and version checkers, `tests/test_eval_suite.py` the eval cases and
-  `tests/test_functional_characterization.py` the functional characterization searches.
+  doc and version checkers, `tests/test_eval_suite.py` the eval cases,
+  `tests/test_functional_characterization.py` the functional characterization searches and
+  `tests/test_pipeline_naming.py` the names of the seven workflows.
 
 ### Changed
 
@@ -50,11 +51,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing is read back in that process (environment, keyring or file) until new credentials are
   stored. `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` now take priority over stored credentials
   and are kept in memory only; they used to be copied into the keyring or the encrypted file and
-  kept being used after they were removed from the configuration.
+  kept being used after they were removed from the configuration. When they hold a key pair, the
+  reply to `action="store"` carries an `environment_note`: the stored keys are used for the rest
+  of the session, and the environment wins again from the next start.
+- **Breaking: five commands are removed.** `search-encode`, `download-encode`, `cite-encode`,
+  `cross-reference` and `track-experiments` had the same names as skills, so each name was
+  offered twice under `/encode-toolkit:`. The skills answer to those names. The commands that
+  remain are `browse-files`, `compare-experiments`, `log-provenance`, `manage-credentials` and
+  `quality-check`.
+- **Breaking: ChIP-seq, ATAC-seq and RNA-seq publish MultiQC data as `multiqc_report_data/`**
+  (was `multiqc_data/`). Their report now has a title like the other four workflows, and MultiQC
+  names the data folder after the report file.
+- **`encode_download_files` and `encode_batch_download` are annotated `destructiveHint: true`.**
+  They replace a file already at the target path once the new download has passed its MD5 check.
 - **Paging reads results from the top.** ENCODE answers 403 to a search that skips hits with
   `from`, so every page with an offset failed. A page is now cut from the first `offset + limit`
   hits; offsets stop at 1,000 results, and a reply that cannot give a `next_offset` carries a
-  `paging_note` asking for narrower filters.
+  `paging_note` asking for narrower filters. A page that reaches past result 1,000 stops there
+  and says so (`has_more: true`, `next_offset: null` and the `paging_note`).
 - `encode_search_files` and `encode_batch_download` with an organism report `total_note` only
   when the total is a lower bound. With an organism, experiments are always the released ones
   and `status` applies to the files, so archived files inside released experiments are found.
@@ -123,7 +137,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Citation exports.** BibTeX and RIS split author lists ending in ", and Name" into an empty
   author (`and and`, `AU  - and Name`); the trailing "and" is dropped. All authors are kept
   instead of the first 10. A paper linked to several tracked experiments is one entry that
-  lists all of them, and BibTeX keys that would repeat get a `_2`, `_3` suffix.
+  lists all of them, and BibTeX keys that would repeat get a `_2`, `_3` suffix. Author lists
+  joined with "&" are split too, and BibTeX writes `&` and `%` as `\&` and `\%`.
+- **A file listed twice in one download call** is downloaded once, and both entries report the
+  result. Two copies used to write to the same path at the same time.
 - `encode_compare_experiments` warned "Different organs/tissues" when the portal listed the same
   organ slims in another order, and collection summaries split them into separate groups. Organs
   are now compared and grouped as sets.
@@ -193,7 +210,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Path-style `s3.amazonaws.com` redirects are limited to ENCODE's buckets.** The host alone
   was accepted, so a redirect to any bucket was followed. Now the first path segment must be
-  `encode-public`, `encode-files` or `encode-private`.
+  `encode-public`, `encode-files` or `encode-private`, and a path with `.` or `..` segments
+  (percent-encoded or not) or a doubled leading slash is refused, so it cannot step out of the
+  bucket.
 - **The fallback credential file is described as what it is.** It is readable only by its owner
   and encrypted with a key derived from the machine and user name: that keeps the keys out of
   plain text but does not protect them from someone who can read the owner's files. The tool
@@ -227,10 +246,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   PBC2 > 10 and depth of 20M usable fragments (45M for broad marks); the ATAC-seq standards for
   NRF, PBC, mapping rate, IDR peaks and TSS enrichment; one set of RNA-seq and WGBS bands. FRiP
   of 1% is attributed to Landt et al. 2012 (`quality-assessment`, the pipeline skills, agents).
-- **Citations are checked against Crossref and NCBI**: DOIs, PMIDs, PMC IDs and author lists are
-  corrected (for example Yardimci et al. 2019, the pairtools paper, Schultz et al. 2015, Nordin
-  et al. 2023, the ENCODE pipelines preprint), and summaries no longer credit papers with
-  figures they do not report. `cite-encode` follows encodeproject.org/help/citing-encode.
+  The pipeline QC tables say whose each threshold is: an ENCODE standard, a published guideline,
+  or this project's working value.
+- **What ENCODE's own pipelines do is stated correctly** where the pipeline skills compare
+  themselves with them: ENCODE4 ChIP-seq aligns with Bowtie 2, RNA-seq runs STAR in one pass,
+  ATAC-seq calls peaks on all fragments, WGBS uses gemBS, and H3K4me1 is a broad mark in ENCODE's
+  histone standards.
+- **Peak file guidance follows the portal**: IDR thresholded peaks are the preferred default for
+  TF ChIP-seq only. ATAC-seq has them, but its preferred default is pseudoreplicated or
+  replicated peaks, as for histone ChIP-seq; DNase-seq has none.
+- **Skill, agent and command descriptions are limited to what each one does with ENCODE data.**
+  Trigger words that would match unrelated requests are gone, the variant, ClinVar, gnomAD,
+  GWAS and disease skills say their output is research annotation and not clinical
+  interpretation, and PubMed, bioRxiv, ClinicalTrials.gov, Open Targets and Consensus are named
+  as separate MCP servers used only when connected. `publication-trust` checks publications,
+  and looks at an author's other papers only when asked.
+- **Citations are checked against Crossref and NCBI**: every PMID, PMC ID and DOI in the skills
+  and their reference files resolves to the paper it is attached to. DOIs, PMIDs, PMC IDs and
+  author lists are corrected (for example Yardimci et al. 2019, the pairtools paper, Schultz et
+  al. 2015, Nordin et al. 2023, the ENCODE pipelines preprint), and summaries no longer credit
+  papers with figures they do not report. `cite-encode` follows
+  encodeproject.org/help/citing-encode, and the citation examples in `track-experiments` show a
+  real paper.
 - **External APIs**: GWAS Catalog v2 endpoints (the legacy API answers 410), gnomAD and Open
   Targets field names, the current JASPAR and UCSC hosts, Ensembl liftover coordinates, and the
   Consensus connector's real tool name in `publication-trust`.

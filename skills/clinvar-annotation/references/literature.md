@@ -89,8 +89,8 @@
 
 ### Nykamp et al. 2017 — Sherloc: comprehensive variant classification framework
 
-- **Citation:** Nykamp K, Anderson M, Powers M, Garcia J, Herber B, Kim YH,
-  Ferber M, Lebo M, Seidman C, Seidman J, et al. Sherloc: a comprehensive
+- **Citation:** Nykamp K, Anderson M, Powers M, Garcia J, Herrera B, Ho YY,
+  Kobayashi Y, Patil N, Thusberg J, Westbrook M, et al. Sherloc: a comprehensive
   refinement of the ACMG-AMP variant classification criteria. Genetics in
   Medicine, 19(10):1105-1117, 2017.
 - **DOI:** [10.1038/gim.2017.37](https://doi.org/10.1038/gim.2017.37)
@@ -117,8 +117,8 @@
 ### Plon et al. 2008 — IARC classification system for sequence variants
 
 - **Citation:** Plon SE, Eccles DM, Easton D, Foulkes WD, Genuardi M,
-  Greenblatt MS, Hogervorst FB, Hoogerbrugge N, Lancaster JM, Nathanson KL, et
-  al. Sequence variant classification and reporting: recommendations for
+  Greenblatt MS, Hogervorst FB, Hoogerbrugge N, Spurdle AB, Tavtigian SV; IARC
+  Unclassified Genetic Variants Working Group. Sequence variant classification and reporting: recommendations for
   improving the interpretation of cancer susceptibility genetic test results.
   Human Mutation, 29(11):1282-1291, 2008.
 - **DOI:** [10.1002/humu.20880](https://doi.org/10.1002/humu.20880)

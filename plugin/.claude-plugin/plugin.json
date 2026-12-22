@@ -63,7 +63,9 @@
       "cran.r-project.org",
       "release-assets.githubusercontent.com",
       "codeload.github.com",
-      "ldlink.nih.gov"
+      "ldlink.nih.gov",
+      "www.engreitzlab.org",
+      "cdn.jsdelivr.net"
     ]
   },
   "userConfig": {

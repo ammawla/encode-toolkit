@@ -1,6 +1,6 @@
 ---
 name: liftover-coordinates
-description: Convert genomic coordinates between assembly versions (GRCh37/hg19 to GRCh38/hg38, mm9 to mm10). Guides UCSC liftOver for BED files, CrossMap for VCF/bigWig, and handles unmapped regions with provenance logging.
+description: Convert genomic coordinates between assembly versions (GRCh37/hg19 to GRCh38/hg38, mm9 to mm10), for example to bring the user's coordinates onto the GRCh38 or mm10 assemblies that ENCODE files use. Guides UCSC liftOver for BED files, CrossMap for VCF/bigWig, and handles unmapped regions with provenance logging. Use before intersecting coordinates from different assemblies with ENCODE data.
 ---
 
 # Convert Genomic Coordinates Between Assembly Versions

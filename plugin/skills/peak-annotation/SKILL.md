@@ -1,6 +1,6 @@
 ---
 name: peak-annotation
-description: "Guide for annotating ENCODE peaks with genomic features using ChIPseeker and GREAT. Use when users need to assign peaks to genes, determine genomic feature distribution (promoter, intron, intergenic), or perform gene ontology enrichment of peak-associated genes. Trigger on: peak annotation, ChIPseeker, GREAT, peak to gene, genomic feature, promoter enrichment, gene ontology, peak distribution, TSS distance, nearest gene."
+description: "Guide for annotating ENCODE peaks with genomic features using ChIPseeker and GREAT. Use when users need to assign ENCODE peaks to genes, determine genomic feature distribution (promoter, intron, intergenic), or perform gene ontology enrichment of peak-associated genes. Trigger on: annotating ENCODE peaks, ChIPseeker, GREAT, peak to gene, genomic feature distribution of peaks, TSS distance of peaks, nearest gene to a peak, gene ontology of peak-associated genes."
 ---
 
 # Peak Annotation of ENCODE Data

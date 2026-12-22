@@ -1,6 +1,6 @@
 ---
 name: pipeline-cutandrun
-description: "Run the ENCODE Toolkit CUT&RUN pipeline, an independent Nextflow workflow, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing CUT&RUN or CUT&Tag data, an alternative to ChIP-seq with lower background. Trigger on: CUT&RUN pipeline, CUT&Tag, SEACR, Henikoff, targeted chromatin, pA-MNase, process CUT&RUN."
+description: "Run the ENCODE Toolkit CUT&RUN pipeline, an independent Nextflow workflow, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing CUT&RUN or CUT&Tag data, an alternative to ChIP-seq with lower background. Trigger on: CUT&RUN pipeline, CUT&Tag, SEACR, pA-MNase, process CUT&RUN."
 ---
 
 # ENCODE Toolkit CUT&RUN Pipeline: FASTQ to Peaks and Signal Tracks

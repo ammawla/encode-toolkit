@@ -41,7 +41,7 @@
 
 ## Single-Cell Multi-Modal Integration
 
-### Yan et al. 2020 — MAESTRO for scRNA/scATAC integration
+### Wang et al. 2020 — MAESTRO for scRNA/scATAC integration
 
 - **Citation:** Wang C, Sun D, Huang X, Wan C, Li Z, Han Y, Qin Q, Fan J, Qiu X, Xie Y, Meyer CA, Brown M, Tang M, Long H, Liu T, Liu XS. Integrative analyses of single-cell transcriptome and regulome using MAESTRO. *Genome Biology*, 21(1), 198, 2020.
 - **DOI:** [10.1186/s13059-020-02116-x](https://doi.org/10.1186/s13059-020-02116-x)

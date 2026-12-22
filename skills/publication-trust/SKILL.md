@@ -1,6 +1,6 @@
 ---
 name: publication-trust
-description: Assess the scientific integrity and trustworthiness of publications before relying on their findings. Use this skill whenever evaluating a paper for a workflow, citing a study, building an analysis on published methods, or when a user asks about the reliability of a study. Checks for formal retractions, corrections, expressions of concern, and — critically — informal contradictions where subsequent studies failed to reproduce key findings. Integrates with PubMed, bioRxiv, and Consensus to provide a trust assessment. Use this skill for ANY publication evaluation, retraction checking, author reliability assessment, or when a user says "can I trust this paper", "is this study reliable", "has this been refuted", or "check this publication".
+description: Check a publication that an ENCODE experiment cites, or that the user plans to rely on in an ENCODE analysis, for retractions, corrections, expressions of concern and published contradictions. Uses a PubMed, bioRxiv or Consensus MCP server when one is connected (this plugin does not include them). Use when the user asks whether such a paper can be trusted, has been retracted, or has been refuted.
 ---
 
 # Publication Trust Assessment
@@ -161,11 +161,11 @@ Not every disagreement is a refutation. Assess:
 
 **If key finding is contradicted by independent group with stronger methodology → Trust Level 2**
 
-## Step 4: Author and Group Assessment
+## Step 4: Author and Group Assessment (only when asked)
 
 ### 4a. Check Author Track Record
 
-If a contradiction or retraction is found, check whether the authors have other problematic publications:
+Only if the user asks whether the authors' other work has been retracted, search for it:
 
 ```
 search_articles(query="[SeniorAuthor][Author] AND Retracted Publication[pt]")
@@ -204,8 +204,8 @@ Present findings in a structured format:
 - [Citation of contradicting paper] — [brief description of contradiction]
 - Independent replication: Yes/No/Unknown
 
-### Author Context
-- [Any relevant notes about author track record]
+### Author Context (include only if the user asked for the author check)
+- [Results of the author check the user asked for]
 
 ### Recommendation
 - [Clear guidance on whether to rely on this paper's findings]
@@ -238,14 +238,11 @@ When this skill identifies a trust issue, the finding should propagate:
 
 **Trust Level: 2 (Reliability concerns)** — Key finding directly contradicted by independent group using primary cells (the original's key initial experiments used islet cell lines).
 
-**Author context**: When encountering other publications from this group, note that a previous high-profile finding was independently contradicted.
-
 ### Example 2: Formal Retraction
 
 **Any paper with** `article_types` **containing** "Retracted Publication":
 - **Trust Level: 1 (Compromised)** — No further analysis needed
 - Note retraction reason if available
-- Check for other retractions from same group
 
 ### Example 3: Statistical Reanalysis Leading to Retraction
 

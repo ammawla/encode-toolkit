@@ -864,7 +864,7 @@ The SWI/SNF (Switch/Sucrose Non-Fermentable) family is the most frequently mutat
 - **Key findings:** Three distinct SWI/SNF complexes: canonical BAF (cBAF), Polybromo-BAF (PBAF), and non-canonical BAF (ncBAF). Subunit mutations are mutually exclusive in cancer (SMARCB1, SMARCA4, ARID1A, PBRM1). SWI/SNF opposes Polycomb repression by ejecting PRC1/PRC2 from target loci.
 
 **Mashtalir et al. 2018** -- Modular architecture of mammalian SWI/SNF complexes.
-- **Citation:** Mashtalir N, D'Avino AR, Michel BC, Luo J, Pan J, Otto JE, Zullow HJ, McKenzie ZM, Kubber RL, St. Pierre R, Valencia AM, Pober SJ, Kadoch C. "Modular organization and assembly of SWI/SNF family chromatin remodeling complexes." *Cell*. 2018;175(5):1272-1288.
+- **Citation:** Mashtalir N, D'Avino AR, Michel BC, Luo J, Pan J, Otto JE, Zullow HJ, McKenzie ZM, Kubiak RL, St Pierre R, Valencia AM, Poynter SJ, Cassel SH, Ranish JA, Kadoch C. "Modular organization and assembly of SWI/SNF family chromatin remodeling complexes." *Cell*. 2018;175(5):1272-1288.
 - **DOI:** [10.1016/j.cell.2018.09.032](https://doi.org/10.1016/j.cell.2018.09.032)
 - **Citations:** ~600
 - **Key findings:** Defined the modular architecture of BAF, PBAF, and ncBAF. Each shares a catalytic ATPase module (SMARCA4/BRG1 or SMARCA2/BRM) but has distinct targeting subunits. BAF uses ARID1A/B; PBAF uses ARID2+PBRM1; ncBAF uses BRD9. Assembly is hierarchical and disease-relevant.
@@ -1083,7 +1083,7 @@ The three-dimensional folding of chromatin is intimately linked to its epigeneti
 ### Chromatin Compartments A and B
 
 **Lieberman-Aiden et al. 2009** -- First genome-wide Hi-C map revealing A/B compartments.
-- **Citation:** Lieberman-Aiden E, van Berkum NL, Williams L, Imakaev M, Raber T, Nynber A, Baber AK, Lajoie BR, Sabo PJ, Dorschner MO, Sandstrom R, Bernstein B, Bender MA, Groudine M, Gnirke A, Stamatoyannopoulos J, Mirny LA, Lander ES, Dekker J. "Comprehensive mapping of long-range interactions reveals folding principles of the human genome." *Science*. 2009;326(5950):289-93.
+- **Citation:** Lieberman-Aiden E, van Berkum NL, Williams L, Imakaev M, Ragoczy T, Telling A, Amit I, Lajoie BR, Sabo PJ, Dorschner MO, Sandstrom R, Bernstein B, Bender MA, Groudine M, Gnirke A, Stamatoyannopoulos J, Mirny LA, Lander ES, Dekker J. "Comprehensive mapping of long-range interactions reveals folding principles of the human genome." *Science*. 2009;326(5950):289-93.
 - **DOI:** [10.1126/science.1181369](https://doi.org/10.1126/science.1181369)
 - **Citations:** ~6,500
 - **Key findings:** Developed Hi-C method. Identified two spatial compartments: A (active, gene-rich, early-replicating, GC-rich) and B (inactive, gene-poor, late-replicating, AT-rich). A compartments correlate with H3K27ac, H3K4me3, H3K36me3; B compartments correlate with H3K27me3, H3K9me3. Chromatin state, not gene content alone, determines compartmentalization.
@@ -1125,7 +1125,7 @@ The three-dimensional folding of chromatin is intimately linked to its epigeneti
 - **Key findings:** LADs cover ~35-40% of the mammalian genome. Overlap with B compartment, late replication timing. Constitutive LADs (cLADs) are shared across cell types; facultative LADs (fLADs) are cell-type-specific. LADs are gene-poor and transcriptionally repressed, enriched for H3K9me2 and H3K9me3.
 
 **Poleshko et al. 2019** -- H3K9me2 as an epigenetic memory mark for LAD positioning.
-- **Citation:** Poleshko A, Smith CL, Nguyen SC, Sivaramakrishnan P, Murray JI, Lakadamyali M, Joyce EF, Jain R, Epstein JA. "H3K9me2 orchestrates inheritance of spatial positioning of peripheral heterochromatin through mitosis." *eLife*. 2019;8:e49278.
+- **Citation:** Poleshko A, Smith CL, Nguyen SC, Sivaramakrishnan P, Wong KG, Murray JI, Lakadamyali M, Joyce EF, Jain R, Epstein JA. "H3K9me2 orchestrates inheritance of spatial positioning of peripheral heterochromatin through mitosis." *eLife*. 2019;8:e49278.
 - **DOI:** [10.7554/eLife.49278](https://doi.org/10.7554/eLife.49278)
 - **Citations:** ~92
 - **Key findings:** H3K9me2 (not H3K9me3) is the specific mark of lamina-associated chromatin. H3K9me2 is retained through mitosis (shielded by H3S10 phosphorylation) and serves as a guidepost for re-establishing nuclear peripheral positioning in daughter cells. Establishes H3K9me2 as a 3D architectural mitotic bookmark.
@@ -1215,7 +1215,7 @@ Aging is accompanied by progressive changes in chromatin organization that affec
 Beyond acetylation and methylation, histones can be modified by metabolic intermediates, directly linking cellular metabolism to chromatin state.
 
 **Xie et al. 2016** -- Discovery of histone beta-hydroxybutyrylation (Kbhb).
-- **Citation:** Xie Z, Zhang D, Chung D, Tang Z, Huang H, Dai L, Qi S, Li J, Colak G, Chen Y, Xia C, Peng C, Rber H, Kirber MT, Wang PM, Ballou LM, Thompson CB, Lin RZ, Zhao Y. "Metabolic regulation of gene expression by histone lysine beta-hydroxybutyrylation." *Mol Cell*. 2016;62(2):194-206.
+- **Citation:** Xie Z, Zhang D, Chung D, Tang Z, Huang H, Dai L, Qi S, Li J, Colak G, Chen Y, Xia C, Peng C, Ruan H, Kirkey M, Wang D, Jensen LM, Kwon OK, Lee S, Pletcher SD, Tan M, Lombard DB, White KP, Zhao H, Li J, Roeder RG, Yang X, Zhao Y. "Metabolic regulation of gene expression by histone lysine beta-hydroxybutyrylation." *Mol Cell*. 2016;62(2):194-206.
 - **DOI:** [10.1016/j.molcel.2016.03.036](https://doi.org/10.1016/j.molcel.2016.03.036)
 - **Citations:** ~500
 - **Key findings:** Identified histone lysine beta-hydroxybutyrylation (Kbhb) as a new modification driven by the ketone body beta-hydroxybutyrate. Increases during starvation/ketosis/diabetic ketoacidosis. H3K9bhb marks are associated with active gene promoters in a pattern distinct from H3K9ac. Links metabolic state (fasting, diabetes) to gene regulation via chromatin.

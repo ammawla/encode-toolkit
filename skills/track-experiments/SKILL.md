@@ -93,7 +93,7 @@ The database location is `~/.encode_connector/tracker.db` (macOS/Linux) or `%USE
 
 9. **Link external references**: Use `encode_link_reference` to attach PubMed IDs, DOIs, ClinicalTrials NCT IDs, bioRxiv DOIs, or GEO accessions to tracked experiments.
 
-10. **Get references**: Use `encode_get_references` to retrieve linked external identifiers. These IDs can be passed to PubMed, bioRxiv, or ClinicalTrials MCP servers for further analysis.
+10. **Get references**: Use `encode_get_references` to retrieve linked external identifiers. These IDs can be passed to PubMed, bioRxiv or ClinicalTrials.gov MCP servers for further analysis, if the user has connected them (this plugin does not include them).
 
 ---
 
@@ -262,16 +262,16 @@ The publications table uses a unique constraint on `(experiment_accession, pmid)
 encode_get_citations(export_format="bibtex")
 ```
 
-Returns entries like:
+Returns entries like this one, for tracked experiment ENCSR186QKH (author list abridged):
 ```bibtex
-@article{12345678,
-  title = {Genome-wide maps of chromatin state in pancreatic islets},
-  author = {Smith J and Jones K and ...},
-  journal = {Nature},
+@article{32728046,
+  title = {An integrative ENCODE resource for cancer genomics},
+  author = {Jing Zhang* and Donghoon Lee* and Vineet Dhiman* and ...},
+  journal = {Nature Communications},
   year = {2020},
-  doi = {10.1038/...},
-  pmid = {12345678},
-  note = {ENCODE experiment: ENCSR123ABC},
+  doi = {10.1038/s41467-020-14743-w},
+  pmid = {32728046},
+  note = {ENCODE experiment: ENCSR186QKH},
 }
 ```
 
@@ -283,17 +283,20 @@ Save this to a `.bib` file and include it in your LaTeX document with `\bibliogr
 encode_get_citations(export_format="ris")
 ```
 
-Returns entries like:
+Returns entries like this one (authors and abstract abridged):
 ```
 TY  - JOUR
-TI  - Genome-wide maps of chromatin state in pancreatic islets
-AU  - Smith J
-AU  - Jones K
-JO  - Nature
+TI  - An integrative ENCODE resource for cancer genomics
+AU  - Jing Zhang*
+AU  - Donghoon Lee*
+AU  - Vineet Dhiman*
+...
+JO  - Nature Communications
 PY  - 2020
-DO  - 10.1038/...
-AN  - PMID:12345678
-N1  - ENCODE experiment: ENCSR123ABC
+DO  - 10.1038/s41467-020-14743-w
+AN  - PMID:32728046
+N1  - ENCODE experiment: ENCSR186QKH
+AB  - ENCODE comprises thousands of functional genomics datasets, ...
 ER  -
 ```
 
@@ -519,7 +522,7 @@ encode_link_reference(
 )
 ```
 
-Pass this PMID to the PubMed MCP server (`search_articles`, `get_article_metadata`) for full citation details.
+If a PubMed MCP server is connected, pass this PMID to it (`search_articles`, `get_article_metadata`) for full citation details; this plugin does not include one.
 
 ### Step 3: Link to ClinicalTrials.gov
 
@@ -542,8 +545,8 @@ For preprints that have not yet been published in a peer-reviewed journal:
 encode_link_reference(
   experiment_accession="ENCSR123ABC",
   reference_type="preprint_doi",
-  reference_id="10.1101/2024.01.15.123456",
-  description="Preprint with novel analysis of pancreatic islet enhancer grammar"
+  reference_id="10.1101/2023.04.04.535623",
+  description="Preprint describing the ENCODE uniform analysis pipelines"
 )
 ```
 

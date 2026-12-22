@@ -1,6 +1,6 @@
 ---
 name: bioinformatics-installer
-description: "Install bioinformatics tools for ENCODE data analysis. Covers CLI tools (BWA, STAR, samtools, MACS2), R/Bioconductor packages (DESeq2, Seurat, ChIPseeker), Python packages (Scanpy, deeptools), and Nextflow pipeline infrastructure. Generates conda environments, R install scripts, and Python requirements. Use when the user needs to set up a bioinformatics workstation, install tools for a specific assay, create reproducible environments, or troubleshoot dependency issues. Trigger on: install tools, set up environment, conda create, bioinformatics setup, install R packages, install Bioconductor, install pipeline tools."
+description: "Install bioinformatics tools for ENCODE data analysis. Covers CLI tools (BWA, STAR, samtools, MACS2), R/Bioconductor packages (DESeq2, Seurat, ChIPseeker), Python packages (Scanpy, deeptools), and Nextflow pipeline infrastructure. Generates conda environments, R install scripts, and Python requirements. Use when the user needs to set up a workstation for ENCODE data analysis, install tools for a specific assay, or troubleshoot installing these tools. Trigger on: install bioinformatics tools for ENCODE, conda environment for ChIP-seq/ATAC-seq/RNA-seq, install Bioconductor packages for ENCODE analysis, install Nextflow for the ENCODE Toolkit pipelines."
 ---
 
 # Bioinformatics Installer for ENCODE Data Analysis
@@ -51,6 +51,8 @@ them. Some tools exist on only one side — for example `phantompeakqualtools`, 
 image-only because they are not conda packages. Those are noted in the sections below.
 
 ## Quick Start
+
+Show the user the commands and run them only after the user confirms; they download and install packages.
 
 Install a complete environment for any assay type with a single command:
 

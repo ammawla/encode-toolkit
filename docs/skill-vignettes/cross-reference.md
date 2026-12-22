@@ -29,8 +29,8 @@ submission, and check what a BibTeX export will and will not contain.
  "reference_type": "pmid", "reference_id": "32728249"}
 ```
 
-PMID 32728249 is now attached. This identifier can be passed directly to PubMed MCP
-tools (`get_article_metadata`, `find_related_articles`) for literature exploration.
+PMID 32728249 is now attached. If a PubMed MCP server is connected (the plugin does not include one), this identifier can
+be passed to its tools (`get_article_metadata`, `find_related_articles`) for literature exploration.
 
 ## Step 2: Link a GEO Dataset
 
@@ -96,7 +96,7 @@ experiment, which `encode_track_experiment` stores. ENCODE lists none for ENCSR1
 and references added with `encode_link_reference` (like PMID 32728249 above) are not
 part of the export. List those with
 `encode_get_references(experiment_accession="ENCSR133RZO", reference_type="pmid")` and
-fetch their metadata with PubMed's `get_article_metadata(pmids=["32728249"])` to build
+fetch their metadata with a connected PubMed MCP server's `get_article_metadata(pmids=["32728249"])` to build
 the entries. For an experiment that has ENCODE-listed publications, such as ENCSR000AKC
 (4 publications), the export returns one `@article` entry per paper, with a `note`
 field naming the ENCODE experiment. RIS format (for EndNote, Zotero, Mendeley) is also

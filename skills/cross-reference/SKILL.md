@@ -1,6 +1,6 @@
 ---
 name: cross-reference
-description: Cross-reference ENCODE data with PubMed, bioRxiv, ClinicalTrials.gov, Open Targets, GTEx, ClinVar, GWAS Catalog, gnomAD, Ensembl, and other scientific databases. Use when the user wants to find publications, preprints, or clinical trials related to ENCODE experiments, chain ENCODE data with other scientific MCP servers, or build translational pipelines from genomic data to clinical application.
+description: Cross-reference ENCODE data with PubMed, bioRxiv, ClinicalTrials.gov and Open Targets (through their MCP servers when connected; this plugin does not include them) and with GTEx, ClinVar, GWAS Catalog, gnomAD, Ensembl and other databases through their public APIs. Use when the user wants to find publications, preprints, or clinical trials related to ENCODE experiments, or pass identifiers from ENCODE experiments to those servers for research follow-up.
 ---
 
 # Cross-Reference ENCODE with Other Databases
@@ -15,6 +15,8 @@ description: Cross-reference ENCODE data with PubMed, bioRxiv, ClinicalTrials.go
 - User wants to find variant annotations (ClinVar, gnomAD) for ENCODE regulatory regions
 
 Help the user connect ENCODE genomics data to the broader scientific literature, clinical research, drug target discovery, and variant interpretation. This skill is the central hub for all multi-database workflows in the ENCODE Toolkit.
+
+PubMed, bioRxiv, ClinicalTrials.gov, Open Targets and Consensus are separate MCP servers that this plugin does not include. Use the steps that call their tools (`search_articles`, `get_article_metadata`, `search_preprints`, `search_trials`, `query_open_targets_graphql`, Consensus `search`) only when that server is connected; otherwise give the user the identifiers and links.
 
 ## Cross-Reference Workflows
 
@@ -84,7 +86,7 @@ Use the Ensembl REST API to cross-reference ENCODE targets and regulatory elemen
 | NCT ID | NCT + 8 digits | "NCT04567890" | ClinicalTrials.gov | `get_trial_details` |
 | GEO Series | GSE + digits | "GSE123456" | GEO/NCBI | `geo-connector` skill |
 | GEO Sample | GSM + digits | "GSM1234567" | GEO/NCBI | `geo-connector` skill |
-| bioRxiv DOI | 10.1101/YYYY.MM.DD.xxx | "10.1101/2024.06.15.598765" | bioRxiv | `get_preprint` |
+| bioRxiv DOI | 10.1101/YYYY.MM.DD.xxx | "10.1101/2023.04.04.535623" | bioRxiv | `get_preprint` |
 | ENCODE Experiment | ENCSR + 6 alphanum | "ENCSR123ABC" | ENCODE | `encode_get_experiment` |
 | ENCODE File | ENCFF + 6 alphanum | "ENCFF001AAA" | ENCODE | `encode_get_file_info` |
 | Ensembl Gene | ENSG + 11 digits | "ENSG00000102974" | Ensembl | `ensembl-annotation` skill |
