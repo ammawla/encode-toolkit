@@ -1,0 +1,5 @@
+---
+type: regex
+target: last_message
+pattern: 'ENCSR(?:868ZOR|029SIG|245GEV|137ZID|432DPY|748TFF|596PFU|520BIM|402HFW|612BWE|492PXH|324JDC)'
+---

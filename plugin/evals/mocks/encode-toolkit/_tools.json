@@ -1,0 +1,1289 @@
+{
+  "tools": [
+    {
+      "name": "encode_batch_download",
+      "description": "Search for files and download them all in batch.\n\nFirst searches for files matching the criteria, then downloads them.\nBy default runs in dry_run mode to preview what would be downloaded.\nSet dry_run=False to actually download. A file already at the target path is replaced\nonly once the new copy has downloaded (and passed the MD5 check, when verify_md5 is on);\na failed download leaves it as it was.\n\nWHEN TO USE: Use for searching and downloading files in one step. Always use\ndry_run=True first to preview. For specific file accessions, use encode_download_files.\nRELATED TOOLS: encode_download_files, encode_search_files\n\nExamples:\n- Download all BED files from human pancreas ChIP-seq:\n  file_format=\"bed\", assay_title=\"Histone ChIP-seq\", organ=\"pancreas\",\n  download_dir=\"/data/encode\", dry_run=False\n- Preview FASTQ downloads for mouse brain RNA-seq:\n  file_format=\"fastq\", assay_title=\"total RNA-seq\", organ=\"brain\",\n  organism=\"Mus musculus\", download_dir=\"/data/encode\"\n- Download replicated peaks for H3K27me3 in GRCh38 (histone ChIP-seq has no IDR peaks):\n  output_type=\"replicated peaks\", target=\"H3K27me3\", assembly=\"GRCh38\",\n  download_dir=\"/data/encode\", dry_run=False\n\nArgs:\n    download_dir: Local directory to save files. \"~\" is expanded. A relative path starts at the\n        project folder the client is working in when it names one (CLAUDE_PROJECT_DIR), otherwise\n        at the server's working directory.\n    file_format: File format filter (\"fastq\", \"bam\", \"bed\", \"bigWig\", etc.)\n    output_type: Output type filter (\"reads\", \"peaks\", \"signal\", etc.)\n    output_category: Output category (\"raw data\", \"alignment\", \"annotation\", etc.)\n    assembly: Genome assembly (\"GRCh38\", \"mm10\", etc.)\n    assay_title: Assay type (\"Histone ChIP-seq\", \"ATAC-seq\", \"total RNA-seq\", etc.)\n    organism: Organism (default: \"Homo sapiens\"). With organism set, files are collected\n        from up to 1000 matching experiments, the total is the number collected, and\n        'total_note' appears when it is a lower bound.\n    organ: Organ/tissue (\"pancreas\", \"brain\", \"liver\", etc.)\n    biosample_type: Biosample type (\"tissue\", \"cell line\", \"primary cell\", etc.)\n    target: ChIP-seq target label (\"H3K27me3\", \"CTCF\", etc.)\n    preferred_default: If True, only download default/recommended files\n    organize_by: File organization (\"flat\", \"experiment\", \"format\", \"experiment_format\")\n    verify_md5: Verify downloads with MD5 checksums (default True)\n    limit: Max files to download (default 100, safety limit)\n    dry_run: If True (default), only preview what would be downloaded. Set False to download.\n    offset: Skip the first N matching files; pass the next_offset of the previous reply to\n        continue a search that has more files than limit\n\nReturns:\n    JSON with download preview (dry_run=True) or download results (dry_run=False), with\n    has_more, next_offset, and paging_note when no next_offset can be given. 'total_note'\n    appears when the total is a lower bound.",
+      "inputSchema": {
+        "properties": {
+          "download_dir": {
+            "title": "Download Dir",
+            "type": "string"
+          },
+          "file_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Format"
+          },
+          "output_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Type"
+          },
+          "output_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Category"
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assembly"
+          },
+          "assay_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assay Title"
+          },
+          "organism": {
+            "default": "Homo sapiens",
+            "title": "Organism",
+            "type": "string"
+          },
+          "organ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organ"
+          },
+          "biosample_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Biosample Type"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          },
+          "preferred_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preferred Default"
+          },
+          "organize_by": {
+            "default": "experiment",
+            "enum": [
+              "flat",
+              "experiment",
+              "format",
+              "experiment_format"
+            ],
+            "title": "Organize By",
+            "type": "string"
+          },
+          "verify_md5": {
+            "default": true,
+            "title": "Verify Md5",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 100,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "dry_run": {
+            "default": true,
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "download_dir"
+        ],
+        "title": "encode_batch_downloadArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_compare_experiments",
+      "description": "Analyze whether two ENCODE experiments are compatible for combined analysis.\n\nCompares organism, genome assembly, assay type, biosample, organ, target,\nreplication strategy, and lab to identify potential issues.\n\nBoth experiments must be tracked first (use encode_track_experiment).\n\nWHEN TO USE: Use to check if two experiments are compatible for combined analysis.\nBoth must be tracked first.\nRELATED TOOLS: encode_track_experiment, encode_list_tracked\n\nArgs:\n    accession1: First experiment accession (e.g., \"ENCSR133RZO\")\n    accession2: Second experiment accession (e.g., \"ENCSR000AKS\")\n\nReturns:\n    JSON compatibility report with verdict, issues, warnings, and recommendations.",
+      "inputSchema": {
+        "properties": {
+          "accession1": {
+            "title": "Accession1",
+            "type": "string"
+          },
+          "accession2": {
+            "title": "Accession2",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accession1",
+          "accession2"
+        ],
+        "title": "encode_compare_experimentsArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_download_files",
+      "description": "Download specific ENCODE files by accession to a local directory.\n\nDownloads files from ENCODE to your local machine. Supports MD5 verification,\nconcurrent downloads, and skip-if-already-downloaded. A file already at the target path\nis replaced only once the new copy has downloaded (and passed the MD5 check, when\nverify_md5 is on); a failed download leaves it as it was.\n\nWHEN TO USE: Use for downloading specific files by accession. For bulk downloads,\nprefer encode_batch_download.\nRELATED TOOLS: encode_batch_download, encode_search_files, encode_log_derived_file\n\nArgs:\n    file_accessions: List of file accessions to download (e.g., [\"ENCFF635JIA\"])\n    download_dir: Local directory to save files (e.g., \"/data/encode\"). \"~\" is expanded. A relative\n        path starts at the project folder the client is working in when it names one\n        (CLAUDE_PROJECT_DIR), otherwise at the server's working directory.\n    organize_by: How to organize downloaded files:\n        - \"flat\": All files in download_dir (default)\n        - \"experiment\": download_dir/ENCSR.../filename\n        - \"format\": download_dir/bed/filename\n        - \"experiment_format\": download_dir/ENCSR.../bed/filename\n    verify_md5: Verify file integrity with MD5 checksum (default True)\n\nReturns:\n    JSON with download results for each file (path, size, success/error, MD5 status).",
+      "inputSchema": {
+        "properties": {
+          "file_accessions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "File Accessions",
+            "type": "array"
+          },
+          "download_dir": {
+            "title": "Download Dir",
+            "type": "string"
+          },
+          "organize_by": {
+            "default": "flat",
+            "enum": [
+              "flat",
+              "experiment",
+              "format",
+              "experiment_format"
+            ],
+            "title": "Organize By",
+            "type": "string"
+          },
+          "verify_md5": {
+            "default": true,
+            "title": "Verify Md5",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file_accessions",
+          "download_dir"
+        ],
+        "title": "encode_download_filesArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_export_data",
+      "description": "Export tracked experiments as a table (CSV, TSV, or JSON).\n\nCreates a tabular export of all tracked experiments with metadata,\npublication counts, PMIDs, and derived file counts. Useful for loading\ninto Excel, R, pandas, or sharing with collaborators.\n\nPMIDs in the output can be directly used with PubMed MCP tools for\nfurther literature analysis.\n\nWHEN TO USE: Use to create shareable tables of tracked experiments (CSV, TSV, JSON).\nGood for manuscripts and reports.\nRELATED TOOLS: encode_list_tracked, encode_summarize_collection\n\nArgs:\n    format: Output format:\n        - \"csv\": Comma-separated values (default, for Excel/spreadsheets)\n        - \"tsv\": Tab-separated values (for R, pandas)\n        - \"json\": JSON array (for programmatic use)\n    assay_title: Filter by assay type (partial match)\n    organism: Filter by organism (partial match)\n    organ: Filter by organ (partial match)\n\nReturns:\n    Formatted table data in the requested format.",
+      "inputSchema": {
+        "properties": {
+          "format": {
+            "default": "csv",
+            "enum": [
+              "csv",
+              "tsv",
+              "json"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "assay_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assay Title"
+          },
+          "organism": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organism"
+          },
+          "organ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organ"
+          }
+        },
+        "title": "encode_export_dataArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_get_citations",
+      "description": "Get publications and citations for tracked experiments.\n\nReturns publication data with authors, journal, DOI, PMID.\nCan export as BibTeX or RIS (Endnote/Zotero/Mendeley compatible).\n\nWHEN TO USE: Use to get publication data for tracked experiments. Supports\nBibTeX and RIS export for reference managers.\nRELATED TOOLS: encode_track_experiment, encode_link_reference\n\nArgs:\n    accession: Specific experiment accession. If None, returns all publications.\n    export_format: Output format:\n        - \"json\": Structured data (default)\n        - \"bibtex\": BibTeX format for LaTeX\n        - \"ris\": RIS format (Endnote, Zotero, Mendeley)\n\nReturns:\n    Publications in the requested format.",
+      "inputSchema": {
+        "properties": {
+          "accession": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Accession"
+          },
+          "export_format": {
+            "default": "json",
+            "enum": [
+              "json",
+              "bibtex",
+              "ris"
+            ],
+            "title": "Export Format",
+            "type": "string"
+          }
+        },
+        "title": "encode_get_citationsArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_get_experiment",
+      "description": "Get full details for a specific ENCODE experiment by accession ID.\n\nReturns the experiment's metadata, all associated files, the accessions of its possible\ncontrols, replicate counts, and the number of audit flags at each level (ERROR,\nNOT_COMPLIANT, WARNING, INTERNAL_ACTION). It does not return QC metric values such as\nFRiP or NSC; those are on the experiment's page at encodeproject.org.\n\nWHEN TO USE: Use when you have a specific accession and need full details\nincluding files, controls, and audit counts.\nRELATED TOOLS: encode_list_files, encode_track_experiment, encode_compare_experiments\n\nArgs:\n    accession: ENCODE experiment accession (e.g., \"ENCSR133RZO\", \"ENCSR000AKS\")\n\nReturns:\n    JSON with full experiment details and file listing.",
+      "inputSchema": {
+        "properties": {
+          "accession": {
+            "title": "Accession",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accession"
+        ],
+        "title": "encode_get_experimentArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_get_facets",
+      "description": "Get live filter counts from ENCODE to discover what data is available.\n\nReturns faceted counts showing how many experiments/files exist for each\nfilter value. Useful for exploring what's available before searching.\n\nWith search_type=\"Experiment\" and an assay title that encode_search_experiments lists as a\nFunctionalCharacterizationExperiment (CRISPR screens, MPRA, STARR-seq, ...), the facets of\nthat object type are read, as encode_search_experiments does.\n\nWHEN TO USE: Use to explore what data exists before searching. Shows counts\nper filter value. Best first step for unknown datasets.\nRELATED TOOLS: encode_get_metadata, encode_search_experiments\n\nExamples:\n- What assays are available for pancreas?\n  organ=\"pancreas\"\n- What organs have Histone ChIP-seq data?\n  assay_title=\"Histone ChIP-seq\"\n- What targets are available for mouse brain ChIP-seq?\n  assay_title=\"Histone ChIP-seq\", organism=\"Mus musculus\", organ=\"brain\"\n\nArgs:\n    search_type: Object type (\"Experiment\", \"FunctionalCharacterizationExperiment\" or \"File\")\n    assay_title: Pre-filter by assay type\n    organism: Pre-filter by organism (Experiment only: File objects have no organism)\n    organ: Pre-filter by organ\n    biosample_type: Pre-filter by biosample type\n\nReturns:\n    JSON with facet names and their term counts, the 50 most frequent terms per facet.\n    `truncated_facets` names the facets that have more terms, with their total.",
+      "inputSchema": {
+        "properties": {
+          "search_type": {
+            "default": "Experiment",
+            "title": "Search Type",
+            "type": "string"
+          },
+          "assay_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assay Title"
+          },
+          "organism": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organism"
+          },
+          "organ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organ"
+          },
+          "biosample_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Biosample Type"
+          }
+        },
+        "title": "encode_get_facetsArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_get_file_info",
+      "description": "Get detailed information about a specific ENCODE file.\n\nWHEN TO USE: Use when you need detailed metadata for a specific file\n(size, md5, assembly, biological replicate info).\nRELATED TOOLS: encode_download_files, encode_list_files\n\nArgs:\n    accession: File accession ID (e.g., \"ENCFF635JIA\")\n\nReturns:\n    JSON with file metadata including format, size, download URL, MD5, assembly, etc.",
+      "inputSchema": {
+        "properties": {
+          "accession": {
+            "title": "Accession",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accession"
+        ],
+        "title": "encode_get_file_infoArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_get_metadata",
+      "description": "Get available filter values for ENCODE searches.\n\nUse this to discover valid values for search parameters.\n\nWHEN TO USE: Use to discover valid filter values before searching. Helps prevent\ntypos in assay_title, organ, biosample_type etc.\nRELATED TOOLS: encode_get_facets, encode_search_experiments\n\nArgs:\n    metadata_type: Type of metadata to retrieve. Options:\n        - \"assays\": Available assay types (Histone ChIP-seq, ATAC-seq, total RNA-seq, etc.)\n        - \"organisms\": Available organisms (Homo sapiens, Mus musculus, etc.)\n        - \"organs\": Available organ/tissue systems (pancreas, brain, liver, etc.)\n        - \"biosample_types\": Biosample classifications (tissue, cell line, primary cell, etc.)\n        - \"file_formats\": File format types (fastq, bam, bed, bigWig, etc.)\n        - \"output_types\": Output data types (reads, peaks, signal, etc.)\n        - \"output_categories\": Output categories (raw data, alignment, signal, etc.)\n        - \"assemblies\": Genome assemblies (GRCh38, hg19, mm10, etc.)\n        - \"life_stages\": Life stages (embryonic, adult, child, etc.)\n        - \"replication_types\": Replication types (isogenic, anisogenic, unreplicated)\n        - \"statuses\": Experiment statuses (released, archived, etc.)\n        - \"file_statuses\": File statuses (released, archived, in progress, etc.)\n\nReturns:\n    JSON list of valid values for the specified metadata type.",
+      "inputSchema": {
+        "properties": {
+          "metadata_type": {
+            "enum": [
+              "assays",
+              "organisms",
+              "organs",
+              "biosample_types",
+              "file_formats",
+              "output_types",
+              "output_categories",
+              "assemblies",
+              "life_stages",
+              "replication_types",
+              "statuses",
+              "file_statuses"
+            ],
+            "title": "Metadata Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "metadata_type"
+        ],
+        "title": "encode_get_metadataArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_get_provenance",
+      "description": "Get provenance information for derived files.\n\nShows the chain from your derived files back to original ENCODE data,\nincluding what tools and parameters were used.\n\nWHEN TO USE: Use to trace a derived file back to original ENCODE data.\nShows tools and parameters used.\nRELATED TOOLS: encode_log_derived_file\n\nArgs:\n    file_path: Get provenance for a specific derived file\n    source_accession: List all files derived from a specific ENCODE accession\n\nReturns:\n    JSON provenance chain or list of derived files.",
+      "inputSchema": {
+        "properties": {
+          "file_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Path"
+          },
+          "source_accession": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Accession"
+          }
+        },
+        "title": "encode_get_provenanceArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_get_references",
+      "description": "Get external references linked to tracked experiments.\n\nReturns PMIDs, DOIs, NCT IDs, GEO accessions and other identifiers\nlinked to experiments. These identifiers can be directly passed to\nPubMed, bioRxiv, ClinicalTrials.gov, or other MCP tools.\n\nWHEN TO USE: Use to retrieve external references linked to experiments.\nPMIDs can be passed to PubMed MCP tools.\nRELATED TOOLS: encode_link_reference, encode_get_citations\n\nArgs:\n    experiment_accession: Filter by specific experiment (optional)\n    reference_type: Filter by reference type (optional):\n        \"pmid\", \"doi\", \"nct_id\", \"preprint_doi\", \"geo_accession\", \"other\"\n\nReturns:\n    JSON with linked external references.",
+      "inputSchema": {
+        "properties": {
+          "experiment_accession": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Experiment Accession"
+          },
+          "reference_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pmid",
+                  "doi",
+                  "nct_id",
+                  "preprint_doi",
+                  "geo_accession",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Reference Type"
+          }
+        },
+        "title": "encode_get_referencesArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_link_reference",
+      "description": "Link an external reference to a tracked ENCODE experiment.\n\nThis is the cross-server bridge. Attach PubMed IDs, bioRxiv DOIs,\nClinicalTrials.gov NCT IDs, GEO accessions, or any external identifier\nto your tracked experiments for provenance and cross-referencing.\n\nAfter finding a relevant paper with PubMed MCP or a preprint on bioRxiv,\nlink it to the ENCODE experiment for future reference.\n\nWHEN TO USE: Use to attach external IDs (PMID, DOI, GEO, NCT) to tracked\nexperiments for cross-referencing.\nRELATED TOOLS: encode_get_references, encode_get_citations\n\nArgs:\n    experiment_accession: ENCODE experiment accession (e.g., \"ENCSR133RZO\")\n    reference_type: Type of external reference:\n        - \"pmid\": PubMed ID (e.g., \"32728249\")\n        - \"doi\": DOI (e.g., \"10.1038/s41586-020-2493-4\")\n        - \"nct_id\": ClinicalTrials.gov ID (e.g., \"NCT04567890\")\n        - \"preprint_doi\": bioRxiv/medRxiv DOI\n        - \"geo_accession\": GEO accession (e.g., \"GSE123456\")\n        - \"other\": Any other identifier\n    reference_id: The actual identifier value\n    description: Optional description of why this reference is linked\n\nReturns:\n    JSON with linking result.",
+      "inputSchema": {
+        "properties": {
+          "experiment_accession": {
+            "title": "Experiment Accession",
+            "type": "string"
+          },
+          "reference_type": {
+            "enum": [
+              "pmid",
+              "doi",
+              "nct_id",
+              "preprint_doi",
+              "geo_accession",
+              "other"
+            ],
+            "title": "Reference Type",
+            "type": "string"
+          },
+          "reference_id": {
+            "title": "Reference Id",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          }
+        },
+        "required": [
+          "experiment_accession",
+          "reference_type",
+          "reference_id"
+        ],
+        "title": "encode_link_referenceArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_list_files",
+      "description": "List the files of a specific ENCODE experiment, with optional filters.\n\nReturns up to `limit` files. `total` is the number of matching files; when it is larger,\n`has_more` is true and `next_offset` reads the next files.\n\nExamples:\n- All BED files: experiment_accession=\"ENCSR133RZO\", file_format=\"bed\"\n- FASTQs only: experiment_accession=\"ENCSR133RZO\", file_format=\"fastq\"\n- Signal tracks: experiment_accession=\"ENCSR133RZO\", output_category=\"signal\"\n- Default/recommended files: preferred_default=True\n- Peaks from GRCh38: file_format=\"bed\", output_type=\"replicated peaks\", assembly=\"GRCh38\"\n  (histone ChIP-seq; TF ChIP-seq and ATAC-seq have \"IDR thresholded peaks\", DNase-seq has \"peaks\")\n\nCommon file_format values: \"fastq\", \"bam\", \"bed\", \"bigWig\", \"bigBed\", \"tsv\", \"hic\"\n\nCommon output_type values: \"reads\", \"alignments\", \"signal of unique reads\",\n\"signal of all reads\", \"fold change over control\", \"IDR thresholded peaks\",\n\"pseudoreplicated peaks\", \"replicated peaks\", \"gene quantifications\",\n\"transcript quantifications\", \"contact matrix\"\n\nWHEN TO USE: Use to browse files within a known experiment. Use encode_search_files\ninstead to find files across experiments.\nRELATED TOOLS: encode_search_files, encode_get_file_info, encode_download_files\n\nArgs:\n    experiment_accession: ENCODE experiment accession (e.g., \"ENCSR133RZO\"), including\n        functional characterization experiments (e.g., \"ENCSR548AQS\", an MPRA)\n    file_format: Filter by format (\"fastq\", \"bam\", \"bed\", \"bigWig\", \"bigBed\", etc.)\n    file_type: Filter by specific type (\"bed narrowPeak\", \"bed broadPeak\", etc.)\n    output_type: Filter by output type (\"reads\", \"peaks\", \"signal\", etc.)\n    output_category: Filter by category (\"raw data\", \"alignment\", \"signal\", \"annotation\")\n    assembly: Filter by genome assembly (\"GRCh38\", \"hg19\", \"mm10\")\n    status: Filter by status (\"released\", \"archived\", \"in progress\")\n    preferred_default: If True, return only default/recommended files\n    limit: Max files to return (default 200)\n    offset: Skip the first N matching files; pass the next_offset of the previous reply\n\nReturns:\n    JSON with the files (accession, format, size, download URL, and metadata), their\n    total count, and pagination info.",
+      "inputSchema": {
+        "properties": {
+          "experiment_accession": {
+            "title": "Experiment Accession",
+            "type": "string"
+          },
+          "file_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Format"
+          },
+          "file_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Type"
+          },
+          "output_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Type"
+          },
+          "output_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Category"
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assembly"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Status"
+          },
+          "preferred_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preferred Default"
+          },
+          "limit": {
+            "default": 200,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "experiment_accession"
+        ],
+        "title": "encode_list_filesArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_list_tracked",
+      "description": "List all experiments you've tracked locally, with optional filters.\n\nShows your local library of tracked ENCODE experiments, their metadata,\npublication counts, and derived file counts.\n\nWHEN TO USE: Use to see all experiments in your local library. Filter by assay,\norganism, or organ.\nRELATED TOOLS: encode_summarize_collection, encode_export_data\n\nArgs:\n    assay_title: Filter by assay type (partial match)\n    organism: Filter by organism (partial match)\n    organ: Filter by organ (partial match)\n\nReturns:\n    JSON with tracked experiments metadata table and tracker stats.",
+      "inputSchema": {
+        "properties": {
+          "assay_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assay Title"
+          },
+          "organism": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organism"
+          },
+          "organ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organ"
+          }
+        },
+        "title": "encode_list_trackedArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_log_derived_file",
+      "description": "Log a file you've derived from ENCODE data for provenance tracking.\n\nUse this when you create new files from ENCODE data (e.g., running a pipeline,\nfiltering peaks, merging samples). This creates a provenance record linking\nyour derived file back to the original ENCODE source data.\n\nWHEN TO USE: Use after creating files from ENCODE data (filtered peaks, merged\nsignals). Creates provenance chain back to source.\nRELATED TOOLS: encode_get_provenance, encode_download_files\n\nArgs:\n    file_path: Path to the derived file you created\n    source_accessions: List of ENCODE accessions this file was derived from\n        (experiment or file accessions, e.g., [\"ENCSR133RZO\", \"ENCFF635JIA\"])\n    description: What this derived file contains\n    file_type: Type of file (e.g., \"filtered_peaks\", \"merged_signal\", \"differential\")\n    tool_used: Tool/software used to create it (e.g., \"bedtools intersect\", \"DESeq2\")\n    parameters: Parameters or command used\n\nReturns:\n    JSON with the provenance record ID.",
+      "inputSchema": {
+        "properties": {
+          "file_path": {
+            "title": "File Path",
+            "type": "string"
+          },
+          "source_accessions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Accessions",
+            "type": "array"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "file_type": {
+            "default": "",
+            "title": "File Type",
+            "type": "string"
+          },
+          "tool_used": {
+            "default": "",
+            "title": "Tool Used",
+            "type": "string"
+          },
+          "parameters": {
+            "default": "",
+            "title": "Parameters",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file_path",
+          "source_accessions"
+        ],
+        "title": "encode_log_derived_fileArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_manage_credentials",
+      "description": "Manage ENCODE API credentials for accessing restricted/unreleased data.\n\nMost ENCODE data is public and requires no authentication.\nCredentials are only needed for unreleased or restricted datasets.\n\nCredentials are stored in your OS keyring (macOS Keychain, Linux Secret Service,\nWindows Credential Locker). Without a keyring they go to an encrypted file,\n~/.encode_connector/credentials.enc; when that cannot be written either, they are kept\nin memory for this session only. ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY, when set,\nare read from the environment, take priority over stored credentials, and are not stored.\n\nWHEN TO USE: Use only for accessing unreleased/restricted ENCODE data.\nPublic data requires no authentication.\nRELATED TOOLS: encode_search_experiments\n\nArgs:\n    action: What to do:\n        - \"store\": Save new credentials (requires access_key and secret_key)\n        - \"check\": Check if credentials are configured\n        - \"clear\": Remove stored credentials\n    access_key: Your ENCODE access key (only for action=\"store\")\n    secret_key: Your ENCODE secret key (only for action=\"store\")\n\nReturns:\n    JSON with action result.",
+      "inputSchema": {
+        "properties": {
+          "action": {
+            "enum": [
+              "store",
+              "check",
+              "clear"
+            ],
+            "title": "Action",
+            "type": "string"
+          },
+          "access_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Access Key"
+          },
+          "secret_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Secret Key"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "title": "encode_manage_credentialsArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_search_experiments",
+      "description": "Search ENCODE experiments with comprehensive filters.\n\nExamples:\n- Find all Histone ChIP-seq on human pancreas tissue:\n  assay_title=\"Histone ChIP-seq\", organ=\"pancreas\", biosample_type=\"tissue\"\n- Find ATAC-seq on human brain:\n  assay_title=\"ATAC-seq\", organ=\"brain\"\n- Find RNA-seq on GM12878 cell line:\n  assay_title=\"total RNA-seq\", biosample_term_name=\"GM12878\"\n- Find ChIP-seq targeting H3K27me3:\n  assay_title=\"Histone ChIP-seq\", target=\"H3K27me3\"\n- Find all mouse liver experiments:\n  organism=\"Mus musculus\", organ=\"liver\"\n- Free text search:\n  search_term=\"pancreatic islet\"\n\nCommon assay_title values: \"Histone ChIP-seq\", \"TF ChIP-seq\", \"ATAC-seq\",\n\"DNase-seq\", \"total RNA-seq\", \"polyA plus RNA-seq\", \"WGBS\", \"intact Hi-C\",\n\"STARR-seq\", \"MPRA\", \"eCLIP\", \"CRISPR screen\"\n\nCRISPR screens (\"CRISPR screen\", \"proliferation CRISPR screen\", \"Flow-FISH CRISPR screen\",\n\"FACS CRISPR screen\"), MPRA, STARR-seq, their controls (\"Control CRISPR screen\",\n\"Control MPRA\", \"Control STARR-seq\"), \"perturbation followed by scRNA-seq\",\n\"perturbation followed by snATAC-seq\" and \"pooled clone sequencing\" are\nFunctionalCharacterizationExperiment objects on ENCODE, not Experiments; these assay\ntitles search that object type.\n\nCommon organ values: \"pancreas\", \"liver\", \"brain\", \"heart\", \"kidney\",\n\"lung\", \"intestine\", \"skin of body\", \"blood\", \"spleen\", \"thymus\"\n\nbiosample_type values: \"tissue\", \"cell line\", \"primary cell\",\n\"in vitro differentiated cells\", \"organoid\"\n\nWHEN TO USE: Use as the primary entry point when users want to find experiments.\nStart with encode_get_facets if unsure what filters to use.\nRELATED TOOLS: encode_get_facets, encode_get_metadata, encode_search_files\n\nArgs:\n    assay_title: Assay type (e.g., \"Histone ChIP-seq\", \"ATAC-seq\", \"total RNA-seq\")\n    organism: Species (default: \"Homo sapiens\"). Also: \"Mus musculus\"\n    organ: Organ/tissue system (e.g., \"pancreas\", \"brain\", \"liver\")\n    biosample_type: Sample classification (\"tissue\", \"cell line\", \"primary cell\", \"organoid\")\n    biosample_term_name: Specific cell/tissue name (e.g., \"GM12878\", \"HepG2\", \"pancreas\")\n    target: ChIP-seq target label (e.g., \"H3K27me3\", \"CTCF\", \"EP300\")\n    status: Data status (default: \"released\"). Also: \"archived\", \"revoked\"\n    lab: Submitting lab name\n    award: Funding project\n    assembly: Genome assembly (e.g., \"GRCh38\", \"mm10\")\n    replication_type: \"isogenic\", \"anisogenic\", or \"unreplicated\"\n    life_stage: \"embryonic\", \"postnatal\", \"child\", \"adult\"\n    sex: \"male\", \"female\", \"mixed\"\n    treatment: Treatment name if perturbation experiment\n    genetic_modification: Modification method (\"CRISPR\", \"RNAi\", \"TALEN\",\n        \"site-specific recombination\", \"mutagen treatment\", \"homologous recombination\")\n    perturbed: True for perturbation experiments only\n    search_term: Free text search across all fields\n    date_released_from: Start date (YYYY-MM-DD) for date range filter\n    date_released_to: End date (YYYY-MM-DD) for date range filter\n    limit: Max results to return (default 25, use larger for comprehensive searches)\n    offset: Skip first N results (for pagination)\n\nReturns:\n    JSON with experiment results, total count, and pagination info.",
+      "inputSchema": {
+        "properties": {
+          "assay_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assay Title"
+          },
+          "organism": {
+            "default": "Homo sapiens",
+            "title": "Organism",
+            "type": "string"
+          },
+          "organ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organ"
+          },
+          "biosample_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Biosample Type"
+          },
+          "biosample_term_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Biosample Term Name"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          },
+          "status": {
+            "default": "released",
+            "title": "Status",
+            "type": "string"
+          },
+          "lab": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Lab"
+          },
+          "award": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Award"
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assembly"
+          },
+          "replication_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Replication Type"
+          },
+          "life_stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Life Stage"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Sex"
+          },
+          "treatment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Treatment"
+          },
+          "genetic_modification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Genetic Modification"
+          },
+          "perturbed": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Perturbed"
+          },
+          "search_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Search Term"
+          },
+          "date_released_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Date Released From"
+          },
+          "date_released_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Date Released To"
+          },
+          "limit": {
+            "default": 25,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "encode_search_experimentsArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_search_files",
+      "description": "Search files across ALL experiments with combined experiment + file filters.\n\nThis is powerful for finding specific file types across many experiments.\n\nExamples:\n- All BED files from human pancreas ChIP-seq:\n  file_format=\"bed\", assay_title=\"Histone ChIP-seq\", organ=\"pancreas\"\n- FASTQs from mouse liver RNA-seq:\n  file_format=\"fastq\", assay_title=\"total RNA-seq\", organ=\"liver\", organism=\"Mus musculus\"\n- Replicated peaks for H3K27me3 (histone ChIP-seq has no IDR peaks; those are for TF ChIP-seq and ATAC-seq):\n  output_type=\"replicated peaks\", target=\"H3K27me3\"\n- BigWig signal tracks from ATAC-seq on brain tissue:\n  file_format=\"bigWig\", assay_title=\"ATAC-seq\", organ=\"brain\", biosample_type=\"tissue\"\n\nWHEN TO USE: Use to find specific file types across ALL experiments. More powerful\nthan encode_list_files for cross-experiment file discovery.\nRELATED TOOLS: encode_list_files, encode_batch_download, encode_get_file_info\n\nArgs:\n    file_format: File format (\"fastq\", \"bam\", \"bed\", \"bigWig\", etc.)\n    file_type: Specific file type (\"bed narrowPeak\", \"bed broadPeak\", etc.)\n    output_type: Output type (\"reads\", \"peaks\", \"signal\", etc.)\n    output_category: Output category (\"raw data\", \"alignment\", \"signal\", \"annotation\")\n    assembly: Genome assembly (\"GRCh38\", \"hg19\", \"mm10\")\n    assay_title: Filter by assay type of parent experiment\n    organism: Filter by organism of parent experiment. With organism set, files are\n        collected from up to 1000 matching experiments, 'total' is the number collected,\n        and 'total_note' appears when it is a lower bound.\n    organ: Filter by organ of parent experiment\n    biosample_type: Filter by biosample type (\"tissue\", \"cell line\", etc.)\n    target: Filter by ChIP-seq target\n    status: File status (default: \"released\")\n    preferred_default: If True, only default/recommended files\n    search_term: Free text search\n    limit: Max results (default 25)\n    offset: Skip first N results (pagination)\n\nReturns:\n    JSON with file results, total count, and pagination info (has_more, next_offset, and\n    paging_note when no next_offset can be given). With organism set, 'total' is the number\n    of files collected, and 'total_note' appears when it is a lower bound.",
+      "inputSchema": {
+        "properties": {
+          "file_format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Format"
+          },
+          "file_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "File Type"
+          },
+          "output_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Type"
+          },
+          "output_category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Output Category"
+          },
+          "assembly": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assembly"
+          },
+          "assay_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assay Title"
+          },
+          "organism": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organism"
+          },
+          "organ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organ"
+          },
+          "biosample_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Biosample Type"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Target"
+          },
+          "status": {
+            "default": "released",
+            "title": "Status",
+            "type": "string"
+          },
+          "preferred_default": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preferred Default"
+          },
+          "search_term": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Search Term"
+          },
+          "limit": {
+            "default": 25,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "encode_search_filesArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_summarize_collection",
+      "description": "Summarize your tracked experiment collection with grouped statistics.\n\nProvides an overview of tracked experiments grouped by assay type, target,\norganism, organ, biosample type, and lab. Shows total counts for publications,\nderived files, and external references.\n\nUseful when tracking 10+ experiments and needing a bird's-eye view of your\nresearch data collection.\n\nWHEN TO USE: Use for a bird's-eye view of tracked experiments grouped by assay,\ntarget, organ. Best for 10+ tracked experiments.\nRELATED TOOLS: encode_list_tracked, encode_export_data\n\nArgs:\n    assay_title: Filter by assay type (partial match)\n    organism: Filter by organism (partial match)\n    organ: Filter by organ (partial match)\n\nReturns:\n    JSON summary with experiment counts grouped by multiple dimensions.",
+      "inputSchema": {
+        "properties": {
+          "assay_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Assay Title"
+          },
+          "organism": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organism"
+          },
+          "organ": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Organ"
+          }
+        },
+        "title": "encode_summarize_collectionArguments",
+        "type": "object"
+      }
+    },
+    {
+      "name": "encode_track_experiment",
+      "description": "Track an ENCODE experiment locally with its publications, methods, and pipeline info.\n\nFetches full experiment metadata from ENCODE and stores it in a local SQLite\ndatabase along with any associated publications (PMIDs, DOIs, authors, journal)\nand pipeline/analysis information (software versions, methods).\n\nThis is like adding an experiment to your \"library\" - similar to Endnote for papers.\n\nWHEN TO USE: Use to save an experiment to your local library with publications\nand pipeline info. Required before compare or citations.\nRELATED TOOLS: encode_compare_experiments, encode_get_citations, encode_export_data\n\nArgs:\n    accession: ENCODE experiment accession (e.g., \"ENCSR133RZO\")\n    fetch_publications: Also fetch and store publications/citations (default True)\n    fetch_pipelines: Also fetch and store pipeline/analysis info (default True)\n    notes: Optional notes to attach to this experiment\n\nReturns:\n    JSON with tracking result including publications and pipeline info found.",
+      "inputSchema": {
+        "properties": {
+          "accession": {
+            "title": "Accession",
+            "type": "string"
+          },
+          "fetch_publications": {
+            "default": true,
+            "title": "Fetch Publications",
+            "type": "boolean"
+          },
+          "fetch_pipelines": {
+            "default": true,
+            "title": "Fetch Pipelines",
+            "type": "boolean"
+          },
+          "notes": {
+            "default": "",
+            "title": "Notes",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accession"
+        ],
+        "title": "encode_track_experimentArguments",
+        "type": "object"
+      }
+    }
+  ]
+}
