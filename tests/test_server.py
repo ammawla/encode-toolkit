@@ -6,8 +6,9 @@ from encode_connector.server.main import mcp
 
 
 class TestServerSetup:
-    def test_server_has_name(self):
-        assert mcp.name == "ENCODE Project"
+    def test_server_is_named_after_the_toolkit_not_the_encode_project(self):
+        # the server is an independent client of ENCODE; it must not present itself as the project
+        assert mcp.name == "ENCODE Toolkit"
 
     def test_server_has_instructions(self):
         assert mcp.instructions is not None

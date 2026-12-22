@@ -1,0 +1,54 @@
+{
+ "@id": "/functional-characterization-experiments/ENCSR548AQS/",
+ "@type": [
+  "FunctionalCharacterizationExperiment",
+  "Dataset",
+  "Item"
+ ],
+ "accession": "ENCSR548AQS",
+ "assay_title": "MPRA",
+ "assay_term_name": "MPRA",
+ "biosample_summary": "Homo sapiens WTC11 genetically modified (insertion) using transduction",
+ "description": "Elements cloned into the lentiMPRA vector upstream of a minimal promoter, with barcode located in the 5' UTR of the reporter. Elements test neuronal enhancers and promoters.",
+ "status": "released",
+ "date_released": "2024-01-09",
+ "replication_type": "isogenic",
+ "bio_replicate_count": 3,
+ "tech_replicate_count": 3,
+ "assembly": [
+  "GRCh38"
+ ],
+ "dbxrefs": [
+  "GEO:GSE323247"
+ ],
+ "audit": {},
+ "documents": [
+  "/documents/6efaf977-e44d-4054-847f-fd0e4f40e5e4/"
+ ],
+ "related_series": [],
+ "biosample_ontology": {
+  "@id": "/biosample-types/cell_line_EFO_0009747/",
+  "term_name": "WTC11",
+  "classification": "cell line",
+  "organ_slims": [
+   "connective tissue",
+   "skin of body"
+  ]
+ },
+ "lab": {
+  "@id": "/labs/nadav-ahituv/",
+  "name": "nadav-ahituv",
+  "title": "Nadav Ahituv, UCSF"
+ },
+ "award": {
+  "@id": "/awards/UM1HG009408/",
+  "name": "UM1HG009408",
+  "project": "ENCODE"
+ },
+ "possible_controls": [
+  {
+   "@id": "/functional-characterization-experiments/ENCSR517VUU/",
+   "accession": "ENCSR517VUU"
+  }
+ ]
+}

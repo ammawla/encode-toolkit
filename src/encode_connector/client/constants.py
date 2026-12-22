@@ -15,12 +15,11 @@ DEFAULT_LIMIT = 25
 # Frame for a single experiment. "page" is "embedded" plus the "audit" property; with
 # "embedded" ENCODE omits the audits and every experiment looks free of errors and warnings.
 EXPERIMENT_FRAME = "page"
-# experiments read per request while a file search walks the experiments of one organism
-EXPERIMENT_PAGE_SIZE = 200
-# ...and how many experiments it reads at most: each one costs a request to ENCODE
+# how many experiments a file search walks at most for one organism: each one costs a request
 MAX_EXPERIMENTS_SCANNED = 1000
-# files of one experiment read per request during that walk
-FILES_PAGE_SIZE = 200
+# ENCODE answers 403 to a search that skips hits with "from", so a page at offset N is read by
+# asking for the first N + limit hits and dropping N. Offsets stop at this many hits.
+MAX_RESULT_WINDOW = 1000
 try:
     import importlib.metadata
 
@@ -73,7 +72,6 @@ ASSAY_TITLES = [
     "RAMPAGE",
     "PRO-seq",
     "PRO-cap",
-    "GRO-seq",
     "GRO-cap",
     "PAS-seq",
     "Bru-seq",
@@ -92,15 +90,9 @@ ASSAY_TITLES = [
     "in situ Hi-C",
     "dilution Hi-C",
     "capture Hi-C",
-    "Micro-C",
     "ChIA-PET",
-    "HiChIP",
-    "PLAC-seq",
     "SPRITE",
     "5C",
-    # CUT&RUN / CUT&Tag
-    "CUT&RUN",
-    "CUT&Tag",
     # CLIP family
     "eCLIP",
     "Control eCLIP",
@@ -113,7 +105,14 @@ ASSAY_TITLES = [
     "MPRA",
     "CRISPR screen",
     "proliferation CRISPR screen",
-    "FlowFISH CRISPR screen",
+    "Flow-FISH CRISPR screen",
+    "FACS CRISPR screen",
+    "Control CRISPR screen",
+    "Control MPRA",
+    "Control STARR-seq",
+    "perturbation followed by scRNA-seq",
+    "perturbation followed by snATAC-seq",
+    "pooled clone sequencing",
     # Genotyping / Sequencing
     "WGS",
     "genotyping array",
@@ -132,6 +131,22 @@ ASSAY_TITLES = [
     "Circulome-seq",
     "5' RLM RACE",
 ]
+
+# ENCODE stores these assays as FunctionalCharacterizationExperiment objects, not Experiments
+FUNCTIONAL_CHARACTERIZATION_ASSAY_TITLES = (
+    "CRISPR screen",
+    "proliferation CRISPR screen",
+    "Flow-FISH CRISPR screen",
+    "FACS CRISPR screen",
+    "MPRA",
+    "STARR-seq",
+    "Control CRISPR screen",
+    "Control MPRA",
+    "Control STARR-seq",
+    "perturbation followed by scRNA-seq",
+    "perturbation followed by snATAC-seq",
+    "pooled clone sequencing",
+)
 
 ORGANISMS = [
     "Homo sapiens",
@@ -307,10 +322,13 @@ OUTPUT_TYPES = [
     "filtered peaks",
     # Quantifications
     "gene quantifications",
+    "sparse gene count matrix",
     "sparse gene count matrix of unique reads",
     "sparse gene count matrix of all reads",
     "unfiltered sparse gene count matrix of unique reads",
     "unfiltered sparse gene count matrix of all reads",
+    "sparse peak count matrix",
+    "sparse transcript count matrix",
     "transcript quantifications",
     "exon quantifications",
     "microRNA quantifications",
@@ -445,8 +463,9 @@ METADATA_MAP = {
 }
 
 # ENCODE API parameter name mapping (user-friendly -> API param)
-# Fields requested from /search/?type=Experiment. They are what ExperimentSummary.from_api
-# reads; naming them makes the API embed labels instead of returning object paths.
+# Fields requested from /search/?type=Experiment (and ?type=FunctionalCharacterizationExperiment,
+# which has all of them but life_stage_age). They are what ExperimentSummary.from_api reads;
+# naming them makes the API embed labels instead of returning object paths.
 EXPERIMENT_SEARCH_FIELDS = (
     "accession",
     "assay_title",
@@ -467,6 +486,13 @@ EXPERIMENT_SEARCH_FIELDS = (
     "dbxrefs",
 )
 
+# Fields requested from /search/?type=File for the files of one analysis: the software that
+# made each file (file -> analysis_step_version -> software_versions -> software).
+ANALYSIS_FILE_SOFTWARE_FIELDS = (
+    "analysis_step_version.software_versions.software.title",
+    "analysis_step_version.software_versions.version",
+)
+
 EXPERIMENT_FILTER_MAP = {
     "assay_title": "assay_title",
     "organism": "replicates.library.biosample.donor.organism.scientific_name",
@@ -483,7 +509,7 @@ EXPERIMENT_FILTER_MAP = {
     "sex": "replicates.library.biosample.sex",
     "perturbed": "replicates.library.biosample.perturbed",
     "treatment": "replicates.library.biosample.treatments.treatment_term_name",
-    "genetic_modification": "replicates.library.biosample.applied_modifications.category",
+    "genetic_modification": "replicates.library.biosample.applied_modifications.method",
     "date_released": "date_released",
     "searchTerm": "searchTerm",
 }

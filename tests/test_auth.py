@@ -502,21 +502,33 @@ class TestGetCredentials:
         assert cm._access_key == "file_ak"
         assert cm._secret_key == "file_sk"
 
-    def test_returns_from_env_and_migrates(self):
-        """Env var credentials are cached and migrated to storage (lines 200-205)."""
+    def test_returns_from_env_without_storing_them(self):
+        """Env var credentials are cached in memory only: the plugin config stays their source."""
         cm = CredentialManager()
         cm._read_from_keyring = MagicMock(return_value=(None, None))
         cm._read_from_encrypted_file = MagicMock(return_value=(None, None))
         cm._read_from_env = MagicMock(return_value=("env_ak", "env_sk"))
         cm.store_credentials = MagicMock(return_value="OS keyring")
+        cm._write_to_keyring = MagicMock(return_value=True)
+        cm._write_to_encrypted_file = MagicMock(return_value=True)
 
         access, secret = cm.get_credentials()
         assert access == "env_ak"
         assert secret == "env_sk"
         assert cm._access_key == "env_ak"
         assert cm._secret_key == "env_sk"
-        # Migrated to secure storage
-        cm.store_credentials.assert_called_once_with("env_ak", "env_sk")
+        cm.store_credentials.assert_not_called()
+        cm._write_to_keyring.assert_not_called()
+        cm._write_to_encrypted_file.assert_not_called()
+
+    def test_env_comes_before_stored_credentials(self):
+        """Keys changed in the plugin config win over an older copy in the keyring."""
+        cm = CredentialManager()
+        cm._read_from_keyring = MagicMock(return_value=("old_ak", "old_sk"))
+        cm._read_from_encrypted_file = MagicMock(return_value=(None, None))
+        cm._read_from_env = MagicMock(return_value=("env_ak", "env_sk"))
+
+        assert cm.get_credentials() == ("env_ak", "env_sk")
 
     def test_returns_none_when_nothing_found(self):
         """Returns (None, None) when all sources empty (line 207)."""
@@ -541,7 +553,7 @@ class TestGetCredentials:
         assert secret == "file_sk"
 
     def test_cascade_order(self):
-        """Keyring is checked before file, file before env."""
+        """Env is checked before keyring, keyring before file."""
         cm = CredentialManager()
         call_order = []
 
@@ -562,7 +574,7 @@ class TestGetCredentials:
         cm._read_from_env = mock_env
 
         cm.get_credentials()
-        assert call_order == ["keyring", "file", "env"]
+        assert call_order == ["env", "keyring", "file"]
 
 
 # ======================================================================
@@ -795,3 +807,70 @@ class TestReadFromEnv:
             access, secret = cm._read_from_env()
             assert access is None
             assert secret is None
+
+    def test_an_option_left_empty_is_not_a_key(self):
+        """The plugin passes its credential options through the environment; an unset one arrives empty."""
+        cm = CredentialManager()
+        with patch.dict(os.environ, {"ENCODE_ACCESS_KEY": "", "ENCODE_SECRET_KEY": ""}, clear=True):
+            assert cm._read_from_env() == (None, None)
+
+    def test_an_unfilled_placeholder_is_not_a_key(self):
+        """A client that does not fill plugin options passes the placeholder text itself."""
+        cm = CredentialManager()
+        placeholders = {
+            "ENCODE_ACCESS_KEY": "${user_config.encode_access_key}",
+            "ENCODE_SECRET_KEY": "${user_config.encode_secret_key}",
+        }
+        with patch.dict(os.environ, placeholders, clear=True):
+            assert cm._read_from_env() == (None, None)
+
+
+class TestClearIsNotUndoneByTheEnvironment:
+    """With ENCODE_ACCESS_KEY/ENCODE_SECRET_KEY set, a clear used to be undone by the next read."""
+
+    @staticmethod
+    def _manager(tmp_path) -> CredentialManager:
+        cm = CredentialManager()
+        cm._keyring_available = False
+        cm._fallback_dir = tmp_path
+        cm._fallback_file = tmp_path / "credentials.enc"
+        return cm
+
+    def test_check_after_clear_reports_no_credentials_and_writes_nothing(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+        salt = tmp_path / ".salt"
+        with patch("encode_connector.client.auth._get_machine_key", lambda: _get_machine_key(salt_path=salt)):
+            cm = self._manager(tmp_path)
+            assert cm.has_credentials
+            # credentials from the environment are not written anywhere
+            assert not cm._fallback_file.exists()
+
+            cm.clear_credentials()
+
+            assert not cm.has_credentials
+            assert cm.get_auth_header() is None
+            assert not cm._fallback_file.exists()
+
+    def test_env_credentials_are_gone_once_the_env_is_unset(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+        salt = tmp_path / ".salt"
+        with patch("encode_connector.client.auth._get_machine_key", lambda: _get_machine_key(salt_path=salt)):
+            assert self._manager(tmp_path).get_credentials() == ("AKEY", "SKEY")
+            monkeypatch.delenv("ENCODE_ACCESS_KEY")
+            monkeypatch.delenv("ENCODE_SECRET_KEY")
+
+            assert self._manager(tmp_path).get_credentials() == (None, None)
+
+    def test_storing_again_after_clear_works(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+        salt = tmp_path / ".salt"
+        with patch("encode_connector.client.auth._get_machine_key", lambda: _get_machine_key(salt_path=salt)):
+            cm = self._manager(tmp_path)
+            cm.clear_credentials()
+
+            cm.store_credentials("NEW", "KEY")
+
+            assert cm.get_credentials() == ("NEW", "KEY")

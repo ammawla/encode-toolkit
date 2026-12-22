@@ -2,7 +2,8 @@
 
 Credentials are stored in the OS keyring (macOS Keychain, Linux Secret Service,
 Windows Credential Locker). Falls back to Fernet-encrypted file storage when
-keyring is unavailable.
+keyring is unavailable. Credentials from ENCODE_ACCESS_KEY/ENCODE_SECRET_KEY are
+kept in memory only and never stored.
 
 Credentials never appear in logs, error messages, or are sent anywhere
 except the ENCODE API over HTTPS.
@@ -57,10 +58,11 @@ def _get_machine_key(salt_path: Path | None = None) -> bytes:
 class CredentialManager:
     """Manages ENCODE API credentials with secure storage.
 
-    Storage priority:
-    1. OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker)
-    2. Fernet-encrypted file at ~/.encode_connector/credentials.enc
-    3. Environment variables (read-only, for initial setup)
+    Lookup priority:
+    1. Environment variables ENCODE_ACCESS_KEY/ENCODE_SECRET_KEY (read-only, never stored, so
+       the configuration that sets them stays their only source)
+    2. OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker)
+    3. Fernet-encrypted file at ~/.encode_connector/credentials.enc
     """
 
     SERVICE_NAME = "encode-connector"
@@ -71,6 +73,8 @@ class CredentialManager:
         self._access_key: str | None = None
         self._secret_key: str | None = None
         self._keyring_available: bool | None = None
+        # set by clear_credentials: the env vars must not re-supply what the user just removed
+        self._env_cleared = False
 
     def _check_keyring(self) -> bool:
         """Check if OS keyring is available."""
@@ -161,18 +165,23 @@ class CredentialManager:
             return False
 
     def _read_from_env(self) -> tuple[str | None, str | None]:
-        """Read credentials from environment variables."""
-        access_key = os.environ.get("ENCODE_ACCESS_KEY")
-        secret_key = os.environ.get("ENCODE_SECRET_KEY")
-        if access_key and secret_key:
-            return access_key, secret_key
-        return None, None
+        """Read credentials from environment variables.
+
+        The plugin passes its two credential options this way. An option left empty arrives as "",
+        and a client that does not fill plugin options passes the "${...}" placeholder itself;
+        neither is a key.
+        """
+        access_key = os.environ.get("ENCODE_ACCESS_KEY", "")
+        secret_key = os.environ.get("ENCODE_SECRET_KEY", "")
+        if not access_key or not secret_key or access_key.startswith("${") or secret_key.startswith("${"):
+            return None, None
+        return access_key, secret_key
 
     def get_credentials(self) -> tuple[str | None, str | None]:
         """Get ENCODE API credentials from the most secure available source.
 
-        Checks in order: cache -> keyring -> encrypted file -> env vars.
-        If found in env vars, migrates to keyring/encrypted file for future use.
+        Checks in order: cache -> env vars -> keyring -> encrypted file.
+        Env var credentials are cached in memory only, not written to the keyring or the file.
 
         Returns:
             Tuple of (access_key, secret_key), both None if no credentials found.
@@ -180,6 +189,14 @@ class CredentialManager:
         # Check cache first
         if self._access_key and self._secret_key:
             return self._access_key, self._secret_key
+
+        # Try env vars, unless the user cleared credentials
+        if not self._env_cleared:
+            access_key, secret_key = self._read_from_env()
+            if access_key and secret_key:
+                self._access_key = access_key
+                self._secret_key = secret_key
+                return access_key, secret_key
 
         # Try keyring
         access_key, secret_key = self._read_from_keyring()
@@ -195,15 +212,6 @@ class CredentialManager:
             self._secret_key = secret_key
             return access_key, secret_key
 
-        # Try env vars (and migrate to secure storage)
-        access_key, secret_key = self._read_from_env()
-        if access_key and secret_key:
-            self._access_key = access_key
-            self._secret_key = secret_key
-            # Migrate to secure storage
-            self.store_credentials(access_key, secret_key)
-            return access_key, secret_key
-
         return None, None
 
     def store_credentials(self, access_key: str, secret_key: str) -> str:
@@ -214,6 +222,7 @@ class CredentialManager:
         """
         self._access_key = access_key
         self._secret_key = secret_key
+        self._env_cleared = False
 
         if self._write_to_keyring(access_key, secret_key):
             return "OS keyring (macOS Keychain / Linux Secret Service / Windows Credential Locker)"
@@ -224,9 +233,14 @@ class CredentialManager:
         return "Memory only (credentials will not persist across sessions)"
 
     def clear_credentials(self) -> None:
-        """Remove all stored credentials."""
+        """Remove all stored credentials.
+
+        ENCODE_ACCESS_KEY/ENCODE_SECRET_KEY are ignored from then on in this process, so they do
+        not bring the credentials back; a new process reads them again.
+        """
         self._access_key = None
         self._secret_key = None
+        self._env_cleared = True
 
         # Clear keyring
         if self._check_keyring():

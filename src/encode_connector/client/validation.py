@@ -44,6 +44,9 @@ ALLOWED_REDIRECT_HOSTS = frozenset(
         "s3.amazonaws.com",
         "encode-public.s3.us-west-2.amazonaws.com",
         "encode-files.s3.us-west-2.amazonaws.com",
+        # revoked, in progress, replaced and deleted files: presigned URLs on the private bucket
+        "encode-private.s3.amazonaws.com",
+        "encode-private.s3.us-west-2.amazonaws.com",
     }
 )
 

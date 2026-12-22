@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import httpx
 import pytest
 
+from encode_connector.client.constants import MAX_EXPERIMENTS_SCANNED, MAX_RESULT_WINDOW
 from encode_connector.client.encode_client import (
     MAX_RETRIES,
     RETRYABLE_STATUS_CODES,
@@ -78,7 +79,7 @@ SAMPLE_FILE_API = {
     "accession": "ENCFF001AAA",
     "file_format": "bed",
     "file_type": "bed narrowPeak",
-    "output_type": "IDR thresholded peaks",
+    "output_type": "replicated peaks",
     "output_category": "annotation",
     "file_size": 1024000,
     "assembly": "GRCh38",
@@ -177,13 +178,19 @@ class TestLimitClamping:
             await client.search_files(limit=99999)
             assert captured["limit"] <= 1000
 
-    async def test_list_files_passes_an_offset_to_the_api(self):
+    async def test_list_files_skips_an_offset_without_sending_from(self):
+        # ENCODE answers 403 to any search that carries "from"
         client = EncodeClient()
-        client._request = AsyncMock(return_value={"@graph": []})
+        files = [{**SAMPLE_FILE_API, "accession": f"ENCFF{n:03d}AAA"} for n in range(5)]
+        client._request = AsyncMock(return_value={"@graph": files, "total": 5})
 
-        await client.list_files("ENCSR133RZO", offset=200)
+        result = await client.list_files("ENCSR133RZO", limit=2, offset=3)
 
-        assert client._request.call_args.args[1]["from"] == 200
+        params = client._request.call_args.args[1]
+        assert "from" not in params
+        assert params["limit"] == 5
+        assert [f.accession for f in result["results"]] == ["ENCFF003AAA", "ENCFF004AAA"]
+        assert result["total"] == 5
 
     async def test_list_files_clamps_limit(self):
         async with EncodeClient() as client:
@@ -565,18 +572,48 @@ class TestSearchExperiments:
         assert captured.get("target.label") == "H3K27me3"
 
     async def test_with_offset(self):
-        """Offset > 0 adds 'from' parameter."""
+        """Offset > 0 reads offset + limit hits and drops the first offset; ENCODE rejects 'from'."""
         client = EncodeClient()
         captured = {}
+        hits = [{**SAMPLE_EXPERIMENT_API, "accession": f"ENCSR{n:03d}AAA"} for n in range(30)]
 
         async def mock_request(path, params=None):
             captured.update(params or {})
-            return {"@graph": [], "total": 50}
+            return {"@graph": hits[: params["limit"]], "total": 50}
 
         client._request = mock_request
-        result = await client.search_experiments(offset=25)
-        assert captured.get("from") == 25
+        result = await client.search_experiments(limit=5, offset=25)
+        assert "from" not in captured
+        assert captured["limit"] == 30
+        assert [e.accession for e in result["results"]] == [f"ENCSR{n:03d}AAA" for n in range(25, 30)]
         assert result["offset"] == 25
+        assert result["total"] == 50
+
+    async def test_an_offset_past_the_result_window_is_refused(self):
+        client = EncodeClient()
+        client._request = AsyncMock()
+
+        with pytest.raises(ValueError, match="narrow"):
+            await client.search_experiments(limit=25, offset=MAX_RESULT_WINDOW)
+        client._request.assert_not_called()
+
+    async def test_a_page_that_crosses_the_result_window_is_cut_at_the_window(self):
+        client = EncodeClient()
+        client._request = AsyncMock(return_value={"@graph": [], "total": 5000})
+
+        await client.search_experiments(limit=100, offset=MAX_RESULT_WINDOW - 10)
+
+        assert client._request.call_args.args[1]["limit"] == MAX_RESULT_WINDOW
+
+    async def test_genetic_modification_filters_on_the_method(self):
+        # "CRISPR" and "RNAi" are values of applied_modifications.method, not .category
+        client = EncodeClient()
+        client._request = AsyncMock(return_value={"@graph": [], "total": 0})
+
+        await client.search_experiments(genetic_modification="CRISPR")
+
+        params = client._request.call_args.args[1]
+        assert params["replicates.library.biosample.applied_modifications.method"] == "CRISPR"
 
     async def test_offset_zero_no_from(self):
         """Offset == 0 does not add 'from' parameter."""
@@ -826,9 +863,27 @@ class TestListFiles:
 
         client._request = mock_request
         result = await client.list_files("ENCSR000AAA")
-        assert len(result) == 1
-        assert result[0].accession == "ENCFF001AAA"
+        assert len(result["results"]) == 1
+        assert result["results"][0].accession == "ENCFF001AAA"
+        assert result["total"] == 1
         assert captured["dataset"] == "/experiments/ENCSR000AAA/"
+
+    async def test_no_limit_asks_for_every_file(self):
+        client = EncodeClient()
+        client._request = AsyncMock(return_value={"@graph": [SAMPLE_FILE_API], "total": 1})
+
+        await client.list_files("ENCSR000AAA", limit=None)
+
+        assert client._request.call_args.args[1]["limit"] == "all"
+
+    async def test_the_total_reports_files_beyond_the_limit(self):
+        client = EncodeClient()
+        client._request = AsyncMock(return_value={"@graph": [SAMPLE_FILE_API], "total": 498})
+
+        result = await client.list_files("ENCSR471ZWB", limit=1)
+
+        assert result["total"] == 498
+        assert len(result["results"]) == 1
 
     async def test_with_file_format_filter(self):
         """file_format filter is applied."""
@@ -970,18 +1025,29 @@ class TestSearchFiles:
         assert captured.get("file_format") == "bed"
 
     async def test_with_offset(self):
-        """Offset > 0 adds 'from' param."""
+        """Offset > 0 reads offset + limit hits and drops the first offset; ENCODE rejects 'from'."""
         client = EncodeClient()
         captured = {}
+        hits = [{**SAMPLE_FILE_API, "accession": f"ENCFF{n:03d}AAA"} for n in range(60)]
 
         async def mock_request(path, params=None):
             captured.update(params or {})
-            return {"@graph": [], "total": 0}
+            return {"@graph": hits[: params["limit"]], "total": 60}
 
         client._request = mock_request
-        result = await client.search_files(offset=50)
-        assert captured.get("from") == 50
+        result = await client.search_files(limit=5, offset=50)
+        assert "from" not in captured
+        assert captured["limit"] == 55
+        assert [f.accession for f in result["results"]] == [f"ENCFF{n:03d}AAA" for n in range(50, 55)]
         assert result["offset"] == 50
+
+    async def test_an_offset_past_the_result_window_is_refused(self):
+        client = EncodeClient()
+        client._request = AsyncMock()
+
+        with pytest.raises(ValueError, match="narrow"):
+            await client.search_files(file_format="bed", offset=MAX_RESULT_WINDOW)
+        client._request.assert_not_called()
 
     async def test_with_search_term(self):
         """search_term appended when organism is absent."""
@@ -1046,7 +1112,7 @@ class TestSearchFiles:
             call_log.append(f"list_files:{experiment_accession}")
             from encode_connector.client.models import FileSummary
 
-            return [FileSummary.from_api(SAMPLE_FILE_API)]
+            return {"results": [FileSummary.from_api(SAMPLE_FILE_API)], "total": 1}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
@@ -1059,7 +1125,37 @@ class TestSearchFiles:
         assert "search_experiments" in call_log
         assert any("list_files" in c for c in call_log)
         assert len(result["results"]) == 1
-        assert "total_note" in result
+        # every matching experiment was read, so the count is exact and carries no lower-bound note
+        assert result["total"] == 1
+        assert "total_note" not in result
+
+    async def test_with_organism_a_walk_that_stops_early_reports_a_lower_bound(self):
+        """Stopping once a page plus one file is collected leaves later experiments unread."""
+        client = EncodeClient()
+        listed = []
+
+        async def mock_search_experiments(**kwargs):
+            summaries = []
+            for index in range(3):
+                summary = MagicMock()
+                summary.accession = f"ENCSR00000{index}"
+                summaries.append(summary)
+            return {"results": summaries, "total": 3}
+
+        async def mock_list_files(experiment_accession, **kwargs):
+            from encode_connector.client.models import FileSummary
+
+            listed.append(experiment_accession)
+            return {"results": [FileSummary.from_api(SAMPLE_FILE_API)], "total": 1}
+
+        client.search_experiments = mock_search_experiments
+        client.list_files = mock_list_files
+
+        result = await client.search_files(organism="Homo sapiens", limit=1)
+
+        assert listed == ["ENCSR000000", "ENCSR000001"]
+        assert result["total_note"].startswith("Lower bound")
+        assert "stopped after" not in result["total_note"]
 
     async def test_with_organism_no_experiments_found(self):
         """Two-step search returns empty when no experiments match."""
@@ -1098,7 +1194,7 @@ class TestSearchFiles:
                 data = SAMPLE_FILE_API.copy()
                 data["accession"] = f"ENCFF{experiment_accession[-3:]}{i:03d}"
                 files.append(FileSummary.from_api(data))
-            return files
+            return {"results": files, "total": len(files)}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
@@ -1509,10 +1605,11 @@ class TestSearchFilesByOrganismPaginates:
             return {"results": summaries, "total": len(summaries)}
 
         async def mock_list_files(experiment_accession, **kwargs):
-            return [
+            files = [
                 FileSummary.from_api({**SAMPLE_FILE_API, "accession": f"{experiment_accession}-F{n}"})
                 for n in range(per_experiment)
             ]
+            return {"results": files, "total": len(files)}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
@@ -1536,19 +1633,31 @@ class TestSearchFilesByOrganismPaginates:
 
         assert result["total"] > result["offset"] + result["limit"]
 
-    async def test_files_of_experiments_beyond_the_first_page_are_found(self):
-        # Only the third experiment has matching files, and it is on the second page of the
-        # experiment search. Stopping after one page returned an empty result with total 0.
+    async def test_experiments_are_read_in_one_request_without_an_offset(self):
+        # ENCODE answers 403 to a search that carries "from", so the walk cannot page
+        client = EncodeClient()
+        calls = []
+
+        async def mock_search_experiments(**kwargs):
+            calls.append(kwargs)
+            return {"results": [], "total": 0}
+
+        client.search_experiments = mock_search_experiments
+
+        await client.search_files(organism="Mus musculus", file_format="bed")
+
+        assert len(calls) == 1
+        assert calls[0]["limit"] == MAX_EXPERIMENTS_SCANNED
+        assert calls[0].get("offset", 0) == 0
+
+    async def test_files_of_later_experiments_are_found(self):
         from encode_connector.client.models import FileSummary
 
         client = EncodeClient()
-        pages = {0: ["ENCSR000AAA", "ENCSR001AAA"], 2: ["ENCSR002AAA"]}
-        requested_offsets = []
 
         async def mock_search_experiments(**kwargs):
-            requested_offsets.append(kwargs.get("offset", 0))
             summaries = []
-            for accession in pages.get(kwargs.get("offset", 0), []):
+            for accession in ["ENCSR000AAA", "ENCSR001AAA", "ENCSR002AAA"]:
                 summary = MagicMock()
                 summary.accession = accession
                 summaries.append(summary)
@@ -1556,8 +1665,8 @@ class TestSearchFilesByOrganismPaginates:
 
         async def mock_list_files(experiment_accession, **kwargs):
             if experiment_accession != "ENCSR002AAA":
-                return []
-            return [FileSummary.from_api({**SAMPLE_FILE_API, "accession": "ENCFF002AAA"})]
+                return {"results": [], "total": 0}
+            return {"results": [FileSummary.from_api({**SAMPLE_FILE_API, "accession": "ENCFF002AAA"})], "total": 1}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
@@ -1565,41 +1674,59 @@ class TestSearchFilesByOrganismPaginates:
         result = await client.search_files(organism="Mus musculus", limit=25)
 
         assert [f.accession for f in result["results"]] == ["ENCFF002AAA"]
-        assert requested_offsets == [0, 2]
 
-    async def test_an_experiment_with_more_files_than_one_request_returns_is_read_completely(self):
-        # list_files returns at most one page per request. Files past the first page of an
-        # experiment were skipped, so deeper offsets showed files of the next experiment instead.
-        from encode_connector.client.constants import FILES_PAGE_SIZE
+    async def test_every_file_of_an_experiment_is_asked_for_in_one_request(self):
         from encode_connector.client.models import FileSummary
 
         client = EncodeClient()
-        big = [f"BIG-{n}" for n in range(FILES_PAGE_SIZE + 5)]
+        big = [f"BIG-{n}" for n in range(205)]
+        limits = []
 
         async def mock_search_experiments(**kwargs):
             summaries = []
-            for accession in ["ENCSR000AAA", "ENCSR001AAA"] if kwargs.get("offset", 0) == 0 else []:
+            for accession in ["ENCSR000AAA", "ENCSR001AAA"]:
                 summary = MagicMock()
                 summary.accession = accession
                 summaries.append(summary)
             return {"results": summaries, "total": 2}
 
         async def mock_list_files(experiment_accession, limit=200, offset=0, **kwargs):
+            limits.append((limit, offset))
             names = big if experiment_accession == "ENCSR000AAA" else ["SMALL-0"]
-            return [
-                FileSummary.from_api({**SAMPLE_FILE_API, "accession": name}) for name in names[offset : offset + limit]
-            ]
+            files = [FileSummary.from_api({**SAMPLE_FILE_API, "accession": name}) for name in names]
+            return {"results": files, "total": len(files)}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
 
-        result = await client.search_files(organism="Mus musculus", limit=10, offset=FILES_PAGE_SIZE)
+        result = await client.search_files(organism="Mus musculus", limit=10, offset=200)
 
-        assert [f.accession for f in result["results"]] == [*big[FILES_PAGE_SIZE:], "SMALL-0"]
+        assert [f.accession for f in result["results"]] == [*big[200:], "SMALL-0"]
+        assert limits == [(None, 0), (None, 0)]
+
+    async def test_the_file_status_does_not_filter_the_experiments(self):
+        # status is a file status: archived files sit inside released experiments
+        client = EncodeClient()
+        seen = {}
+
+        async def mock_search_experiments(**kwargs):
+            seen["experiment_status"] = kwargs.get("status")
+            summary = MagicMock()
+            summary.accession = "ENCSR000AAA"
+            return {"results": [summary], "total": 1}
+
+        async def mock_list_files(experiment_accession, **kwargs):
+            seen["file_status"] = kwargs.get("status")
+            return {"results": [], "total": 0}
+
+        client.search_experiments = mock_search_experiments
+        client.list_files = mock_list_files
+
+        await client.search_files(organism="Homo sapiens", status="archived")
+
+        assert seen == {"experiment_status": "released", "file_status": "archived"}
 
     async def test_the_walk_over_experiments_is_bounded(self):
-        from encode_connector.client.constants import MAX_EXPERIMENTS_SCANNED
-
         client = EncodeClient()
         listed = []
 
@@ -1607,13 +1734,13 @@ class TestSearchFilesByOrganismPaginates:
             summaries = []
             for index in range(kwargs["limit"]):
                 summary = MagicMock()
-                summary.accession = f"ENCSR{kwargs['offset'] + index:06d}"
+                summary.accession = f"ENCSR{index:06d}"
                 summaries.append(summary)
             return {"results": summaries, "total": 50_000}
 
         async def mock_list_files(experiment_accession, **kwargs):
             listed.append(experiment_accession)
-            return []
+            return {"results": [], "total": 0}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
@@ -1626,21 +1753,18 @@ class TestSearchFilesByOrganismPaginates:
 
     async def test_reading_every_experiment_is_not_reported_as_stopping_early(self):
         # exactly as many experiments as the bound: all of them were read, nothing was cut off
-        from encode_connector.client.constants import MAX_EXPERIMENTS_SCANNED
-
         client = EncodeClient()
 
         async def mock_search_experiments(**kwargs):
-            remaining = max(0, MAX_EXPERIMENTS_SCANNED - kwargs["offset"])
             summaries = []
-            for index in range(min(kwargs["limit"], remaining)):
+            for index in range(MAX_EXPERIMENTS_SCANNED):
                 summary = MagicMock()
-                summary.accession = f"ENCSR{kwargs['offset'] + index:06d}"
+                summary.accession = f"ENCSR{index:06d}"
                 summaries.append(summary)
             return {"results": summaries, "total": MAX_EXPERIMENTS_SCANNED}
 
         async def mock_list_files(experiment_accession, **kwargs):
-            return []
+            return {"results": [], "total": 0}
 
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
@@ -1648,7 +1772,7 @@ class TestSearchFilesByOrganismPaginates:
         result = await client.search_files(organism="Mus musculus", file_format="hic")
 
         assert result["results"] == []
-        assert "stopped after" not in result["total_note"]
+        assert "total_note" not in result
 
     async def test_a_negative_offset_is_zero_with_an_organism_and_no_experiments(self):
         client = EncodeClient()
@@ -1671,3 +1795,73 @@ class TestSearchFilesByOrganismPaginates:
 
         assert result["offset"] == 0
         assert "from" not in client._request.call_args.args[1]
+
+
+class TestEmptySearchesAnswer404:
+    """ENCODE answers a search with no hits with HTTP 404 and a normal JSON body."""
+
+    NO_RESULTS = {"@graph": [], "total": 0, "notification": "No results found", "facets": []}
+
+    @staticmethod
+    def _response(status: int, body: dict, path: str) -> httpx.Response:
+        return httpx.Response(status, json=body, request=httpx.Request("GET", f"https://www.encodeproject.org{path}"))
+
+    async def test_an_empty_experiment_search_returns_no_results(self):
+        client = EncodeClient()
+        _inject_mock_client(client, _mock_http_client(return_value=self._response(404, self.NO_RESULTS, "/search/")))
+
+        result = await client.search_experiments(target="NOPE")
+
+        assert result["results"] == [] and result["total"] == 0
+
+    async def test_empty_facets_return_no_facets(self):
+        client = EncodeClient()
+        _inject_mock_client(client, _mock_http_client(return_value=self._response(404, self.NO_RESULTS, "/search/")))
+
+        assert await client.search_facets(**{"biosample_ontology.organ_slims": "nonexistent organ"}) == {}
+
+    async def test_a_missing_object_still_raises(self):
+        client = EncodeClient()
+        _inject_mock_client(
+            client, _mock_http_client(return_value=self._response(404, {"@graph": []}, "/files/ENCFF000AAA/"))
+        )
+
+        with pytest.raises(httpx.HTTPStatusError):
+            await client.get_file_info("ENCFF000AAA")
+
+    async def test_a_404_search_page_that_is_not_json_still_raises(self):
+        client = EncodeClient()
+        response = httpx.Response(
+            404, text="<html>gone</html>", request=httpx.Request("GET", "https://www.encodeproject.org/search/")
+        )
+        _inject_mock_client(client, _mock_http_client(return_value=response))
+
+        with pytest.raises(httpx.HTTPStatusError):
+            await client.search_experiments()
+
+    async def test_an_experiment_without_matching_files_does_not_stop_the_organism_walk(self):
+        # the file search of the first experiment matches nothing (404); the second one matches
+        client = EncodeClient()
+        experiments = [
+            {**SAMPLE_EXPERIMENT_API, "accession": "ENCSR000AAA"},
+            {**SAMPLE_EXPERIMENT_API, "accession": "ENCSR000BBB"},
+        ]
+        requests = []
+
+        async def mock_get(path, params=None):
+            requests.append(dict(params))
+            if params["type"] == "Experiment":
+                return self._response(200, {"@graph": experiments, "total": 2}, path)
+            if params["dataset"] == "/experiments/ENCSR000AAA/":
+                return self._response(404, self.NO_RESULTS, path)
+            return self._response(200, {"@graph": [{**SAMPLE_FILE_API, "accession": "ENCFF000BBB"}], "total": 1}, path)
+
+        mock_http = _mock_http_client()
+        mock_http.get = mock_get
+        _inject_mock_client(client, mock_http)
+        client._rate_limit = 10_000
+
+        result = await client.search_files(organism="Homo sapiens", output_type="replicated peaks", status="released")
+
+        assert [f.accession for f in result["results"]] == ["ENCFF000BBB"]
+        assert not any("from" in params for params in requests)

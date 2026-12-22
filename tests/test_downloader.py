@@ -39,7 +39,7 @@ def sample_file():
     return FileSummary(
         accession="ENCFF635JIA",
         file_format="bed",
-        output_type="IDR thresholded peaks",
+        output_type="pseudoreplicated peaks",
         file_size=1024,
         download_url="https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
         experiment_accession="ENCSR133RZO",
@@ -200,6 +200,39 @@ class TestResolvePath:
         path = downloader._resolve_path(tmp_path, f, "flat")
         assert "?" not in path.name
         assert path.name == "ENCFF001AAA.bed.gz"
+
+
+class TestDownloadBase:
+    """Where a download directory named by the user ends up on disk."""
+
+    def test_home_shorthand_is_expanded(self, downloader, sample_file, tmp_path, monkeypatch):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        path = downloader._resolve_path("~/encode", sample_file, "flat")
+        assert path.parent == (tmp_path / "encode").resolve()
+
+    def test_relative_path_starts_at_the_project_directory(self, downloader, sample_file, tmp_path, monkeypatch):
+        """The plugin starts the server in its own install folder; "data/encode" means the user's project."""
+        project = tmp_path / "project"
+        install_folder = tmp_path / "plugin-install"
+        project.mkdir()
+        install_folder.mkdir()
+        monkeypatch.chdir(install_folder)
+        monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+        path = downloader._resolve_path("data/encode", sample_file, "flat")
+        assert path.parent == (project / "data" / "encode").resolve()
+
+    def test_relative_path_starts_at_the_working_directory_without_a_project(
+        self, downloader, sample_file, tmp_path, monkeypatch
+    ):
+        monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+        monkeypatch.chdir(tmp_path)
+        path = downloader._resolve_path("data/encode", sample_file, "flat")
+        assert path.parent == (tmp_path / "data" / "encode").resolve()
+
+    def test_absolute_path_ignores_the_project_directory(self, downloader, sample_file, tmp_path, monkeypatch):
+        monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path / "project"))
+        path = downloader._resolve_path(tmp_path / "elsewhere", sample_file, "flat")
+        assert path.parent == (tmp_path / "elsewhere").resolve()
 
 
 # ---------------------------------------------------------------------------
@@ -902,3 +935,72 @@ class _AsyncCtx:
 def _identity(value):
     """Identity function used as a wraps target for validation patches."""
     return value
+
+
+# ---------------------------------------------------------------------------
+# A file already at the target path survives a failed download
+# ---------------------------------------------------------------------------
+
+
+class TestExistingFileSurvivesAFailedDownload:
+    OLD = b"an earlier download"
+
+    @pytest.fixture
+    def existing(self, downloader, sample_file, tmp_path) -> Path:
+        path = downloader._resolve_path(tmp_path, sample_file, "flat")
+        path.write_bytes(self.OLD)
+        return path
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            httpx.HTTPStatusError("gone", request=MagicMock(), response=MagicMock(status_code=404, reason_phrase="")),
+            httpx.TimeoutException("timed out"),
+            RuntimeError("disk full"),
+        ],
+        ids=["http-error", "timeout", "other-error"],
+    )
+    async def test_a_failed_download_leaves_the_file_and_no_partial_copy(
+        self, downloader, sample_file, tmp_path, existing, error
+    ):
+        def fail(url, path):
+            path.write_bytes(b"half")
+            raise error
+
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = fail
+            result = await downloader.download_file(sample_file, tmp_path)
+
+        assert not result.success
+        assert existing.read_bytes() == self.OLD
+        assert sorted(p.name for p in tmp_path.iterdir()) == [existing.name]
+
+    async def test_an_md5_mismatch_leaves_the_file(self, downloader, sample_file, tmp_path, existing):
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = lambda url, path: path.write_bytes(b"corrupt")
+            result = await downloader.download_file(sample_file, tmp_path, verify_md5=True)
+
+        assert "MD5 mismatch" in result.error
+        assert existing.read_bytes() == self.OLD
+        assert sorted(p.name for p in tmp_path.iterdir()) == [existing.name]
+
+    async def test_a_cancelled_download_leaves_the_file(self, downloader, sample_file, tmp_path, existing):
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = asyncio.CancelledError()
+            with pytest.raises(asyncio.CancelledError):
+                await downloader.download_file(sample_file, tmp_path)
+
+        assert existing.read_bytes() == self.OLD
+
+    async def test_a_verified_download_replaces_the_file(self, downloader, sample_file, tmp_path, existing):
+        new = b"the current file"
+        sample_file.md5sum = hashlib.md5(new).hexdigest()
+
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = lambda url, path: path.write_bytes(new)
+            result = await downloader.download_file(sample_file, tmp_path, verify_md5=True)
+
+        assert result.success and result.md5_verified
+        assert existing.read_bytes() == new
+        assert result.file_size == len(new)
+        assert sorted(p.name for p in tmp_path.iterdir()) == [existing.name]

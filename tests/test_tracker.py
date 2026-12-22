@@ -880,22 +880,6 @@ class TestParseEncodePublications:
         pubs = parse_encode_publications(refs)
         assert pubs[0]["authors"] == "12345"
 
-    def test_parse_authors_list_limited_to_10(self):
-        """Cover line 1083: authors list is truncated to first 10."""
-        many_authors = [f"Author{i}" for i in range(20)]
-        refs = [{"title": "Paper", "authors": many_authors}]
-        pubs = parse_encode_publications(refs)
-        author_count = len(pubs[0]["authors"].split(", "))
-        assert author_count == 10
-
-    def test_parse_authors_string_limited_to_10(self):
-        """Cover line 1083: authors string is truncated to first 10."""
-        many_authors = ", ".join(f"Author{i}" for i in range(20))
-        refs = [{"title": "Paper", "authors": many_authors}]
-        pubs = parse_encode_publications(refs)
-        author_count = len(pubs[0]["authors"].split(", "))
-        assert author_count == 10
-
     def test_parse_no_date_published(self):
         """Verify year is empty when date_published is missing."""
         refs = [{"title": "Paper", "authors": "Smith J"}]
@@ -1132,6 +1116,18 @@ class TestSummarizeCollection:
         assert "Bernstein" in summary["by_lab"]
         assert "Snyder" in summary["by_lab"]
 
+    def test_one_tissue_is_one_organ_group_whatever_order_the_portal_lists_its_organs_in(
+        self, tracker, sample_experiment, sample_experiment2
+    ):
+        orders = ["pancreas, endocrine gland, exocrine gland", "endocrine gland, pancreas, exocrine gland"]
+        tracker.track_experiment({**sample_experiment, "organ": orders[0]})
+        tracker.track_experiment({**sample_experiment2, "organ": orders[1]})
+
+        by_organ = tracker.summarize_collection()["by_organ"]
+
+        assert list(by_organ.values()) == [2]
+        assert set(by_organ) <= set(orders)
+
 
 class TestStatsIncludesReferences:
     def test_stats_has_external_references(self, tracker, sample_experiment):
@@ -1214,14 +1210,14 @@ class TestParseEncodePipelines:
                 "title": "ChIP-seq pipeline",
                 "pipeline_version": "2.0",
                 "status": "released",
-                "pipeline_run_software": [
-                    {"name": "bowtie2", "version": "2.4"},
-                ],
+                "pipelines": ["/pipelines/ENCPL000AAA/"],
             }
         ]
         pipelines = parse_encode_pipelines(analyses)
         assert len(pipelines) == 1
         assert pipelines[0]["title"] == "ChIP-seq pipeline"
+        # the pipeline object was not resolved, so its software is unknown
+        assert pipelines[0]["software"] == []
 
     def test_parse_skips_non_dicts(self):
         analyses = ["/analyses/123/", {"title": "Real Analysis"}]
@@ -1234,14 +1230,186 @@ class TestParseEncodePipelines:
         pipelines = parse_encode_pipelines(analyses)
         assert pipelines[0]["title"] == "Fallback Title"
 
-    def test_parse_software_skips_non_dicts(self):
-        """Cover software parsing skipping non-dict entries."""
+    @staticmethod
+    def _file(*software: tuple[str, str]) -> dict:
+        """A File search hit with field=analysis_step_version.software_versions.*."""
+        versions = [{"software": {"title": name}, "version": version} for name, version in software]
+        return {"@id": "/files/ENCFF000AAA/", "analysis_step_version": {"software_versions": versions}}
+
+    def test_software_comes_from_the_step_versions_of_the_analysis_files(self):
+        # ENCSR133RZO (Histone ChIP-seq): the analysis names TF and histone pipelines whose current
+        # steps use BWA, but its files were made by chip-seq-alignment-step-v-2-0, which ran Bowtie 2
         analyses = [
             {
-                "title": "Pipeline",
-                "pipeline_run_software": ["/software/123/", {"name": "bwa", "version": "0.7"}],
+                "@id": "/analyses/ENCAN704YGS/",
+                "title": "ENCODE4 v1.8.0 GRCh38",
+                "pipelines": ["/pipelines/ENCPL367MAS/", "/pipelines/ENCPL612HIG/"],
             }
         ]
+        files = [
+            self._file(("Bowtie 2", "2.3.4.3"), ("Samtools", "1.9"), ("Sambamba", "0.6.6")),
+            self._file(("Bowtie 2", "2.3.4.3"), ("Samtools", "1.9"), ("Sambamba", "0.6.6")),
+            self._file(("MACS", "2.2.4"), ("BEDTools", "2.29.0")),
+            self._file(("overlap_peaks.py", "ATAC v1.6.1")),
+        ]
+
+        pipelines = parse_encode_pipelines(analyses, {"/analyses/ENCAN704YGS/": files})
+
+        assert pipelines[0]["software"] == [
+            {"name": "Bowtie 2", "version": "2.3.4.3"},
+            {"name": "Samtools", "version": "1.9"},
+            {"name": "Sambamba", "version": "0.6.6"},
+            {"name": "MACS", "version": "2.2.4"},
+            {"name": "BEDTools", "version": "2.29.0"},
+            {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"},
+        ]
+
+    def test_each_analysis_gets_the_software_of_its_own_files(self):
+        analyses = [{"@id": "/analyses/ENCAN000AAA/"}, {"@id": "/analyses/ENCAN000BBB/"}]
+        files_by_analysis = {
+            "/analyses/ENCAN000AAA/": [self._file(("BWA", "0.7.17"))],
+            "/analyses/ENCAN000BBB/": [self._file(("Bowtie 2", "2.3.4.3"))],
+        }
+
+        pipelines = parse_encode_pipelines(analyses, files_by_analysis)
+
+        assert [p["software"] for p in pipelines] == [
+            [{"name": "BWA", "version": "0.7.17"}],
+            [{"name": "Bowtie 2", "version": "2.3.4.3"}],
+        ]
+
+    def test_embedded_files_are_used_when_no_search_result_is_given(self):
+        analyses = [{"title": "A", "files": ["/files/ENCFF000AAA/", self._file(("MACS", "2.2.4"))]}]
+
         pipelines = parse_encode_pipelines(analyses)
-        assert len(pipelines[0]["software"]) == 1
-        assert pipelines[0]["software"][0]["name"] == "bwa"
+
+        assert pipelines[0]["software"] == [{"name": "MACS", "version": "2.2.4"}]
+
+    def test_parse_software_skips_entries_that_are_not_objects(self):
+        files = [
+            "/files/ENCFF000AAA/",
+            {"analysis_step_version": None},
+            {"analysis_step_version": "/analysis-step-versions/y/"},
+            {"analysis_step_version": {"software_versions": ["/software-versions/z/", {"software": "/software/bwa/"}]}},
+            self._file(("BWA", "0.7.17")),
+        ]
+        analyses = [{"@id": "/analyses/ENCAN000AAA/", "title": "Pipeline"}]
+
+        pipelines = parse_encode_pipelines(analyses, {"/analyses/ENCAN000AAA/": files})
+
+        assert pipelines[0]["software"] == [{"name": "BWA", "version": "0.7.17"}]
+
+
+class TestCompatibilityOfOrgans:
+    def test_the_same_organ_slims_in_another_order_are_the_same_organ(self, tracker, sample_experiment):
+        # the portal lists the organ slims of one biosample term in different orders per experiment
+        first = {**sample_experiment, "accession": "ENCSR779ISJ", "organ": "exocrine gland, endocrine gland, liver"}
+        second = {**sample_experiment, "accession": "ENCSR516CPW", "organ": "liver, endocrine gland, exocrine gland"}
+        tracker.track_experiment(first)
+        tracker.track_experiment(second)
+
+        result = tracker.analyze_compatibility("ENCSR779ISJ", "ENCSR516CPW")
+
+        assert "Same organ: endocrine gland, exocrine gland, liver" in result["compatible_aspects"]
+        assert not any("organ" in w.lower() for w in result["warnings"])
+
+    def test_different_organs_are_named_in_a_stable_order(self, tracker, sample_experiment):
+        first = {**sample_experiment, "accession": "ENCSR779ISJ", "organ": "liver, endocrine gland"}
+        second = {**sample_experiment, "accession": "ENCSR516CPW", "organ": "pancreas, endocrine gland"}
+        tracker.track_experiment(first)
+        tracker.track_experiment(second)
+
+        result = tracker.analyze_compatibility("ENCSR779ISJ", "ENCSR516CPW")
+
+        assert "Different organs/tissues: endocrine gland, liver vs endocrine gland, pancreas." in result["warnings"]
+
+
+class TestCitationAuthorsEndingInAnd:
+    AUTHORS = "A. One, B. Two, and C. Three"
+
+    def _store(self, tracker, sample_experiment):
+        tracker.track_experiment(sample_experiment)
+        tracker.store_publications("ENCSR133RZO", [{"pmid": "35045337", "title": "T", "authors": self.AUTHORS}])
+
+    def test_bibtex_has_no_empty_author(self, tracker, sample_experiment):
+        self._store(tracker, sample_experiment)
+
+        bibtex = tracker.export_citations_bibtex(["ENCSR133RZO"])
+
+        assert "author = {A. One and B. Two and C. Three}," in bibtex
+
+    def test_ris_has_one_line_per_author_without_and(self, tracker, sample_experiment):
+        self._store(tracker, sample_experiment)
+
+        ris = tracker.export_citations_ris(["ENCSR133RZO"])
+
+        assert [line for line in ris.splitlines() if line.startswith("AU  - ")] == [
+            "AU  - A. One",
+            "AU  - B. Two",
+            "AU  - C. Three",
+        ]
+
+
+class TestLinkReferenceLeavesNoOpenTransaction:
+    def test_a_duplicate_link_does_not_break_the_next_write(self, tracker, sample_experiment):
+        tracker.track_experiment(sample_experiment)
+        tracker.link_reference("ENCSR133RZO", "geo_accession", "GSE187091")
+
+        again = tracker.link_reference("ENCSR133RZO", "geo_accession", "GSE187091")
+
+        assert again["action"] == "already_linked"
+        assert not tracker._get_conn().in_transaction
+        pipelines = [{"title": "P", "version": "1", "software": [], "status": "released"}]
+        assert tracker.store_pipeline_info("ENCSR133RZO", pipelines) == 1
+        assert tracker.remove_tracked_experiment("ENCSR133RZO") is True
+
+
+class TestProvenanceOfARecreatedFile:
+    def test_the_latest_record_of_a_path_is_returned(self, tracker):
+        tracker.log_derived_file("/data/peaks.bed", ["ENCSR133RZO"], parameters="-q 0.05")
+        tracker.log_derived_file("/data/peaks.bed", ["ENCSR133RZO"], parameters="-q 0.01")
+
+        assert tracker.get_provenance_chain("/data/peaks.bed")["parameters"] == "-q 0.01"
+
+
+class TestCitationsKeepEveryAuthor:
+    def test_all_authors_of_a_consortium_paper_are_kept(self):
+        names = [f"Author{n}" for n in range(58)]
+
+        from_string = parse_encode_publications([{"authors": ", ".join(names)}])
+        from_list = parse_encode_publications([{"authors": names}])
+
+        assert from_string[0]["authors"].split(", ") == names
+        assert from_list[0]["authors"].split(", ") == names
+
+
+class TestCitationsOfAPaperSharedByExperiments:
+    @staticmethod
+    def _two_experiments_one_paper(tracker, sample_experiment):
+        tracker.track_experiment(sample_experiment)
+        tracker.track_experiment({**sample_experiment, "accession": "ENCSR000AKS"})
+        paper = {"pmid": "32728249", "title": "Expanded encyclopaedias", "authors": "ENCODE Consortium"}
+        tracker.store_publications("ENCSR133RZO", [paper])
+        tracker.store_publications("ENCSR000AKS", [paper])
+
+    def test_bibtex_has_one_entry_per_paper(self, tracker, sample_experiment):
+        self._two_experiments_one_paper(tracker, sample_experiment)
+
+        bibtex = tracker.export_citations_bibtex()
+
+        assert bibtex.count("@article{32728249,") == 1
+        assert "note = {ENCODE experiments: ENCSR000AKS, ENCSR133RZO}" in bibtex
+
+    def test_ris_has_one_record_per_paper(self, tracker, sample_experiment):
+        self._two_experiments_one_paper(tracker, sample_experiment)
+
+        ris = tracker.export_citations_ris()
+
+        assert ris.count("TY  - JOUR") == 1
+        assert "N1  - ENCODE experiments: ENCSR000AKS, ENCSR133RZO" in ris
+
+    def test_papers_without_identifiers_stay_separate(self, tracker, sample_experiment):
+        tracker.track_experiment(sample_experiment)
+        tracker.store_publications("ENCSR133RZO", [{"title": "First"}, {"title": "Second"}])
+
+        assert tracker.export_citations_bibtex().count("@article") == 2

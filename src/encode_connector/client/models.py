@@ -2,7 +2,46 @@
 
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, Field
+
+# the accession of a dataset (experiment, series, annotation, ...): ENCSR, three digits, three letters
+DATASET_ACCESSION_RE = re.compile(r"^ENCSR\d{3}[A-Z]{3}$")
+
+
+def _text(value: object) -> str:
+    """A text field as a string. Series and their files carry some of them as lists; join those."""
+    if isinstance(value, list):
+        return ", ".join(str(v) for v in value if v)
+    return "" if value is None else str(value)
+
+
+def _target_label(target: object) -> str:
+    """Label of a target: an embedded object, a path such as /targets/H3K4me3-human/, or a list of either."""
+    if isinstance(target, list):
+        return ", ".join(label for t in target if (label := _target_label(t)))
+    if isinstance(target, dict):
+        return target.get("label", "")
+    if isinstance(target, str):
+        return target.strip("/").split("/")[-1]
+    return ""
+
+
+def _ontology_terms(ontology: object) -> tuple[str, str]:
+    """Classification and organ slims of a biosample_ontology object, or of the list a series carries."""
+    classifications: list[str] = []
+    organs: list[str] = []
+    for item in ontology if isinstance(ontology, list) else [ontology]:
+        if not isinstance(item, dict):
+            continue
+        classification = item.get("classification", "")
+        if classification and classification not in classifications:
+            classifications.append(classification)
+        for organ in item.get("organ_slims") or []:
+            if organ not in organs:
+                organs.append(organ)
+    return ", ".join(classifications), ", ".join(organs)
 
 
 def _extract_assemblies(file_list: list | None) -> list[str]:
@@ -26,6 +65,8 @@ def _experiment_organism(data: dict) -> str:
     if isinstance(organism, dict) and organism.get("scientific_name"):
         return organism["scientific_name"]
     names: list[str] = []
+    if isinstance(organism, list):  # a series
+        names = [o["scientific_name"] for o in organism if isinstance(o, dict) and o.get("scientific_name")]
     for replicate in data.get("replicates") or []:
         if not isinstance(replicate, dict):
             continue
@@ -82,15 +123,7 @@ class ExperimentSummary(BaseModel):
     @classmethod
     def from_api(cls, data: dict) -> ExperimentSummary:
         """Parse a search hit (the fields EXPERIMENT_SEARCH_FIELDS asks for) or an embedded object."""
-        # Extract target label
-        target = ""
-        if data.get("target"):
-            t = data["target"]
-            if isinstance(t, str):
-                # Reference path like /targets/H3K27me3-human/
-                target = t.strip("/").split("/")[-1] if "/" in t else t
-            elif isinstance(t, dict):
-                target = t.get("label", "")
+        target = _target_label(data.get("target"))
 
         # Extract lab
         lab = ""
@@ -102,16 +135,8 @@ class ExperimentSummary(BaseModel):
                 lab = lab_raw.get("title", lab_raw.get("name", ""))
 
         # Extract biosample type from ontology
-        biosample_type = ""
-        organ = ""
-        if data.get("biosample_ontology"):
-            ont = data["biosample_ontology"]
-            if isinstance(ont, dict):
-                biosample_type = ont.get("classification", "")
-                organ_slims = ont.get("organ_slims", [])
-                organ = ", ".join(organ_slims) if organ_slims else ""
-            elif isinstance(ont, str):
-                biosample_type = ont
+        ont = data.get("biosample_ontology")
+        biosample_type, organ = (ont, "") if isinstance(ont, str) else _ontology_terms(ont)
 
         file_list = data.get("files") or []
         assemblies = _experiment_assemblies(data, file_list)
@@ -124,19 +149,19 @@ class ExperimentSummary(BaseModel):
 
         return cls(
             accession=accession_val,
-            assay_title=data.get("assay_title", ""),
+            assay_title=_text(data.get("assay_title")),
             target=target,
-            biosample_summary=data.get("biosample_summary", ""),
+            biosample_summary=_text(data.get("biosample_summary")),
             organism=_experiment_organism(data),
             organ=organ,
             biosample_type=biosample_type,
             status=data.get("status", ""),
             date_released=data.get("date_released", ""),
-            description=data.get("description", ""),
+            description=_text(data.get("description")),
             lab=lab,
             file_count=len(file_list),
-            replication_type=data.get("replication_type", ""),
-            life_stage=data.get("life_stage_age", ""),
+            replication_type=_text(data.get("replication_type")),
+            life_stage=_text(data.get("life_stage_age")),
             assembly=assemblies,
             audit_error_count=audit_counts["error"],
             audit_not_compliant_count=audit_counts["not_compliant"],
@@ -178,11 +203,14 @@ class FileSummary(BaseModel):
 
         file_size = data.get("file_size", 0) or 0
 
-        # Extract experiment accession from dataset path
+        # Extract the dataset accession from its path, /<collection>/<accession>/: an experiment,
+        # a functional characterization experiment or series, ...
         experiment_accession = ""
         dataset = data.get("dataset", "")
-        if isinstance(dataset, str) and "/experiments/" in dataset:
-            experiment_accession = dataset.strip("/").split("/")[-1]
+        if isinstance(dataset, str):
+            last_segment = dataset.strip("/").split("/")[-1]
+            if DATASET_ACCESSION_RE.match(last_segment):
+                experiment_accession = last_segment
         elif isinstance(dataset, dict):
             experiment_accession = dataset.get("accession", "")
 
@@ -202,8 +230,8 @@ class FileSummary(BaseModel):
             s3_uri=data.get("s3_uri", "") or "",
             md5sum=data.get("md5sum", "") or "",
             experiment_accession=experiment_accession,
-            experiment_assay=data.get("assay_title", ""),
-            biosample_summary=data.get("biosample_summary", "") or "",
+            experiment_assay=_text(data.get("assay_title")),
+            biosample_summary=_text(data.get("biosample_summary")),
             preferred_default=data.get("preferred_default", False) or False,
             date_created=data.get("date_created", ""),
         )
@@ -215,6 +243,8 @@ def _extract_organism(data: dict) -> str:
     org = data.get("organism")
     if isinstance(org, dict):
         return org.get("scientific_name", "")
+    if isinstance(org, list):  # a series
+        return ", ".join(o["scientific_name"] for o in org if isinstance(o, dict) and o.get("scientific_name"))
     if isinstance(org, str) and org:
         return org.strip("/").split("/")[-1]
     # Try replicates path (frame=embedded)
@@ -270,14 +300,7 @@ class ExperimentDetail(BaseModel):
     @classmethod
     def from_api(cls, data: dict, files: list[dict] | None = None) -> ExperimentDetail:
         """Parse from ENCODE API experiment object (frame=embedded preferred)."""
-        # Extract target
-        target = ""
-        if data.get("target"):
-            t = data["target"]
-            if isinstance(t, str):
-                target = t.strip("/").split("/")[-1]
-            elif isinstance(t, dict):
-                target = t.get("label", "")
+        target = _target_label(data.get("target"))
 
         # Extract lab
         lab = ""
@@ -298,14 +321,7 @@ class ExperimentDetail(BaseModel):
                 award = a.get("project", a.get("name", ""))
 
         # Extract biosample details
-        biosample_type = ""
-        organ = ""
-        if data.get("biosample_ontology"):
-            ont = data["biosample_ontology"]
-            if isinstance(ont, dict):
-                biosample_type = ont.get("classification", "")
-                organ_slims = ont.get("organ_slims", [])
-                organ = ", ".join(organ_slims) if organ_slims else ""
+        biosample_type, organ = _ontology_terms(data.get("biosample_ontology"))
 
         # Controls
         controls = []
@@ -327,11 +343,11 @@ class ExperimentDetail(BaseModel):
 
         return cls(
             accession=data.get("accession", ""),
-            assay_title=data.get("assay_title", ""),
-            assay_term_name=data.get("assay_term_name", ""),
+            assay_title=_text(data.get("assay_title")),
+            assay_term_name=_text(data.get("assay_term_name")),
             target=target,
-            biosample_summary=data.get("biosample_summary", ""),
-            description=data.get("description", ""),
+            biosample_summary=_text(data.get("biosample_summary")),
+            description=_text(data.get("description")),
             status=data.get("status", ""),
             date_released=data.get("date_released", ""),
             lab=lab,
@@ -339,8 +355,8 @@ class ExperimentDetail(BaseModel):
             organism=_extract_organism(data),
             organ=organ,
             biosample_type=biosample_type,
-            life_stage=data.get("life_stage_age", ""),
-            replication_type=data.get("replication_type", ""),
+            life_stage=_text(data.get("life_stage_age")),
+            replication_type=_text(data.get("replication_type")),
             assembly=assemblies,
             bio_replicate_count=data.get("bio_replicate_count", 0) or 0,
             tech_replicate_count=data.get("tech_replicate_count", 0) or 0,

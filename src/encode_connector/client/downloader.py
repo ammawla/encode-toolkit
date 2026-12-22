@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,23 @@ from encode_connector.client.validation import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Set by Claude Code to the folder the user is working in.
+PROJECT_DIR_ENV = "CLAUDE_PROJECT_DIR"
+
+
+def _download_base(download_dir: str | Path) -> Path:
+    """Absolute directory for a download directory named by the user.
+
+    ``~`` is expanded. A relative path starts at the user's project folder when the client names one:
+    the plugin starts this server in its own install folder, which is not where "data/encode" is meant
+    to be. Without one it starts at the working directory.
+    """
+    path = Path(download_dir).expanduser()
+    project_dir = os.environ.get(PROJECT_DIR_ENV)
+    if project_dir and not path.is_absolute():
+        path = Path(project_dir) / path
+    return path.resolve()
 
 
 class FileDownloader:
@@ -75,7 +93,7 @@ class FileDownloader:
                 - "experiment_format": download_dir/ENCSR.../bed/filename
         """
         validate_organize_by(organize_by)
-        base = Path(download_dir).resolve()
+        base = _download_base(download_dir)
 
         # Determine filename from the download URL (sanitize to prevent path traversal)
         if file_info.download_url:
@@ -107,7 +125,12 @@ class FileDownloader:
         organize_by: str = "flat",
         verify_md5: bool = True,
     ) -> DownloadResult:
-        """Download a single file with rate limiting and optional MD5 verification."""
+        """Download a single file with rate limiting and optional MD5 verification.
+
+        The file is streamed to ``<name>.part`` next to the target and moved over the target
+        only once it has downloaded and passed the MD5 check, so a failed download leaves a
+        file already at the target as it was.
+        """
         result = DownloadResult(accession=file_info.accession)
 
         if not file_info.download_url:
@@ -130,27 +153,29 @@ class FileDownloader:
 
         # Create parent directories
         file_path.parent.mkdir(parents=True, exist_ok=True)
+        part_path = file_path.with_name(f"{file_path.name}.part")
 
         async with self._semaphore:
             try:
-                await self._stream_download(file_info.download_url, file_path)
+                await self._stream_download(file_info.download_url, part_path)
 
-                result.file_size = file_path.stat().st_size
+                result.file_size = part_path.stat().st_size
                 result.file_size_human = _human_size(result.file_size)
                 result.success = True
 
                 # Verify MD5 if available
                 if verify_md5 and file_info.md5sum:
-                    computed_md5 = await self._compute_md5(file_path)
+                    computed_md5 = await self._compute_md5(part_path)
                     if computed_md5 == file_info.md5sum:
                         result.md5_verified = True
                     else:
                         result.success = False
                         result.error = f"MD5 mismatch: expected {file_info.md5sum}, got {computed_md5}"
-                        # Remove corrupted file
-                        file_path.unlink(missing_ok=True)
+                        # Remove the corrupted download
+                        part_path.unlink(missing_ok=True)
 
                 if result.success:
+                    os.replace(part_path, file_path)
                     logger.info(
                         "Downloaded %s (%s) -> %s",
                         file_info.accession,
@@ -159,20 +184,23 @@ class FileDownloader:
                     )
 
             except httpx.HTTPStatusError as e:
+                result.success = False
                 result.error = f"HTTP {e.response.status_code}: {e.response.reason_phrase}"
                 logger.error("Failed to download %s: %s", file_info.accession, result.error)
-                file_path.unlink(missing_ok=True)
+                part_path.unlink(missing_ok=True)
             except httpx.TimeoutException:
+                result.success = False
                 result.error = "Download timed out"
                 logger.error("Timeout downloading %s", file_info.accession)
-                file_path.unlink(missing_ok=True)
+                part_path.unlink(missing_ok=True)
             except BaseException as e:
                 # Catch BaseException (including asyncio.CancelledError) to ensure
                 # partial files are cleaned up on cancellation or any other error
+                result.success = False
                 result.error = str(e)
                 logger.error("Error downloading %s: %s", file_info.accession, e)
-                file_path.unlink(missing_ok=True)
-                if isinstance(e, (KeyboardInterrupt, asyncio.CancelledError)):
+                part_path.unlink(missing_ok=True)
+                if isinstance(e, KeyboardInterrupt | asyncio.CancelledError):
                     raise
 
         return result

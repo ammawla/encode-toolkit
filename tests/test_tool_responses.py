@@ -14,6 +14,7 @@ import io
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 
 from encode_connector.client.models import ExperimentSummary, FileSummary
@@ -57,7 +58,7 @@ def _mock_file_summary(**overrides) -> FileSummary:
         "accession": "ENCFF635JIA",
         "file_format": "bed",
         "file_type": "bed narrowPeak",
-        "output_type": "IDR thresholded peaks",
+        "output_type": "pseudoreplicated peaks",
         "output_category": "annotation",
         "file_size": 1048576,
         "file_size_human": "1.0 MB",
@@ -277,19 +278,22 @@ class TestFileResponses:
     async def test_list_files_response_structure(self):
         """File listings must return list of objects with accession, format, size, download_url."""
         mock_client = AsyncMock()
-        mock_client.list_files.return_value = [
-            _mock_file_summary(),
-            _mock_file_summary(
-                accession="ENCFF388RZD",
-                file_format="bigWig",
-                file_type="bigWig",
-                output_type="fold change over control",
-                output_category="signal",
-                file_size=52428800,
-                file_size_human="50.0 MB",
-                md5sum="a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
-            ),
-        ]
+        mock_client.list_files.return_value = {
+            "results": [
+                _mock_file_summary(),
+                _mock_file_summary(
+                    accession="ENCFF388RZD",
+                    file_format="bigWig",
+                    file_type="bigWig",
+                    output_type="fold change over control",
+                    output_category="signal",
+                    file_size=52428800,
+                    file_size_human="50.0 MB",
+                    md5sum="a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4",
+                ),
+            ],
+            "total": 2,
+        }
 
         with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
             from encode_connector.server.main import encode_list_files
@@ -298,12 +302,14 @@ class TestFileResponses:
 
         data = json.loads(raw)
 
-        # Must be a list
-        assert isinstance(data, list)
-        assert len(data) == 2
+        assert isinstance(data["files"], list)
+        assert len(data["files"]) == 2
+        assert data["total"] == 2
+        assert data["has_more"] is False
+        assert data["next_offset"] is None
 
         # Each file must have required fields
-        for f in data:
+        for f in data["files"]:
             assert "accession" in f
             assert f["accession"].startswith("ENCFF")
             assert "file_format" in f
@@ -1849,3 +1855,393 @@ class TestMainEntryPoint:
 
             main()
             mock_mcp.run.assert_called_once()
+
+
+# ======================================================================
+# 21. Paging, empty results and facets against the live API's behaviour
+# ======================================================================
+
+
+class TestListFilesReportsWhatItLeftOut:
+    @pytest.mark.asyncio
+    async def test_an_experiment_with_more_files_than_the_limit_says_so(self):
+        # ENCSR888LYA has 320 files; the first 200 came back with nothing to show 120 were missing
+        mock_client = AsyncMock()
+        mock_client.list_files.return_value = {"results": [_mock_file_summary()] * 200, "total": 320}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_list_files
+
+            data = json.loads(await encode_list_files(experiment_accession="ENCSR888LYA"))
+
+        assert data["total"] == 320
+        assert data["has_more"] is True
+        assert data["next_offset"] == 200
+
+    @pytest.mark.asyncio
+    async def test_the_offset_reaches_the_client(self):
+        mock_client = AsyncMock()
+        mock_client.list_files.return_value = {"results": [_mock_file_summary()] * 120, "total": 320}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_list_files
+
+            data = json.loads(await encode_list_files(experiment_accession="ENCSR888LYA", offset=200))
+
+        assert mock_client.list_files.call_args.kwargs["offset"] == 200
+        assert data["has_more"] is False
+        assert data["next_offset"] is None
+
+
+class TestPagingStopsAtTheResultWindow:
+    @pytest.mark.asyncio
+    async def test_no_next_offset_is_handed_out_past_the_window(self):
+        from encode_connector.client.constants import MAX_RESULT_WINDOW
+
+        mock_client = AsyncMock()
+        mock_client.search_experiments.return_value = _make_search_result([_mock_experiment_summary()] * 25, total=5000)
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_search_experiments
+
+            data = json.loads(await encode_search_experiments(limit=25, offset=MAX_RESULT_WINDOW - 25))
+
+        assert data["has_more"] is True
+        assert data["next_offset"] is None
+        assert "narrow" in data["paging_note"]
+
+    @pytest.mark.asyncio
+    async def test_the_file_search_stops_at_the_window_too(self):
+        from encode_connector.client.constants import MAX_RESULT_WINDOW
+
+        mock_client = AsyncMock()
+        mock_client.search_files.return_value = {"results": [_mock_file_summary()] * 25, "total": 5000}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_search_files
+
+            data = json.loads(await encode_search_files(file_format="bed", limit=25, offset=MAX_RESULT_WINDOW - 25))
+
+        assert data["next_offset"] is None
+        assert "paging_note" in data
+
+
+class TestFacets:
+    @pytest.mark.asyncio
+    async def test_a_facet_with_many_terms_is_kept_and_marked_as_cut(self):
+        # target.label for human TF ChIP-seq has 1172 terms; the facet used to vanish entirely
+        terms = [{"term": f"T{n}", "count": n} for n in range(1172)]
+        mock_client = AsyncMock()
+        mock_client.search_facets.return_value = {"target.label": terms}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_get_facets
+
+            data = json.loads(await encode_get_facets(assay_title="TF ChIP-seq", organism="Homo sapiens"))
+
+        assert len(data["target.label"]) == 50
+        assert data["target.label"][0] == {"term": "T1171", "count": 1171}
+        assert data["truncated_facets"] == {"target.label": {"shown": 50, "total_terms": 1172}}
+
+    @pytest.mark.asyncio
+    async def test_organism_on_file_facets_is_refused_without_a_request(self):
+        # File objects have no organism field; the query matched nothing and raised an HTTP error
+        mock_client = AsyncMock()
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_get_facets
+
+            data = json.loads(await encode_get_facets(search_type="File", organism="Homo sapiens"))
+
+        assert "organism" in data["error"]
+        mock_client.search_facets.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_an_unknown_search_type_is_refused(self):
+        mock_client = AsyncMock()
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_get_facets
+
+            data = json.loads(await encode_get_facets(search_type="Biosample"))
+
+        assert "search_type" in data["error"]
+        mock_client.search_facets.assert_not_called()
+
+
+class TestClearCredentialsWithEnvironmentVariables:
+    @pytest.mark.asyncio
+    async def test_clear_says_the_environment_still_supplies_credentials(self, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+
+        with (
+            patch("encode_connector.server.main._credential_manager", MagicMock()),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            data = json.loads(await encode_manage_credentials(action="clear"))
+
+        assert data["success"] is True
+        assert "ENCODE_ACCESS_KEY" in data["note"]
+
+    @pytest.mark.asyncio
+    async def test_clear_without_environment_variables_has_no_note(self, monkeypatch):
+        monkeypatch.delenv("ENCODE_ACCESS_KEY", raising=False)
+        monkeypatch.delenv("ENCODE_SECRET_KEY", raising=False)
+
+        with (
+            patch("encode_connector.server.main._credential_manager", MagicMock()),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            data = json.loads(await encode_manage_credentials(action="clear"))
+
+        assert "note" not in data
+
+
+class TestTrackExperimentWithARealTracker:
+    # A File search for the files of ENCAN704YGS (Histone ChIP-seq) with the
+    # analysis_step_version.software_versions fields. The analysis names pipelines whose current
+    # steps use BWA, but its files were made by chip-seq-alignment-step-v-2-0, which ran Bowtie 2.
+    FILE_SEARCH = {
+        "@graph": [
+            {
+                "@id": "/files/ENCFF977UZL/",
+                "analysis_step_version": {
+                    "software_versions": [
+                        {"software": {"title": "Bowtie 2"}, "version": "2.3.4.3"},
+                        {"software": {"title": "Samtools"}, "version": "1.9"},
+                    ]
+                },
+            },
+            {
+                "@id": "/files/ENCFF387ALH/",
+                "analysis_step_version": {
+                    "software_versions": [
+                        {"software": {"title": "MACS"}, "version": "2.2.4"},
+                        {"software": {"title": "BEDTools"}, "version": "2.29.0"},
+                    ]
+                },
+            },
+        ],
+        "total": 2,
+    }
+    SOFTWARE = [
+        {"name": "Bowtie 2", "version": "2.3.4.3"},
+        {"name": "Samtools", "version": "1.9"},
+        {"name": "MACS", "version": "2.2.4"},
+        {"name": "BEDTools", "version": "2.29.0"},
+    ]
+
+    @staticmethod
+    def _experiment(**overrides) -> dict:
+        exp = {
+            "accession": "ENCSR133RZO",
+            "assay_title": "Histone ChIP-seq",
+            "status": "released",
+            "dbxrefs": ["GEO:GSE187091"],
+            "references": [],
+            # the shape of an embedded Analysis: pipelines and files are paths, there is no software list
+            "analyses": [
+                {
+                    "@id": "/analyses/ENCAN704YGS/",
+                    "title": "ENCODE4 v1.8.0 GRCh38",
+                    "pipeline_version": "1.8.0",
+                    "status": "released",
+                    "pipelines": ["/pipelines/ENCPL367MAS/", "/pipelines/ENCPL612HIG/"],
+                    "files": ["/files/ENCFF977UZL/", "/files/ENCFF387ALH/"],
+                }
+            ],
+            "files": [],
+        }
+        exp.update(overrides)
+        return exp
+
+    @pytest.mark.asyncio
+    async def test_software_versions_come_from_the_files_of_the_analysis(self, tmp_path):
+        from encode_connector.client.tracker import ExperimentTracker
+
+        mock_client = AsyncMock()
+        mock_client.get_experiment_raw.return_value = self._experiment()
+        mock_client.get_json.return_value = self.FILE_SEARCH
+        tracker = ExperimentTracker(db_path=tmp_path / "tracker.db")
+
+        with (
+            patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)),
+            patch("encode_connector.server.main._get_tracker", return_value=tracker),
+        ):
+            from encode_connector.server.main import encode_track_experiment
+
+            data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
+
+        assert data["pipelines"][0]["software"] == self.SOFTWARE
+        assert tracker.get_pipeline_info("ENCSR133RZO")[0]["software_list"] == self.SOFTWARE
+        path, params = mock_client.get_json.call_args.args
+        assert path == "/search/"
+        assert params["type"] == "File"
+        assert params["analyses.@id"] == "/analyses/ENCAN704YGS/"
+        assert "analysis_step_version.software_versions.software.title" in params["field"]
+        assert "analysis_step_version.software_versions.version" in params["field"]
+        tracker.close()
+
+    @pytest.mark.asyncio
+    async def test_each_analysis_is_searched_once_and_a_failed_search_adds_no_software(self, tmp_path):
+        from encode_connector.client.tracker import ExperimentTracker
+
+        analyses = [
+            {"@id": "/analyses/ENCAN704YGS/", "title": "A1"},
+            {"@id": "/analyses/ENCAN000BAD/", "title": "A2"},
+            {"@id": "/analyses/ENCAN704YGS/", "title": "A1 again"},
+        ]
+
+        async def get_json(path, params=None):
+            if params["analyses.@id"] == "/analyses/ENCAN000BAD/":
+                raise httpx.HTTPStatusError("500", request=MagicMock(), response=MagicMock())
+            return self.FILE_SEARCH
+
+        mock_client = AsyncMock()
+        mock_client.get_experiment_raw.return_value = self._experiment(analyses=analyses, dbxrefs=[])
+        mock_client.get_json.side_effect = get_json
+        tracker = ExperimentTracker(db_path=tmp_path / "tracker.db")
+
+        with (
+            patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)),
+            patch("encode_connector.server.main._get_tracker", return_value=tracker),
+        ):
+            from encode_connector.server.main import encode_track_experiment
+
+            data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
+
+        assert mock_client.get_json.call_count == 2
+        assert [p["software"] for p in data["pipelines"]] == [self.SOFTWARE, [], self.SOFTWARE]
+        tracker.close()
+
+    @pytest.mark.asyncio
+    async def test_tracking_an_experiment_again_without_publications_works(self, tmp_path):
+        # the second auto-link of GEO:GSE187091 hit the UNIQUE constraint and left a transaction
+        # open, so storing the pipelines failed with "cannot start a transaction within a transaction"
+        from encode_connector.client.tracker import ExperimentTracker
+
+        mock_client = AsyncMock()
+        mock_client.get_experiment_raw.return_value = self._experiment()
+        mock_client.get_json.return_value = self.FILE_SEARCH
+        tracker = ExperimentTracker(db_path=tmp_path / "tracker.db")
+
+        with (
+            patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)),
+            patch("encode_connector.server.main._get_tracker", return_value=tracker),
+        ):
+            from encode_connector.server.main import encode_track_experiment
+
+            await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False)
+            data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
+
+        assert data["pipelines_found"] == 1
+        tracker.close()
+
+
+class TestFacetsOfFunctionalCharacterizationAssays:
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("assay_title", ["MPRA", "Flow-FISH CRISPR screen", "pooled clone sequencing"])
+    async def test_a_functional_title_reads_functional_characterization_experiments(self, assay_title):
+        # type=Experiment has no MPRA; its assay_title facet then lists only other assays
+        mock_client = AsyncMock()
+        mock_client.search_facets.return_value = {}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_get_facets
+
+            await encode_get_facets(assay_title=assay_title)
+
+        assert mock_client.search_facets.call_args.kwargs["search_type"] == "FunctionalCharacterizationExperiment"
+
+    @pytest.mark.asyncio
+    async def test_the_type_can_be_named(self):
+        mock_client = AsyncMock()
+        mock_client.search_facets.return_value = {}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_get_facets
+
+            data = json.loads(await encode_get_facets(search_type="FunctionalCharacterizationExperiment"))
+
+        assert "error" not in data
+        assert mock_client.search_facets.call_args.kwargs["search_type"] == "FunctionalCharacterizationExperiment"
+
+    @pytest.mark.asyncio
+    async def test_other_titles_read_experiments(self):
+        mock_client = AsyncMock()
+        mock_client.search_facets.return_value = {}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_get_facets
+
+            await encode_get_facets(assay_title="Histone ChIP-seq")
+
+        assert mock_client.search_facets.call_args.kwargs["search_type"] == "Experiment"
+
+
+class TestAnnotationsMatchBehaviour:
+    @staticmethod
+    def _annotations(name: str):
+        return {t.name: t.annotations for t in mcp._tool_manager.list_tools()}[name]
+
+    def test_logging_a_derived_file_is_not_idempotent(self):
+        # every call inserts a new provenance row
+        annotations = self._annotations("encode_log_derived_file")
+        assert annotations.idempotentHint is False
+        assert annotations.readOnlyHint is False
+        assert annotations.destructiveHint is False
+        assert annotations.openWorldHint is False
+
+    def test_get_metadata_makes_no_network_request(self):
+        annotations = self._annotations("encode_get_metadata")
+        assert annotations.readOnlyHint is True
+        assert annotations.openWorldHint is False
+
+
+class TestStoreCredentialsReply:
+    @pytest.mark.asyncio
+    async def test_memory_only_storage_is_not_called_secure_or_encrypted(self):
+        mock_cred_mgr = MagicMock()
+        mock_cred_mgr.store_credentials.return_value = "Memory only (credentials will not persist across sessions)"
+
+        with (
+            patch("encode_connector.server.main._credential_manager", mock_cred_mgr),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            raw = await encode_manage_credentials(action="store", access_key="ABCDEF", secret_key="secretkey123")
+
+        data = json.loads(raw)
+        assert data["success"] is True
+        assert "securely" not in raw
+        assert "encrypted" not in raw
+        assert "this session" in data["note"]
+
+    @pytest.mark.asyncio
+    async def test_the_clear_note_does_not_say_the_environment_is_saved(self, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+
+        with (
+            patch("encode_connector.server.main._credential_manager", MagicMock()),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            data = json.loads(await encode_manage_credentials(action="clear"))
+
+        assert "saved" not in data["note"]

@@ -192,6 +192,12 @@ class TestValidateRedirectUrl:
         url = "https://encode-files.s3.amazonaws.com/data/file.bam"
         assert validate_redirect_url(url) == url
 
+    def test_valid_private_bucket_redirect(self):
+        # revoked, in progress, replaced and deleted files redirect to a presigned URL here
+        for host in ("encode-private.s3.amazonaws.com", "encode-private.s3.us-west-2.amazonaws.com"):
+            url = f"https://{host}/2020/01/01/abc/ENCFF142ITE.bed.gz?X-Amz-Signature=x"
+            assert validate_redirect_url(url) == url
+
     def test_valid_s3_files_regional_redirect(self):
         """Cover lines 186-187: encode-files regional S3 redirect host passes."""
         url = "https://encode-files.s3.us-west-2.amazonaws.com/data/file.bam"

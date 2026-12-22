@@ -1,0 +1,152 @@
+{
+ "@context": "/terms/",
+ "@graph": [
+  {
+   "@id": "/files/ENCFF379RBN/",
+   "@type": [
+    "File",
+    "Item"
+   ],
+   "accession": "ENCFF379RBN",
+   "aliases": [
+    "nadav-ahituv:mpravista-bigbed"
+   ],
+   "alternate_accessions": [],
+   "analyses": [
+    "/analyses/ENCAN313HWH/"
+   ],
+   "analysis_step_version": "/analysis-step-versions/mpraflow-bed-to-bigbed-step-v-1-1/",
+   "assay_term_name": "MPRA",
+   "assay_title": "MPRA",
+   "assembly": "GRCh38",
+   "award": "/awards/UM1HG009408/",
+   "biological_replicates": [
+    1,
+    2,
+    3
+   ],
+   "biological_replicates_formatted": "Rep 1, Rep 2, Rep 3",
+   "biosample_ontology": "/biosample-types/cell_line_EFO_0009747/",
+   "dataset": "/functional-characterization-experiments/ENCSR548AQS/",
+   "date_created": "2023-12-19T20:25:43.904372+00:00",
+   "dbxrefs": [],
+   "derived_from": [
+    "/files/ENCFF230JYM/"
+   ],
+   "donors": [
+    "/human-donors/ENCDO882UJI/"
+   ],
+   "fastq_signature": [],
+   "file_format": "bigBed",
+   "file_format_specifications": [
+    "/documents/9f5d2b5a-bd29-4983-9c01-fab4ab8b5ea2/"
+   ],
+   "file_format_type": "element enrichments",
+   "file_size": 3418337,
+   "file_type": "bigBed element enrichments",
+   "flowcell_details": [],
+   "href": "/files/ENCFF379RBN/@@download/ENCFF379RBN.bigBed",
+   "lab": "/labs/nadav-ahituv/",
+   "md5sum": "c7853baded7a00305986e16580a2505b",
+   "no_file_available": false,
+   "origin_batches": [
+    "/biosamples/ENCBS160ZPI/",
+    "/biosamples/ENCBS825OJD/",
+    "/biosamples/ENCBS659PKW/"
+   ],
+   "output_category": "quantification",
+   "output_type": "element quantifications",
+   "processed": true,
+   "quality_metrics": [],
+   "s3_uri": "s3://encode-public/2023/12/19/1f80fe74-b479-49a9-b99d-aad468b2ad02/ENCFF379RBN.bigBed",
+   "schema_version": "31",
+   "simple_biosample_summary": "genetically modified (insertion) using transduction",
+   "status": "released",
+   "step_run": "/analysis-step-runs/9dd80a15-8b81-49db-ab13-82e66b48b92b/",
+   "submitted_by": "/users/7c6f0fc5-6979-4a45-8824-75286c79e046/",
+   "submitted_file_name": "activity.bb",
+   "superseded_by": [],
+   "technical_replicates": [
+    "1_1",
+    "2_1",
+    "3_1"
+   ],
+   "title": "ENCFF379RBN",
+   "uuid": "1f80fe74-b479-49a9-b99d-aad468b2ad02"
+  },
+  {
+   "@id": "/files/ENCFF716KBJ/",
+   "@type": [
+    "File",
+    "Item"
+   ],
+   "accession": "ENCFF716KBJ",
+   "aliases": [
+    "nadav-ahituv:mpravista-replicate-exp-2-fastq-p2"
+   ],
+   "alternate_accessions": [],
+   "analyses": [],
+   "assay_term_name": "MPRA",
+   "assay_title": "MPRA",
+   "award": "/awards/UM1HG009408/",
+   "biological_replicates": [
+    2
+   ],
+   "biological_replicates_formatted": "Rep 2",
+   "biosample_ontology": "/biosample-types/cell_line_EFO_0009747/",
+   "content_md5sum": "e47df027136060e9d30836ec2a6d097e",
+   "dataset": "/functional-characterization-experiments/ENCSR548AQS/",
+   "date_created": "2023-12-02T21:55:46.638569+00:00",
+   "dbxrefs": [
+    "SRA:SRR37511377"
+   ],
+   "donors": [
+    "/human-donors/ENCDO882UJI/"
+   ],
+   "fastq_signature": [
+    "HGTLHBGXM:1:3:ATTGCTCTAA:",
+    "HGTLHBGXM:1:3:CTTGCTCTAA:"
+   ],
+   "file_format": "fastq",
+   "file_size": 1790492153,
+   "file_type": "fastq",
+   "flowcell_details": [],
+   "href": "/files/ENCFF716KBJ/@@download/ENCFF716KBJ.fastq.gz",
+   "lab": "/labs/nadav-ahituv/",
+   "md5sum": "56b5a02531a64559664aa4b333d90e47",
+   "no_file_available": false,
+   "origin_batches": [
+    "/biosamples/ENCBS659PKW/"
+   ],
+   "output_category": "raw data",
+   "output_type": "reads",
+   "paired_end": "2",
+   "paired_with": "/files/ENCFF339FZA/",
+   "platform": "/platforms/OBI:0002021/",
+   "processed": false,
+   "quality_metrics": [],
+   "read_count": 129703356,
+   "read_length": 15,
+   "read_length_units": "nt",
+   "replicate": "/replicates/e91701a9-d84c-4f28-be5f-b3f96cd093a2/",
+   "run_type": "paired-ended",
+   "s3_uri": "s3://encode-public/2023/12/02/2fb02013-1b71-4da6-ba31-883f0e58b5bf/ENCFF716KBJ.fastq.gz",
+   "schema_version": "31",
+   "simple_biosample_summary": "genetically modified (insertion) using transduction",
+   "status": "released",
+   "submitted_by": "/users/7c6f0fc5-6979-4a45-8824-75286c79e046/",
+   "submitted_file_name": "ngn2_rna_2_R3.fastq.gz",
+   "superseded_by": [],
+   "technical_replicates": [
+    "2_1"
+   ],
+   "title": "ENCFF716KBJ",
+   "uuid": "2fb02013-1b71-4da6-ba31-883f0e58b5bf"
+  }
+ ],
+ "@id": "/search/?type=File&dataset=/functional-characterization-experiments/ENCSR548AQS/&limit=all&format=json&frame=object",
+ "@type": [
+  "Search"
+ ],
+ "total": 15
+}

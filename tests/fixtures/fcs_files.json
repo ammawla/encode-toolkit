@@ -1,0 +1,161 @@
+{
+ "@context": "/terms/",
+ "@graph": [
+  {
+   "@id": "/files/ENCFF523VJB/",
+   "@type": [
+    "File",
+    "Item"
+   ],
+   "accession": "ENCFF523VJB",
+   "aliases": [
+    "bing-ren:BC185F_WTC11_element_quant"
+   ],
+   "alternate_accessions": [],
+   "analyses": [
+    "/analyses/ENCAN032QJE/"
+   ],
+   "analysis_step_version": "/analysis-step-versions/mageck-quantification-guide-to-element-step-v-1-0/",
+   "assay_term_name": [
+    "CRISPR screen"
+   ],
+   "assay_title": [
+    "CRISPR screen"
+   ],
+   "assembly": "GRCh38",
+   "audit": {
+    "INTERNAL_ACTION": [
+     {
+      "path": "/analysis-step-versions/mageck-quantification-guide-to-element-step-v-1-0/",
+      "level_name": "INTERNAL_ACTION",
+      "level": 30,
+      "name": "audit_item_status",
+      "detail": "Released analysis step version {mageck-quantification-guide-to-element-step-v-1-0|/analysis-step-versions/mageck-quantification-guide-to-element-step-v-1-0/} has in progress subobject analysis step {mageck-quantification-guide-to-element-step-v-1|/analysis-steps/mageck-quantification-guide-to-element-step-v-1/}",
+      "category": "mismatched status"
+     }
+    ]
+   },
+   "award": "/awards/UM1HG009402/",
+   "biological_replicates": [],
+   "biological_replicates_formatted": "",
+   "biosample_ontology": [
+    "/biosample-types/cell_line_EFO_0009747/"
+   ],
+   "dataset": "/functional-characterization-series/ENCSR499VAT/",
+   "date_created": "2023-08-23T20:15:55.380986+00:00",
+   "dbxrefs": [],
+   "derived_from": [
+    "/files/ENCFF200LPS/"
+   ],
+   "donors": [],
+   "fastq_signature": [],
+   "file_format": "tsv",
+   "file_size": 1848803,
+   "file_type": "tsv",
+   "flowcell_details": [],
+   "href": "/files/ENCFF523VJB/@@download/ENCFF523VJB.tsv",
+   "lab": "/labs/bing-ren/",
+   "md5sum": "50a15b60f937e5a7b22fe9bbcf065fd2",
+   "no_file_available": false,
+   "output_category": "quantification",
+   "output_type": "element quantifications",
+   "processed": true,
+   "quality_metrics": [],
+   "s3_uri": "s3://encode-public/2023/08/23/93ab2d46-5603-4756-a472-d9a18c61a378/ENCFF523VJB.bed.gz",
+   "schema_version": "31",
+   "status": "released",
+   "step_run": "/analysis-step-runs/8da73903-b151-45fa-95d0-f25c825f3b3b/",
+   "submitted_by": "/users/95fad36f-29a5-4173-84fc-19f70af1eb5c/",
+   "submitted_file_name": "WTC11_element_quant.tsv",
+   "superseded_by": [],
+   "target": [],
+   "technical_replicates": [],
+   "title": "ENCFF523VJB",
+   "uuid": "93ab2d46-5603-4756-a472-d9a18c61a378"
+  },
+  {
+   "@id": "/files/ENCFF200LPS/",
+   "@type": [
+    "File",
+    "Item"
+   ],
+   "accession": "ENCFF200LPS",
+   "aliases": [
+    "bing-ren:BC185F_WTC11_guide_quant"
+   ],
+   "alternate_accessions": [],
+   "analyses": [
+    "/analyses/ENCAN032QJE/"
+   ],
+   "analysis_step_version": "/analysis-step-versions/bwa-alignment-reads-guide-quantification-step-v-1-0/",
+   "assay_term_name": [
+    "CRISPR screen"
+   ],
+   "assay_title": [
+    "CRISPR screen"
+   ],
+   "assembly": "GRCh38",
+   "audit": {
+    "INTERNAL_ACTION": [
+     {
+      "path": "/analysis-step-versions/bwa-alignment-reads-guide-quantification-step-v-1-0/",
+      "level_name": "INTERNAL_ACTION",
+      "level": 30,
+      "name": "audit_item_status",
+      "detail": "Released analysis step version {bwa-alignment-reads-guide-quantification-step-v-1-0|/analysis-step-versions/bwa-alignment-reads-guide-quantification-step-v-1-0/} has in progress subobject analysis step {bwa-alignment-reads-guide-quantification-step-v-1|/analysis-steps/bwa-alignment-reads-guide-quantification-step-v-1/}",
+      "category": "mismatched status"
+     }
+    ]
+   },
+   "award": "/awards/UM1HG009402/",
+   "biological_replicates": [],
+   "biological_replicates_formatted": "",
+   "biosample_ontology": [
+    "/biosample-types/cell_line_EFO_0009747/"
+   ],
+   "dataset": "/functional-characterization-series/ENCSR499VAT/",
+   "date_created": "2023-08-23T20:15:40.291728+00:00",
+   "dbxrefs": [],
+   "derived_from": [
+    "/files/ENCFF110SJA/",
+    "/files/ENCFF552IQI/",
+    "/files/ENCFF398EXO/",
+    "/files/ENCFF563YNS/",
+    "/files/ENCFF970MKD/",
+    "/files/ENCFF463EZX/",
+    "/files/ENCFF976UVO/",
+    "/files/ENCFF798OZG/"
+   ],
+   "donors": [],
+   "fastq_signature": [],
+   "file_format": "tsv",
+   "file_size": 18776675,
+   "file_type": "tsv",
+   "flowcell_details": [],
+   "href": "/files/ENCFF200LPS/@@download/ENCFF200LPS.tsv",
+   "lab": "/labs/bing-ren/",
+   "md5sum": "c55d610c379cbf92f0b5eb8c4509c68a",
+   "no_file_available": false,
+   "output_category": "quantification",
+   "output_type": "guide quantifications",
+   "processed": true,
+   "quality_metrics": [],
+   "s3_uri": "s3://encode-public/2023/08/23/02de6d0e-59d1-4f53-8e64-20a363a020a0/ENCFF200LPS.bed.gz",
+   "schema_version": "31",
+   "status": "released",
+   "step_run": "/analysis-step-runs/4c3bbc96-6ae5-49aa-8a84-7742d1d0b305/",
+   "submitted_by": "/users/95fad36f-29a5-4173-84fc-19f70af1eb5c/",
+   "submitted_file_name": "WTC11_guide_quant.tsv",
+   "superseded_by": [],
+   "target": [],
+   "technical_replicates": [],
+   "title": "ENCFF200LPS",
+   "uuid": "02de6d0e-59d1-4f53-8e64-20a363a020a0"
+  }
+ ],
+ "@id": "/search/?type=File&dataset=/functional-characterization-series/ENCSR499VAT/&limit=2&format=json&frame=object",
+ "@type": [
+  "Search"
+ ],
+ "total": 2
+}

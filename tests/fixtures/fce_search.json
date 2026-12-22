@@ -1,0 +1,123 @@
+{
+ "@context": "/terms/",
+ "@graph": [
+  {
+   "@id": "/functional-characterization-experiments/ENCSR800VEG/",
+   "@type": [
+    "FunctionalCharacterizationExperiment",
+    "Dataset",
+    "Item"
+   ],
+   "accession": "ENCSR800VEG",
+   "assay_title": "proliferation CRISPR screen",
+   "assembly": [],
+   "audit": {
+    "INTERNAL_ACTION": [
+     {
+      "path": "/biosamples/ENCBS385BKQ/",
+      "level_name": "INTERNAL_ACTION",
+      "level": 30,
+      "name": "audit_biosample",
+      "detail": "Biosample {ENCBS385BKQ|/biosamples/ENCBS385BKQ/} has multiple CRISPR characterization  genetic modifications {ENCGM509ODW|/genetic-modifications/ENCGM509ODW/}, {ENCGM453JFC|/genetic-modifications/ENCGM453JFC/}",
+      "category": "multiple CRISPR characterization genetic modifications"
+     },
+     {
+      "path": "/biosamples/ENCBS085TGL/",
+      "level_name": "INTERNAL_ACTION",
+      "level": 30,
+      "name": "audit_biosample",
+      "detail": "Biosample {ENCBS085TGL|/biosamples/ENCBS085TGL/} has multiple CRISPR characterization  genetic modifications {ENCGM509ODW|/genetic-modifications/ENCGM509ODW/}, {ENCGM453JFC|/genetic-modifications/ENCGM453JFC/}",
+      "category": "multiple CRISPR characterization genetic modifications"
+     }
+    ],
+    "WARNING": [
+     {
+      "path": "/genetic-modifications/ENCGM509ODW/",
+      "level_name": "WARNING",
+      "level": 40,
+      "name": "audit_genetic_modification_reagents",
+      "detail": "Genetic modification {ENCGM509ODW|/genetic-modifications/ENCGM509ODW/} of method CRISPR is missing reagents.",
+      "category": "missing genetic modification reagents"
+     },
+     {
+      "path": "/genetic-modifications/ENCGM453JFC/",
+      "level_name": "WARNING",
+      "level": 40,
+      "name": "audit_genetic_modification_reagents",
+      "detail": "Genetic modification {ENCGM453JFC|/genetic-modifications/ENCGM453JFC/} of method CRISPR is missing reagents.",
+      "category": "missing genetic modification reagents"
+     },
+     {
+      "path": "/functional-characterization-experiments/ENCSR800VEG/",
+      "level_name": "WARNING",
+      "level": 40,
+      "name": "audit_fcc_experiment",
+      "detail": "Experiment {ENCSR800VEG|/functional-characterization-experiments/ENCSR800VEG/} only has raw data and does not contain any processed data.",
+      "category": "lacking processed data"
+     },
+     {
+      "path": "/genetic-modifications/ENCGM633ILB/",
+      "level_name": "WARNING",
+      "level": 40,
+      "name": "audit_genetic_modification_reagents",
+      "detail": "Genetic modification {ENCGM633ILB|/genetic-modifications/ENCGM633ILB/} of method TALEN is missing reagents.",
+      "category": "missing genetic modification reagents"
+     }
+    ]
+   },
+   "biosample_ontology": {
+    "organ_slims": [],
+    "classification": "in vitro differentiated cells"
+   },
+   "biosample_summary": "Homo sapiens glutamatergic neuron, 14 days post differentiation genetically modified (CRISPRi) using CRISPR, (insertion) using CRISPR, (insertion) using TALEN inserting M. musculus Neurog2",
+   "date_released": "2023-08-30",
+   "dbxrefs": [
+    "GEO:GSE321303"
+   ],
+   "files": [
+    {
+     "@id": "/files/ENCFF734EKK/"
+    },
+    {
+     "@id": "/files/ENCFF452MOT/"
+    },
+    {
+     "@id": "/files/ENCFF632SCC/"
+    },
+    {
+     "@id": "/files/ENCFF226DOK/"
+    }
+   ],
+   "lab": {
+    "title": "Yin Shen, UCSF"
+   },
+   "replicates": [
+    {
+     "library": {
+      "biosample": {
+       "organism": {
+        "scientific_name": "Homo sapiens"
+       }
+      }
+     }
+    },
+    {
+     "library": {
+      "biosample": {
+       "organism": {
+        "scientific_name": "Homo sapiens"
+       }
+      }
+     }
+    }
+   ],
+   "replication_type": "isogenic",
+   "status": "released"
+  }
+ ],
+ "@id": "/search/?type=FunctionalCharacterizationExperiment&assay_title=proliferation+CRISPR+screen&limit=1&format=json&field=accession&field=assay_title&field=target.label&field=biosample_summary&field=biosample_ontology.classification&field=biosample_ontology.organ_slims&field=replicates.library.biosample.organism.scientific_name&field=status&field=date_released&field=description&field=lab.title&field=files.@id&field=replication_type&field=life_stage_age&field=assembly&field=audit&field=dbxrefs",
+ "@type": [
+  "Search"
+ ],
+ "total": 78
+}

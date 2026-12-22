@@ -1,1 +1,1 @@
-"""ENCODE Project MCP server."""
+"""ENCODE Toolkit: an independent MCP server for the ENCODE portal."""

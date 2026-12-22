@@ -1,9 +1,10 @@
-"""ENCODE Project MCP Server.
+"""ENCODE Toolkit: an independent MCP server for the ENCODE portal.
 
 Exposes ENCODE REST API as Claude-compatible tools for searching experiments,
 listing files, and downloading genomics data.
 
-All data stays local. Only connects to encodeproject.org over HTTPS.
+All data stays local. Connects only to encodeproject.org over HTTPS, and to the ENCODE
+Amazon S3 buckets that encodeproject.org redirects file downloads to.
 No telemetry, no analytics, no data sent elsewhere.
 """
 
@@ -12,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import os
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -20,8 +22,11 @@ from mcp.types import ToolAnnotations
 
 from encode_connector.client.auth import CredentialManager
 from encode_connector.client.constants import (
+    ANALYSIS_FILE_SOFTWARE_FIELDS,
     ASSAY_TITLES,
     BIOSAMPLE_CLASSIFICATIONS,
+    FUNCTIONAL_CHARACTERIZATION_ASSAY_TITLES,
+    MAX_RESULT_WINDOW,
     ORGAN_SLIMS,
 )
 from encode_connector.client.downloader import FileDownloader
@@ -53,7 +58,7 @@ _READONLY_API = ToolAnnotations(
     idempotentHint=True,
     openWorldHint=True,
 )
-# Read-only tools that read from local tracker DB only (no network)
+# Read-only tools that read local data only: the tracker DB or built-in lists (no network)
 _READONLY_LOCAL = ToolAnnotations(
     readOnlyHint=True,
     destructiveHint=False,
@@ -65,6 +70,13 @@ _WRITE_LOCAL = ToolAnnotations(
     readOnlyHint=False,
     destructiveHint=False,
     idempotentHint=True,
+    openWorldHint=False,
+)
+# Tools that add a new row to the local tracker DB on every call (no network)
+_APPEND_LOCAL = ToolAnnotations(
+    readOnlyHint=False,
+    destructiveHint=False,
+    idempotentHint=False,
     openWorldHint=False,
 )
 # Tools that write to local tracker DB AND query ENCODE API (network)
@@ -116,6 +128,11 @@ def _validate_filters(
 
 
 # Global client instances (managed via lifespan)
+# terms shown per facet by encode_get_facets
+MAX_FACET_TERMS = 50
+# object types encode_get_facets reads
+FACET_SEARCH_TYPES = ("Experiment", "FunctionalCharacterizationExperiment", "File")
+
 _client: EncodeClient | None = None
 _downloader: FileDownloader | None = None
 _credential_manager = CredentialManager()
@@ -151,7 +168,7 @@ async def lifespan(server: FastMCP):
 
 
 mcp = FastMCP(
-    "ENCODE Project",
+    "ENCODE Toolkit",
     instructions=(
         "Query and download genomics data from the ENCODE Project (encodeproject.org). "
         "Search experiments by assay type, organism, organ, biosample, target, and more. "
@@ -184,6 +201,25 @@ def _serialize(obj: Any) -> Any:
     if isinstance(obj, dict):
         return {k: _serialize(v) for k, v in obj.items()}
     return obj
+
+
+def _paging(total: int, offset: int, limit: int) -> dict[str, Any]:
+    """has_more and next_offset for a reply.
+
+    ENCODE refuses searches that skip results, so the client reads a page from the top and
+    offsets stop at MAX_RESULT_WINDOW; no next_offset points past it.
+    """
+    end = offset + limit
+    has_more = total > end
+    paging: dict[str, Any] = {
+        "has_more": has_more,
+        "next_offset": end if has_more and end < MAX_RESULT_WINDOW else None,
+    }
+    if has_more and paging["next_offset"] is None:
+        paging["paging_note"] = (
+            f"Only the first {MAX_RESULT_WINDOW} results can be paged through. Add filters to narrow the search."
+        )
+    return paging
 
 
 # ======================================================================
@@ -229,11 +265,18 @@ async def encode_search_experiments(
     - Find all mouse liver experiments:
       organism="Mus musculus", organ="liver"
     - Free text search:
-      search_term="CRISPR screen pancreatic"
+      search_term="pancreatic islet"
 
     Common assay_title values: "Histone ChIP-seq", "TF ChIP-seq", "ATAC-seq",
     "DNase-seq", "total RNA-seq", "polyA plus RNA-seq", "WGBS", "intact Hi-C",
-    "CUT&RUN", "CUT&Tag", "STARR-seq", "MPRA", "eCLIP", "CRISPR screen"
+    "STARR-seq", "MPRA", "eCLIP", "CRISPR screen"
+
+    CRISPR screens ("CRISPR screen", "proliferation CRISPR screen", "Flow-FISH CRISPR screen",
+    "FACS CRISPR screen"), MPRA, STARR-seq, their controls ("Control CRISPR screen",
+    "Control MPRA", "Control STARR-seq"), "perturbation followed by scRNA-seq",
+    "perturbation followed by snATAC-seq" and "pooled clone sequencing" are
+    FunctionalCharacterizationExperiment objects on ENCODE, not Experiments; these assay
+    titles search that object type.
 
     Common organ values: "pancreas", "liver", "brain", "heart", "kidney",
     "lung", "intestine", "skin of body", "blood", "spleen", "thymus"
@@ -251,7 +294,7 @@ async def encode_search_experiments(
         organ: Organ/tissue system (e.g., "pancreas", "brain", "liver")
         biosample_type: Sample classification ("tissue", "cell line", "primary cell", "organoid")
         biosample_term_name: Specific cell/tissue name (e.g., "GM12878", "HepG2", "pancreas")
-        target: ChIP/CUT&RUN target (e.g., "H3K27me3", "CTCF", "p300")
+        target: ChIP-seq target label (e.g., "H3K27me3", "CTCF", "EP300")
         status: Data status (default: "released"). Also: "archived", "revoked"
         lab: Submitting lab name
         award: Funding project
@@ -260,7 +303,8 @@ async def encode_search_experiments(
         life_stage: "embryonic", "postnatal", "child", "adult"
         sex: "male", "female", "mixed"
         treatment: Treatment name if perturbation experiment
-        genetic_modification: Modification type ("CRISPR", "RNAi")
+        genetic_modification: Modification method ("CRISPR", "RNAi", "TALEN",
+            "site-specific recombination", "mutagen treatment", "homologous recombination")
         perturbed: True for perturbation experiments only
         search_term: Free text search across all fields
         date_released_from: Start date (YYYY-MM-DD) for date range filter
@@ -302,8 +346,7 @@ async def encode_search_experiments(
     )
     total = result.get("total", 0)
     serialized = _serialize(result)
-    serialized["has_more"] = total > (offset + limit)
-    serialized["next_offset"] = offset + limit if total > (offset + limit) else None
+    serialized.update(_paging(total, offset, limit))
     if filter_warnings:
         serialized["filter_warnings"] = filter_warnings
     if not result.get("results"):
@@ -359,15 +402,20 @@ async def encode_list_files(
     status: str | None = None,
     preferred_default: bool | None = None,
     limit: int = 200,
+    offset: int = 0,
 ) -> str:
-    """List all files for a specific ENCODE experiment, with optional filters.
+    """List the files of a specific ENCODE experiment, with optional filters.
+
+    Returns up to `limit` files. `total` is the number of matching files; when it is larger,
+    `has_more` is true and `next_offset` reads the next files.
 
     Examples:
     - All BED files: experiment_accession="ENCSR133RZO", file_format="bed"
     - FASTQs only: experiment_accession="ENCSR133RZO", file_format="fastq"
     - Signal tracks: experiment_accession="ENCSR133RZO", output_category="signal"
     - Default/recommended files: preferred_default=True
-    - Peaks from GRCh38: file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38"
+    - Peaks from GRCh38: file_format="bed", output_type="replicated peaks", assembly="GRCh38"
+      (histone ChIP-seq; TF ChIP-seq and ATAC-seq have "IDR thresholded peaks", DNase-seq has "peaks")
 
     Common file_format values: "fastq", "bam", "bed", "bigWig", "bigBed", "tsv", "hic"
 
@@ -381,7 +429,8 @@ async def encode_list_files(
     RELATED TOOLS: encode_search_files, encode_get_file_info, encode_download_files
 
     Args:
-        experiment_accession: ENCODE experiment accession (e.g., "ENCSR133RZO")
+        experiment_accession: ENCODE experiment accession (e.g., "ENCSR133RZO"), including
+            functional characterization experiments (e.g., "ENCSR548AQS", an MPRA)
         file_format: Filter by format ("fastq", "bam", "bed", "bigWig", "bigBed", etc.)
         file_type: Filter by specific type ("bed narrowPeak", "bed broadPeak", etc.)
         output_type: Filter by output type ("reads", "peaks", "signal", etc.)
@@ -390,14 +439,17 @@ async def encode_list_files(
         status: Filter by status ("released", "archived", "in progress")
         preferred_default: If True, return only default/recommended files
         limit: Max files to return (default 200)
+        offset: Skip the first N matching files; pass the next_offset of the previous reply
 
     Returns:
-        JSON list of files with accession, format, size, download URL, and metadata.
+        JSON with the files (accession, format, size, download URL, and metadata), their
+        total count, and pagination info.
     """
     validate_accession(experiment_accession)
     limit = clamp_limit(limit)
+    offset = max(0, offset)
     client = await _get_client()
-    results = await client.list_files(
+    result = await client.list_files(
         experiment_accession=experiment_accession,
         file_format=file_format,
         file_type=file_type,
@@ -407,8 +459,17 @@ async def encode_list_files(
         status=status,
         preferred_default=preferred_default,
         limit=limit,
+        offset=offset,
     )
-    return json.dumps(_serialize(results), indent=2)
+    # the files of one experiment are read from the top, so no result window applies
+    total = result["total"]
+    output = {
+        "files": _serialize(result["results"]),
+        "total": total,
+        "has_more": total > offset + limit,
+        "next_offset": offset + limit if total > offset + limit else None,
+    }
+    return json.dumps(output, indent=2)
 
 
 # ======================================================================
@@ -443,8 +504,8 @@ async def encode_search_files(
       file_format="bed", assay_title="Histone ChIP-seq", organ="pancreas"
     - FASTQs from mouse liver RNA-seq:
       file_format="fastq", assay_title="total RNA-seq", organ="liver", organism="Mus musculus"
-    - All IDR peak files for H3K27me3:
-      output_type="IDR thresholded peaks", target="H3K27me3"
+    - Replicated peaks for H3K27me3 (histone ChIP-seq has no IDR peaks; those are for TF ChIP-seq and ATAC-seq):
+      output_type="replicated peaks", target="H3K27me3"
     - BigWig signal tracks from ATAC-seq on brain tissue:
       file_format="bigWig", assay_title="ATAC-seq", organ="brain", biosample_type="tissue"
 
@@ -459,10 +520,12 @@ async def encode_search_files(
         output_category: Output category ("raw data", "alignment", "signal", "annotation")
         assembly: Genome assembly ("GRCh38", "hg19", "mm10")
         assay_title: Filter by assay type of parent experiment
-        organism: Filter by organism of parent experiment
+        organism: Filter by organism of parent experiment. With organism set, files are
+            collected from up to 1000 matching experiments, 'total' is the number collected,
+            and 'total_note' appears when it is a lower bound.
         organ: Filter by organ of parent experiment
         biosample_type: Filter by biosample type ("tissue", "cell line", etc.)
-        target: Filter by ChIP/CUT&RUN target
+        target: Filter by ChIP-seq target
         status: File status (default: "released")
         preferred_default: If True, only default/recommended files
         search_term: Free text search
@@ -470,7 +533,9 @@ async def encode_search_files(
         offset: Skip first N results (pagination)
 
     Returns:
-        JSON with file results, total count, and pagination info.
+        JSON with file results, total count, and pagination info (has_more, next_offset, and
+        paging_note when no next_offset can be given). With organism set, 'total' is the number
+        of files collected, and 'total_note' appears when it is a lower bound.
     """
     client = await _get_client()
     limit = clamp_limit(limit)
@@ -495,8 +560,7 @@ async def encode_search_files(
     )
     total = result.get("total", 0)
     serialized = _serialize(result)
-    serialized["has_more"] = total > (offset + limit)
-    serialized["next_offset"] = offset + limit if total > (offset + limit) else None
+    serialized.update(_paging(total, offset, limit))
     if filter_warnings:
         serialized["filter_warnings"] = filter_warnings
     if not result.get("results"):
@@ -521,15 +585,19 @@ async def encode_download_files(
     """Download specific ENCODE files by accession to a local directory.
 
     Downloads files from ENCODE to your local machine. Supports MD5 verification,
-    concurrent downloads, and skip-if-already-downloaded.
+    concurrent downloads, and skip-if-already-downloaded. A file already at the target path
+    is replaced only once the new copy has downloaded (and passed the MD5 check, when
+    verify_md5 is on); a failed download leaves it as it was.
 
     WHEN TO USE: Use for downloading specific files by accession. For bulk downloads,
     prefer encode_batch_download.
     RELATED TOOLS: encode_batch_download, encode_search_files, encode_log_derived_file
 
     Args:
-        file_accessions: List of file accessions to download (e.g., ["ENCFF635JIA", "ENCFF388RZD"])
-        download_dir: Local directory path to save files (e.g., "./data/encode")
+        file_accessions: List of file accessions to download (e.g., ["ENCFF635JIA"])
+        download_dir: Local directory to save files (e.g., "/data/encode"). "~" is expanded. A relative
+            path starts at the project folder the client is working in when it names one
+            (CLAUDE_PROJECT_DIR), otherwise at the server's working directory.
         organize_by: How to organize downloaded files:
             - "flat": All files in download_dir (default)
             - "experiment": download_dir/ENCSR.../filename
@@ -579,7 +647,7 @@ async def encode_download_files(
 # ======================================================================
 
 
-@mcp.tool(annotations=_READONLY_API, title="Get Filter Values")
+@mcp.tool(annotations=_READONLY_LOCAL, title="Get Filter Values")
 async def encode_get_metadata(
     metadata_type: Literal[
         "assays",
@@ -658,7 +726,9 @@ async def encode_batch_download(
 
     First searches for files matching the criteria, then downloads them.
     By default runs in dry_run mode to preview what would be downloaded.
-    Set dry_run=False to actually download.
+    Set dry_run=False to actually download. A file already at the target path is replaced
+    only once the new copy has downloaded (and passed the MD5 check, when verify_md5 is on);
+    a failed download leaves it as it was.
 
     WHEN TO USE: Use for searching and downloading files in one step. Always use
     dry_run=True first to preview. For specific file accessions, use encode_download_files.
@@ -671,21 +741,25 @@ async def encode_batch_download(
     - Preview FASTQ downloads for mouse brain RNA-seq:
       file_format="fastq", assay_title="total RNA-seq", organ="brain",
       organism="Mus musculus", download_dir="/data/encode"
-    - Download IDR peaks for H3K27me3 in GRCh38:
-      output_type="IDR thresholded peaks", target="H3K27me3", assembly="GRCh38",
+    - Download replicated peaks for H3K27me3 in GRCh38 (histone ChIP-seq has no IDR peaks):
+      output_type="replicated peaks", target="H3K27me3", assembly="GRCh38",
       download_dir="/data/encode", dry_run=False
 
     Args:
-        download_dir: Local directory to save files
+        download_dir: Local directory to save files. "~" is expanded. A relative path starts at the
+            project folder the client is working in when it names one (CLAUDE_PROJECT_DIR), otherwise
+            at the server's working directory.
         file_format: File format filter ("fastq", "bam", "bed", "bigWig", etc.)
         output_type: Output type filter ("reads", "peaks", "signal", etc.)
         output_category: Output category ("raw data", "alignment", "annotation", etc.)
         assembly: Genome assembly ("GRCh38", "mm10", etc.)
         assay_title: Assay type ("Histone ChIP-seq", "ATAC-seq", "total RNA-seq", etc.)
-        organism: Organism (default: "Homo sapiens")
+        organism: Organism (default: "Homo sapiens"). With organism set, files are collected
+            from up to 1000 matching experiments, the total is the number collected, and
+            'total_note' appears when it is a lower bound.
         organ: Organ/tissue ("pancreas", "brain", "liver", etc.)
         biosample_type: Biosample type ("tissue", "cell line", "primary cell", etc.)
-        target: ChIP/CUT&RUN target ("H3K27me3", "CTCF", etc.)
+        target: ChIP-seq target label ("H3K27me3", "CTCF", etc.)
         preferred_default: If True, only download default/recommended files
         organize_by: File organization ("flat", "experiment", "format", "experiment_format")
         verify_md5: Verify downloads with MD5 checksums (default True)
@@ -695,7 +769,9 @@ async def encode_batch_download(
             continue a search that has more files than limit
 
     Returns:
-        JSON with download preview (dry_run=True) or download results (dry_run=False).
+        JSON with download preview (dry_run=True) or download results (dry_run=False), with
+        has_more, next_offset, and paging_note when no next_offset can be given. 'total_note'
+        appears when the total is a lower bound.
     """
     client = await _get_client()
     downloader = _get_downloader()
@@ -758,8 +834,7 @@ async def encode_batch_download(
             f"Found {preview['file_count']} files ({preview['total_size_human']}). Set dry_run=False to download."
         )
         preview["search_total"] = search_total
-        preview["has_more"] = search_total > offset + limit
-        preview["next_offset"] = offset + limit if search_total > offset + limit else None
+        preview.update(_paging(search_total, offset, limit))
         if total_note:
             preview["total_note"] = total_note
         if filter_warnings:
@@ -780,8 +855,7 @@ async def encode_batch_download(
             "total_size": sum(r.file_size for r in results if r.success),
             "total_size_human": _human_size(sum(r.file_size for r in results if r.success)),
         },
-        "has_more": search_total > offset + limit,
-        "next_offset": offset + limit if search_total > offset + limit else None,
+        **_paging(search_total, offset, limit),
     }
     if total_note:
         output["total_note"] = total_note
@@ -806,8 +880,11 @@ async def encode_manage_credentials(
     Most ENCODE data is public and requires no authentication.
     Credentials are only needed for unreleased or restricted datasets.
 
-    Credentials are stored securely in your OS keyring (macOS Keychain,
-    Linux Secret Service, Windows Credential Locker) and never in plaintext.
+    Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service,
+    Windows Credential Locker). Without a keyring they go to an encrypted file,
+    ~/.encode_connector/credentials.enc; when that cannot be written either, they are kept
+    in memory for this session only. ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY, when set,
+    are read from the environment, take priority over stored credentials, and are not stored.
 
     WHEN TO USE: Use only for accessing unreleased/restricted ENCODE data.
     Public data requires no authentication.
@@ -842,14 +919,19 @@ async def encode_manage_credentials(
                 await _client.close()
             _client = EncodeClient(credential_manager=_credential_manager)
 
-        return json.dumps(
-            {
+        if location.startswith("Memory only"):
+            stored = {
+                "success": True,
+                "message": f"Credentials stored in: {location}",
+                "note": "No keyring or credential file could be written; the credentials last only for this session.",
+            }
+        else:
+            stored = {
                 "success": True,
                 "message": f"Credentials stored securely in: {location}",
                 "note": "Credentials are encrypted and never stored in plaintext.",
-            },
-            indent=2,
-        )
+            }
+        return json.dumps(stored, indent=2)
 
     elif action == "check":
         has_creds = _credential_manager.has_credentials
@@ -874,13 +956,16 @@ async def encode_manage_credentials(
                 await _client.close()  # type: ignore[used-before-def]
             _client = EncodeClient(credential_manager=_credential_manager)
 
-        return json.dumps(
-            {
-                "success": True,
-                "message": "All stored credentials have been removed.",
-            },
-            indent=2,
-        )
+        cleared: dict[str, Any] = {
+            "success": True,
+            "message": "All stored credentials have been removed.",
+        }
+        if os.environ.get("ENCODE_ACCESS_KEY") and os.environ.get("ENCODE_SECRET_KEY"):
+            cleared["note"] = (
+                "ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY are still set. They are ignored until the "
+                "server restarts; then they supply credentials again, unless you unset them."
+            )
+        return json.dumps(cleared, indent=2)
 
     else:
         return json.dumps(
@@ -909,6 +994,10 @@ async def encode_get_facets(
     Returns faceted counts showing how many experiments/files exist for each
     filter value. Useful for exploring what's available before searching.
 
+    With search_type="Experiment" and an assay title that encode_search_experiments lists as a
+    FunctionalCharacterizationExperiment (CRISPR screens, MPRA, STARR-seq, ...), the facets of
+    that object type are read, as encode_search_experiments does.
+
     WHEN TO USE: Use to explore what data exists before searching. Shows counts
     per filter value. Best first step for unknown datasets.
     RELATED TOOLS: encode_get_metadata, encode_search_experiments
@@ -922,15 +1011,32 @@ async def encode_get_facets(
       assay_title="Histone ChIP-seq", organism="Mus musculus", organ="brain"
 
     Args:
-        search_type: Object type ("Experiment" or "File")
+        search_type: Object type ("Experiment", "FunctionalCharacterizationExperiment" or "File")
         assay_title: Pre-filter by assay type
-        organism: Pre-filter by organism
+        organism: Pre-filter by organism (Experiment only: File objects have no organism)
         organ: Pre-filter by organ
         biosample_type: Pre-filter by biosample type
 
     Returns:
-        JSON with facet names and their term counts.
+        JSON with facet names and their term counts, the 50 most frequent terms per facet.
+        `truncated_facets` names the facets that have more terms, with their total.
     """
+    if search_type not in FACET_SEARCH_TYPES:
+        return json.dumps(
+            {
+                "error": f"Unknown search_type {search_type!r}. "
+                "Use 'Experiment', 'FunctionalCharacterizationExperiment' or 'File'."
+            },
+            indent=2,
+        )
+    if search_type == "File" and organism:
+        return json.dumps(
+            {
+                "error": "File objects have no organism field, so organism cannot pre-filter File facets.",
+                "suggestion": "Use search_type='Experiment' with organism, or encode_search_files with organism.",
+            },
+            indent=2,
+        )
     client = await _get_client()
     filter_warnings = _validate_filters(assay_title, organ, biosample_type)
     filters = {}
@@ -943,16 +1049,20 @@ async def encode_get_facets(
     if biosample_type:
         filters["biosample_ontology.classification"] = biosample_type
 
+    if search_type == "Experiment" and assay_title in FUNCTIONAL_CHARACTERIZATION_ASSAY_TITLES:
+        search_type = "FunctionalCharacterizationExperiment"
     facets = await client.search_facets(search_type=search_type, **filters)
 
-    # Simplify output - show most useful facets
-    useful_facets = {}
+    # Keep every facet, cut each to its most frequent terms, and say which ones were cut
+    result: dict = {}
+    truncated: dict[str, dict[str, int]] = {}
     for field, terms in facets.items():
-        # Only include facets with reasonable number of terms
-        if len(terms) <= 200:
-            useful_facets[field] = terms[:50]  # Cap at 50 terms per facet
-
-    result: dict = dict(useful_facets)
+        ranked = sorted(terms, key=lambda t: t["count"], reverse=True)
+        result[field] = ranked[:MAX_FACET_TERMS]
+        if len(ranked) > MAX_FACET_TERMS:
+            truncated[field] = {"shown": MAX_FACET_TERMS, "total_terms": len(ranked)}
+    if truncated:
+        result["truncated_facets"] = truncated
     if filter_warnings:
         result["filter_warnings"] = filter_warnings
     return json.dumps(result, indent=2)
@@ -1108,7 +1218,29 @@ async def encode_track_experiment(
             elif isinstance(analysis, dict):
                 resolved_analyses.append(analysis)
 
-        pipelines = parse_encode_pipelines(resolved_analyses)
+        # the software that ran is on the analysis's own files (analysis_step_version), not on
+        # the current steps of the pipelines it names
+        files_by_analysis: dict[str, list] = {}
+        for analysis in resolved_analyses:
+            analysis_id = analysis.get("@id")
+            if not isinstance(analysis_id, str) or analysis_id in files_by_analysis:
+                continue
+            try:
+                found = await client.get_json(
+                    "/search/",
+                    {
+                        "type": "File",
+                        "analyses.@id": analysis_id,
+                        "field": list(ANALYSIS_FILE_SOFTWARE_FIELDS),
+                        "format": "json",
+                        "limit": "all",
+                    },
+                )
+                files_by_analysis[analysis_id] = found.get("@graph", [])
+            except Exception as e:
+                logger.warning("Skipping the software of analysis %r: %s", analysis_id, e)
+
+        pipelines = parse_encode_pipelines(resolved_analyses, files_by_analysis)
         pipe_count = tracker.store_pipeline_info(accession, pipelines)
         output["pipelines_found"] = pipe_count
         output["pipelines"] = pipelines
@@ -1271,7 +1403,7 @@ async def encode_compare_experiments(
 # ======================================================================
 
 
-@mcp.tool(annotations=_WRITE_LOCAL, title="Log Derived File")
+@mcp.tool(annotations=_APPEND_LOCAL, title="Log Derived File")
 async def encode_log_derived_file(
     file_path: str,
     source_accessions: list[str],
