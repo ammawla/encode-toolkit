@@ -1,0 +1,12 @@
+[project]
+name = "encode-toolkit-plugin"
+version = "0.3.4"
+description = "Third-party packages the ENCODE Toolkit MCP server bundled with this plugin needs at run time"
+requires-python = ">=3.10"
+dependencies = [
+    "httpx>=0.27",
+    "mcp>=1.0,<2",
+    "pydantic>=2.0",
+    "keyring>=25.0",
+    "cryptography>=42.0",
+]

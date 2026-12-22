@@ -153,7 +153,7 @@ install_docker() {
                 ;;
             Linux)
                 echo "Linux detected. Install Docker Engine:"
-                echo "  curl -fsSL https://get.docker.com | sh"
+                echo "  https://docs.docker.com/engine/install/"
                 echo "  sudo usermod -aG docker \$USER"
                 echo "  newgrp docker"
                 ;;

@@ -42,7 +42,7 @@
   "mcpServers": {
     "encode-toolkit": {
       "command": "npx",
-      "args": ["-y", "encode-toolkit@latest"]
+      "args": ["-y", "encode-toolkit@0.3.4"]
     }
   }
 }

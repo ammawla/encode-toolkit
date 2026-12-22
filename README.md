@@ -797,7 +797,7 @@ pytest
 <summary><strong>"Server not found" in Claude Desktop</strong></summary>
 
 - Make sure you restarted Claude Desktop after adding the config
-- Verify `uvx` is installed: `pip install uv` or `curl -LsSf https://astral.sh/uv/install.sh | sh`
+- Verify `uvx` is installed: `pip install uv`, or follow https://docs.astral.sh/uv/getting-started/installation/
 
 </details>
 

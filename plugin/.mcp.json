@@ -1,9 +1,18 @@
 {
   "mcpServers": {
     "encode-toolkit": {
-      "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "encode-toolkit@latest"]
+      "command": "uv",
+      "args": [
+        "run",
+        "--directory", "${CLAUDE_PLUGIN_ROOT}",
+        "--project", "${CLAUDE_PLUGIN_ROOT}",
+        "--frozen", "--isolated", "--no-dev", "--no-build", "--no-config", "--no-python-downloads",
+        "${CLAUDE_PLUGIN_ROOT}/server.py"
+      ],
+      "env": {
+        "ENCODE_ACCESS_KEY": "${user_config.encode_access_key}",
+        "ENCODE_SECRET_KEY": "${user_config.encode_secret_key}"
+      }
     }
   }
 }

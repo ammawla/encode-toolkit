@@ -19,7 +19,13 @@ Help the user set up the ENCODE Toolkit server. The server connects Claude to th
 
 ## Installation
 
-The ENCODE Toolkit server is installed via `uvx` (recommended) or `pip`:
+### As the Claude plugin (recommended)
+
+When ENCODE Toolkit is installed as a plugin, the plugin starts the server itself from the source it carries. Do not add a second server. The plugin needs `uv` and Python 3.10 or later on the PATH; to install uv, follow https://docs.astral.sh/uv/getting-started/installation/ and restart Claude.
+
+### As a standalone MCP server
+
+Without the plugin (other clients, or tools only), the server is on PyPI and runs with `uvx` (recommended) or `pip`:
 
 ### For Claude Code (CLI)
 ```bash
@@ -130,12 +136,10 @@ If all three work, your setup is complete.
 Most ENCODE data is public and needs no authentication. For restricted/unreleased data:
 
 1. Get API credentials (requires an ENCODE account): log in at https://www.encodeproject.org, open your user profile page from the account menu (Profile, at `/users/<id>/`), and choose "Add Access Key". See https://www.encodeproject.org/help/rest-api/ for details
-2. Store them:
-   ```
-   Ask: "Store my ENCODE credentials"
-   → Calls encode_manage_credentials(action="store", access_key="...", secret_key="...")
-   ```
-3. Credentials are encrypted via the OS keyring (macOS Keychain, Windows Credential Manager, or Linux Secret Service)
+2. Give them to the server, in one of two ways:
+   - With the plugin: enter them in the plugin's options ("ENCODE access key" and "ENCODE secret key"). Claude keeps them and passes them to the server; they never appear in the conversation. A standalone server reads the same values from the `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` environment variables.
+   - With the tool: ask "Store my ENCODE credentials", which calls `encode_manage_credentials(action="store", access_key="...", secret_key="...")`. The keys pass through the conversation this way.
+3. Keys stored with the tool are kept in the OS keyring (macOS Keychain, Windows Credential Manager, or Linux Secret Service), or in an encrypted file when no keyring is available. Keys from the plugin's options or the environment are held in memory only and take priority
 4. To verify: `encode_manage_credentials(action="check")`
 5. To remove: `encode_manage_credentials(action="clear")`
 
@@ -248,7 +252,7 @@ Beyond the 20 tools, the ENCODE Toolkit includes 47 skills providing domain expe
 | Problem | Cause | Fix |
 |---------|-------|-----|
 | "Server not found" | Claude not restarted after config change | Restart Claude Desktop / reload Claude Code |
-| "uvx not found" | uv not installed | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+| "uv not found" or "uvx not found" | uv not installed | Install uv: https://docs.astral.sh/uv/getting-started/installation/ |
 | Timeout errors | Slow connection or ENCODE API load | Retry; rate limit (10 req/sec) is handled automatically |
 | 403 on downloads | File requires authentication | `encode_manage_credentials(action="store", ...)` |
 | No results returned | Filters too narrow | Broaden filters; use `encode_get_facets` to see available data |
