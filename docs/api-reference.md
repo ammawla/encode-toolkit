@@ -1,8 +1,8 @@
-# ENCODE MCP API Reference
+# ENCODE Toolkit API Reference
 
 *Author: Dr. Alex M. Mawla, PhD*
 
-Complete reference for all 20 MCP tools provided by the ENCODE connector. Each tool includes its full parameter list, return format, and usage examples.
+Complete reference for all 20 MCP tools of the ENCODE Toolkit server, an independent client of the ENCODE portal. Each tool includes its full parameter list, return format, and usage examples.
 
 ---
 
@@ -44,7 +44,7 @@ Complete reference for all 20 MCP tools provided by the ENCODE connector. Each t
 
 ### `encode_search_experiments`
 
-Search ENCODE experiments using 20+ filters. Returns paginated results with experiment metadata.
+Search ENCODE experiments using 19 filters. Returns paginated results with experiment metadata.
 
 #### Parameters
 
@@ -55,7 +55,7 @@ Search ENCODE experiments using 20+ filters. Returns paginated results with expe
 | `organ` | string \| null | null | Organ or tissue system. See [Organs](#organs). |
 | `biosample_type` | string \| null | null | Sample classification: `"tissue"`, `"cell line"`, `"primary cell"`, `"in vitro differentiated cells"`, `"organoid"` |
 | `biosample_term_name` | string \| null | null | Specific biosample name (e.g., `"GM12878"`, `"HepG2"`, `"K562"`, `"pancreas"`) |
-| `target` | string \| null | null | ChIP/CUT&RUN target (e.g., `"H3K27me3"`, `"H3K4me3"`, `"CTCF"`, `"p300"`) |
+| `target` | string \| null | null | ChIP-seq target label (e.g., `"H3K27me3"`, `"H3K4me3"`, `"CTCF"`, `"EP300"`) |
 | `status` | string | `"released"` | Data status: `"released"`, `"archived"`, `"revoked"` |
 | `lab` | string \| null | null | Submitting lab name |
 | `award` | string \| null | null | Funding project identifier |
@@ -64,7 +64,7 @@ Search ENCODE experiments using 20+ filters. Returns paginated results with expe
 | `life_stage` | string \| null | null | `"embryonic"`, `"postnatal"`, `"child"`, `"adult"` |
 | `sex` | string \| null | null | `"male"`, `"female"`, `"mixed"` |
 | `treatment` | string \| null | null | Treatment name for perturbation experiments |
-| `genetic_modification` | string \| null | null | `"CRISPR"`, `"RNAi"` |
+| `genetic_modification` | string \| null | null | Modification method: `"CRISPR"`, `"RNAi"`, `"TALEN"`, `"site-specific recombination"`, `"mutagen treatment"`, `"homologous recombination"` |
 | `perturbed` | bool \| null | null | `true` for perturbation experiments only |
 | `search_term` | string \| null | null | Free text search across all fields |
 | `date_released_from` | string \| null | null | Start date (`YYYY-MM-DD`) |
@@ -81,23 +81,23 @@ Search ENCODE experiments using 20+ filters. Returns paginated results with expe
       "accession": "ENCSR133RZO",
       "assay_title": "Histone ChIP-seq",
       "target": "H3K27me3",
-      "biosample_summary": "pancreas tissue male adult (54 years)",
+      "biosample_summary": "Homo sapiens pancreas tissue female child (16 years)",
       "organism": "Homo sapiens",
       "organ": "pancreas",
       "biosample_type": "tissue",
       "status": "released",
-      "date_released": "2023-05-15",
-      "description": "H3K27me3 ChIP-seq on human pancreas",
-      "lab": "Bing Ren, UCSD",
-      "file_count": 24,
-      "replication_type": "isogenic",
-      "life_stage": "adult",
+      "date_released": "2021-06-24",
+      "description": "H3K27me3 ChIP-seq on pancreas tissue female child (16 years)",
+      "lab": "Bradley Bernstein, Broad",
+      "file_count": 14,
+      "replication_type": "unreplicated",
+      "life_stage": "child 16 years",
       "assembly": ["GRCh38"],
       "audit_error_count": 0,
-      "audit_not_compliant_count": 1,
-      "audit_warning_count": 3,
+      "audit_not_compliant_count": 0,
+      "audit_warning_count": 8,
       "audit_internal_action_count": 2,
-      "dbxrefs": ["GEO:GSE123456"],
+      "dbxrefs": ["GEO:GSE187091"],
       "url": "https://www.encodeproject.org/experiments/ENCSR133RZO/"
     }
   ],
@@ -109,12 +109,15 @@ Search ENCODE experiments using 20+ filters. Returns paginated results with expe
 }
 ```
 
+This is the first of the 66 records for `assay_title="Histone ChIP-seq", organ="pancreas", biosample_type="tissue"`.
+
 Notes on the shape:
 
 - Audits are four flat integers (`audit_error_count`, `audit_not_compliant_count`, `audit_warning_count`, `audit_internal_action_count`), not a nested object.
 - `assembly` is a list of the assemblies seen on the experiment's files.
 - `organ` is a comma-joined string when a biosample maps to several organ slims.
-- `next_offset` is `null` once the result set is exhausted; the key is always present.
+- The `life_stage` field holds ENCODE's `life_stage_age` text (`"child 16 years"`); it is not a `life_stage` filter value. Records of CRISPR screens, MPRA and STARR-seq leave it empty.
+- `next_offset` is `null` once the result set is exhausted; the key is always present. ENCODE refuses searches that skip results, so the tool reads each page from the top and can page through the first 1000 results only: when more match, `next_offset` is `null` there and a `paging_note` string says to add filters. An `offset` of 1000 or more is refused.
 - `filter_warnings` (array of strings) is added when `assay_title`, `organ`, or `biosample_type` is not one of the known ENCODE values.
 - `suggestion` (string) is added when `results` is empty.
 
@@ -131,7 +134,11 @@ assay_title="ATAC-seq", organism="Mus musculus", organ="brain"
 assay_title="total RNA-seq", biosample_term_name="GM12878"
 
 # Free text search
-search_term="CRISPR screen pancreatic"
+search_term="islet"
+
+# CRISPR screens (ENCODE stores CRISPR screens, MPRA and STARR-seq as
+# FunctionalCharacterizationExperiment objects; these assay titles search that type)
+assay_title="Flow-FISH CRISPR screen", biosample_term_name="K562"
 
 # Date range
 date_released_from="2024-01-01", date_released_to="2024-12-31"
@@ -158,26 +165,32 @@ Get live counts showing how many experiments or files exist for each filter valu
 ```json
 {
   "assay_title": [
-    {"term": "Histone ChIP-seq", "count": 412},
-    {"term": "TF ChIP-seq", "count": 188},
-    {"term": "ATAC-seq", "count": 96}
+    {"term": "Histone ChIP-seq", "count": 73},
+    {"term": "DNase-seq", "count": 31},
+    {"term": "Control ChIP-seq", "count": 28}
   ],
   "target.label": [
-    {"term": "H3K27me3", "count": 12},
-    {"term": "H3K4me3", "count": 11}
+    {"term": "H3K4me3", "count": 14},
+    {"term": "H3K27ac", "count": 13},
+    {"term": "H3K27me3", "count": 12}
   ],
   "biosample_ontology.classification": [
-    {"term": "tissue", "count": 45},
-    {"term": "cell line", "count": 21}
+    {"term": "tissue", "count": 66},
+    {"term": "cell line", "count": 7}
   ]
 }
 ```
 
+An excerpt of the reply to `assay_title="Histone ChIP-seq", organ="pancreas"`. The `assay_title` facet lists every assay on pancreas: the portal counts each facet with its own filter left out.
+
 Notes on the shape:
 
 - The top-level keys are ENCODE facet field names taken verbatim from the portal (`assay_title`, `status`, `target.label`, `biosample_ontology.classification`, `biosample_ontology.organ_slims`, `lab.title`, ...). Which ones appear depends on `search_type` and the filters — there is no fixed set and no `"facets"` wrapper.
-- Every facet value is an array of `{"term": ..., "count": ...}` objects. Terms with a zero count are dropped, facets with more than 200 terms are omitted entirely, and surviving facets are capped at their first 50 terms.
+- Every facet value is an array of `{"term": ..., "count": ...}` objects, most frequent first. Terms with a zero count are dropped, and each facet keeps its 50 most frequent terms.
+- `truncated_facets` is added when a facet had more than 50 terms: it maps each cut facet to `{"shown": 50, "total_terms": N}`.
 - `filter_warnings` (array of strings) is added when a pre-filter value is not a known ENCODE value.
+- The counts cover every status the portal shows (released, archived, revoked); the search tools default to `status="released"`, so their totals can be smaller.
+- A `search_type` other than `"Experiment"` or `"File"`, or `organism` together with `search_type="File"` (File objects have no organism field), returns `{"error": ...}` (the latter with a `suggestion`) instead of facets.
 
 #### Examples
 
@@ -217,7 +230,7 @@ List all valid values for a given filter parameter. Useful for discovering the c
     "total RNA-seq",
     "..."
   ],
-  "count": 79
+  "count": 74
 }
 ```
 
@@ -225,12 +238,12 @@ List all valid values for a given filter parameter. Useful for discovering the c
 
 | metadata_type | Values |
 |---------------|--------|
-| assays | 79 |
+| assays | 74 |
 | organisms | 5 |
 | organs | 66 |
 | biosample_types | 8 |
 | file_formats | 38 |
-| output_types | 88 |
+| output_types | 91 |
 | output_categories | 6 |
 | assemblies | 17 |
 | life_stages | 7 |
@@ -260,59 +273,65 @@ Get complete metadata for a single experiment, including all associated files, c
   "assay_title": "Histone ChIP-seq",
   "assay_term_name": "ChIP-seq",
   "target": "H3K27me3",
-  "biosample_summary": "pancreas tissue male adult (54 years)",
-  "description": "H3K27me3 ChIP-seq on human pancreas",
+  "biosample_summary": "Homo sapiens pancreas tissue female child (16 years)",
+  "description": "H3K27me3 ChIP-seq on pancreas tissue female child (16 years)",
   "status": "released",
-  "date_released": "2023-05-15",
-  "lab": "Bing Ren, UCSD",
+  "date_released": "2021-06-24",
+  "lab": "Bradley Bernstein, Broad",
   "award": "ENCODE",
   "organism": "Homo sapiens",
   "organ": "pancreas",
   "biosample_type": "tissue",
-  "life_stage": "adult",
-  "replication_type": "isogenic",
+  "life_stage": "child 16 years",
+  "replication_type": "unreplicated",
   "assembly": ["GRCh38"],
-  "bio_replicate_count": 2,
+  "bio_replicate_count": 1,
   "tech_replicate_count": 2,
-  "possible_controls": ["ENCSR000AKS"],
+  "possible_controls": ["ENCSR618UQQ"],
   "related_series": [],
-  "documents": [],
+  "documents": [
+    "/documents/75bad2f5-a924-40fe-9c48-ed322649bc31/",
+    "..."
+  ],
   "url": "https://www.encodeproject.org/experiments/ENCSR133RZO/",
   "files": [
     {
       "accession": "ENCFF635JIA",
       "file_format": "bed",
       "file_type": "bed narrowPeak",
-      "output_type": "IDR thresholded peaks",
+      "output_type": "pseudoreplicated peaks",
       "output_category": "annotation",
-      "file_size": 1258291,
-      "file_size_human": "1.2 MB",
+      "file_size": 40482,
+      "file_size_human": "39.5 KB",
       "assembly": "GRCh38",
-      "biological_replicates": [1, 2],
-      "technical_replicates": ["1_1", "2_1"],
+      "biological_replicates": [1],
+      "technical_replicates": ["1_1", "1_2"],
       "status": "released",
       "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
-      "s3_uri": "s3://encode-public/2023/05/15/ENCFF635JIA.bed.gz",
-      "md5sum": "5d41402abc4b2a76b9719d911017c592",
+      "s3_uri": "s3://encode-public/2021/06/23/c5d28a48-3c7c-4b0f-978c-0ab0ec5c6068/ENCFF635JIA.bed.gz",
+      "md5sum": "2a41c04233d7ba1cac7b73b912161d50",
       "experiment_accession": "ENCSR133RZO",
       "experiment_assay": "Histone ChIP-seq",
-      "biosample_summary": "pancreas tissue male adult (54 years)",
+      "biosample_summary": "",
       "preferred_default": true,
-      "date_created": "2023-05-15T10:23:45.123456+00:00"
-    }
+      "date_created": "2021-06-23T11:04:10.999047+00:00"
+    },
+    "..."
   ],
   "audit_error_count": 0,
-  "audit_not_compliant_count": 1,
-  "audit_warning_count": 3,
+  "audit_not_compliant_count": 0,
+  "audit_warning_count": 8,
   "audit_internal_action_count": 2
 }
 ```
+
+The experiment has 14 files (5 documents); one of each is shown.
 
 Notes on the shape:
 
 - Controls are under `possible_controls` (a list of accessions), not `controls`.
 - Audit levels are the four `audit_*_count` integers; there is no nested `audit` object and no per-file audit information.
-- `files` holds complete file records — the same 19 fields `encode_get_file_info` returns.
+- `files` holds complete file records — the same 19 fields `encode_get_file_info` returns. Their `biosample_summary` is empty: ENCODE's File objects carry no biosample summary (the experiment's is at the top level). The same holds in every tool that returns file records.
 - An unknown or malformed accession raises a tool error rather than returning an `error` field.
 
 #### Accession format
@@ -330,7 +349,7 @@ ENCODE accessions follow the pattern `ENC` + 2-4 uppercase letters + 3-8 alphanu
 
 ### `encode_list_files`
 
-List all files for a specific experiment with optional format, type, and assembly filters.
+List the files of a specific experiment with optional format, type, and assembly filters.
 
 #### Parameters
 
@@ -345,38 +364,46 @@ List all files for a specific experiment with optional format, type, and assembl
 | `status` | string \| null | null | `"released"`, `"archived"`, `"in progress"` |
 | `preferred_default` | bool \| null | null | `true` returns only recommended files |
 | `limit` | int | 200 | Max files to return (clamped to 1-1000) |
+| `offset` | int | 0 | Skip the first N matching files. Pass the previous reply's `next_offset` to continue |
 
 #### Returns
 
-A bare JSON array of file records — there is no `results` wrapper, no `total`, and no pagination keys.
-
 ```json
-[
-  {
-    "accession": "ENCFF635JIA",
-    "file_format": "bed",
-    "file_type": "bed narrowPeak",
-    "output_type": "IDR thresholded peaks",
-    "output_category": "annotation",
-    "file_size": 1258291,
-    "file_size_human": "1.2 MB",
-    "assembly": "GRCh38",
-    "biological_replicates": [1, 2],
-    "technical_replicates": ["1_1", "2_1"],
-    "status": "released",
-    "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
-    "s3_uri": "s3://encode-public/2023/05/15/ENCFF635JIA.bed.gz",
-    "md5sum": "5d41402abc4b2a76b9719d911017c592",
-    "experiment_accession": "ENCSR133RZO",
-    "experiment_assay": "Histone ChIP-seq",
-    "biosample_summary": "pancreas tissue male adult (54 years)",
-    "preferred_default": true,
-    "date_created": "2023-05-15T10:23:45.123456+00:00"
-  }
-]
+{
+  "files": [
+    {
+      "accession": "ENCFF635JIA",
+      "file_format": "bed",
+      "file_type": "bed narrowPeak",
+      "output_type": "pseudoreplicated peaks",
+      "output_category": "annotation",
+      "file_size": 40482,
+      "file_size_human": "39.5 KB",
+      "assembly": "GRCh38",
+      "biological_replicates": [1],
+      "technical_replicates": ["1_1", "1_2"],
+      "status": "released",
+      "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
+      "s3_uri": "s3://encode-public/2021/06/23/c5d28a48-3c7c-4b0f-978c-0ab0ec5c6068/ENCFF635JIA.bed.gz",
+      "md5sum": "2a41c04233d7ba1cac7b73b912161d50",
+      "experiment_accession": "ENCSR133RZO",
+      "experiment_assay": "Histone ChIP-seq",
+      "biosample_summary": "",
+      "preferred_default": true,
+      "date_created": "2021-06-23T11:04:10.999047+00:00"
+    }
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
-`file_size` is in bytes; `file_size_human` is the formatted version (`"1.2 MB"`). The absolute download link is `download_url` (there is no `href` or `path` field).
+This is `experiment_accession="ENCSR133RZO", file_format="bed"`: the experiment has one BED file (and 14 files in all).
+
+- `files` holds the file records, the same 19 fields `encode_get_file_info` returns.
+- `total` is the number of files that match the filters. When it is larger than `offset + limit`, `has_more` is true and `next_offset` is the `offset` for the next call; otherwise `next_offset` is `null`.
+- `file_size` is in bytes; `file_size_human` is the formatted version (`"39.5 KB"`). The absolute download link is `download_url` (there is no `href` or `path` field).
 
 ---
 
@@ -397,7 +424,7 @@ Search files across all experiments. Combines experiment filters (assay, organ, 
 | `organism` | string \| null | null | Organism of parent experiment |
 | `organ` | string \| null | null | Organ of parent experiment |
 | `biosample_type` | string \| null | null | Biosample type |
-| `target` | string \| null | null | ChIP/CUT&RUN target |
+| `target` | string \| null | null | ChIP-seq target label |
 | `status` | string | `"released"` | File status |
 | `preferred_default` | bool \| null | null | Only recommended files |
 | `search_term` | string \| null | null | Free text search |
@@ -410,28 +437,28 @@ Search files across all experiments. Combines experiment filters (assay, organ, 
 {
   "results": [
     {
-      "accession": "ENCFF388RZD",
+      "accession": "ENCFF186PZN",
       "file_format": "bigWig",
       "file_type": "bigWig",
       "output_type": "fold change over control",
       "output_category": "signal",
-      "file_size": 419430400,
-      "file_size_human": "400.0 MB",
+      "file_size": 1325853979,
+      "file_size_human": "1.2 GB",
       "assembly": "GRCh38",
-      "biological_replicates": [1, 2],
-      "technical_replicates": ["1_1", "2_1"],
+      "biological_replicates": [1],
+      "technical_replicates": ["1_1", "1_2"],
       "status": "released",
-      "download_url": "https://www.encodeproject.org/files/ENCFF388RZD/@@download/ENCFF388RZD.bigWig",
-      "s3_uri": "s3://encode-public/2023/05/15/ENCFF388RZD.bigWig",
-      "md5sum": "098f6bcd4621d373cade4e832627b4f6",
+      "download_url": "https://www.encodeproject.org/files/ENCFF186PZN/@@download/ENCFF186PZN.bigWig",
+      "s3_uri": "s3://encode-public/2021/06/23/b5191082-6b64-4f95-880d-94a9852eb764/ENCFF186PZN.bigWig",
+      "md5sum": "a735b39e5a074c39a42db7299767a444",
       "experiment_accession": "ENCSR133RZO",
       "experiment_assay": "Histone ChIP-seq",
-      "biosample_summary": "pancreas tissue male adult (54 years)",
+      "biosample_summary": "",
       "preferred_default": false,
-      "date_created": "2023-05-15T10:25:11.987654+00:00"
+      "date_created": "2021-06-23T11:04:07.731630+00:00"
     }
   ],
-  "total": 142,
+  "total": 34,
   "limit": 25,
   "offset": 0,
   "has_more": true,
@@ -439,12 +466,14 @@ Search files across all experiments. Combines experiment filters (assay, organ, 
 }
 ```
 
+This is the first of the 34 records for `file_format="bigWig", output_type="fold change over control", assay_title="Histone ChIP-seq", organ="pancreas", target="H3K27me3"`.
+
 Notes on the shape:
 
 - The parent experiment is `experiment_accession` (with `experiment_assay` alongside it); this tool does not emit a `dataset` field.
 - Sizes are per file only — nothing here aggregates them. Use `encode_batch_download` with `dry_run=True` for a total.
-- `filter_warnings` and `suggestion` behave as in `encode_search_experiments`.
-- Setting `organism` switches the search to a two-step walk (experiments first, then their files). On that path `total` counts only the files collected so far, and a `total_note` string is added saying so.
+- `filter_warnings` and `suggestion` behave as in `encode_search_experiments`, and so does paging: only the first 1000 results can be paged through (`paging_note` says when more match).
+- Setting `organism` switches the search to a two-step walk (experiments first, then their files). On that path `total` counts the files the walk collected, and a `total_note` string is added when that count is a lower bound: the walk stopped once it held more files than the page needs, or it could not read every matching experiment.
 
 #### Examples
 
@@ -452,8 +481,10 @@ Notes on the shape:
 # All BED files from pancreas ChIP-seq
 file_format="bed", assay_title="Histone ChIP-seq", organ="pancreas"
 
-# IDR peaks for H3K27me3 in GRCh38
-output_type="IDR thresholded peaks", target="H3K27me3", assembly="GRCh38"
+# Replicated peaks for H3K27me3 in GRCh38. Histone ChIP-seq has no IDR thresholded peaks
+# (those exist for TF ChIP-seq, ATAC-seq and DNase-seq); single-replicate histone
+# experiments have "pseudoreplicated peaks" instead.
+output_type="replicated peaks", target="H3K27me3", assembly="GRCh38"
 
 # BigWig signal tracks from brain ATAC-seq
 file_format="bigWig", assay_title="ATAC-seq", organ="brain"
@@ -478,26 +509,26 @@ Get detailed metadata for a single file by accession.
   "accession": "ENCFF635JIA",
   "file_format": "bed",
   "file_type": "bed narrowPeak",
-  "output_type": "IDR thresholded peaks",
+  "output_type": "pseudoreplicated peaks",
   "output_category": "annotation",
-  "file_size": 1258291,
-  "file_size_human": "1.2 MB",
+  "file_size": 40482,
+  "file_size_human": "39.5 KB",
   "assembly": "GRCh38",
-  "biological_replicates": [1, 2],
-  "technical_replicates": ["1_1", "2_1"],
+  "biological_replicates": [1],
+  "technical_replicates": ["1_1", "1_2"],
   "status": "released",
   "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
-  "s3_uri": "s3://encode-public/2023/05/15/ENCFF635JIA.bed.gz",
-  "md5sum": "5d41402abc4b2a76b9719d911017c592",
+  "s3_uri": "s3://encode-public/2021/06/23/c5d28a48-3c7c-4b0f-978c-0ab0ec5c6068/ENCFF635JIA.bed.gz",
+  "md5sum": "2a41c04233d7ba1cac7b73b912161d50",
   "experiment_accession": "ENCSR133RZO",
   "experiment_assay": "Histone ChIP-seq",
-  "biosample_summary": "pancreas tissue male adult (54 years)",
+  "biosample_summary": "",
   "preferred_default": true,
-  "date_created": "2023-05-15T10:23:45.123456+00:00"
+  "date_created": "2021-06-23T11:04:10.999047+00:00"
 }
 ```
 
-These 19 fields are the complete record. Sequencing details such as run type, read length, or paired-end partner are not included, and quality metrics are not returned by this tool — query the ENCODE portal directly if you need them.
+These 19 fields are the complete record (`biosample_summary` is empty; see `encode_get_experiment`). Sequencing details such as run type, read length, or paired-end partner are not included, and quality metrics are not returned by this tool — query the ENCODE portal directly if you need them.
 
 ---
 
@@ -533,8 +564,8 @@ Download specific files by accession to a local directory. Supports MD5 verifica
     {
       "accession": "ENCFF635JIA",
       "file_path": "/Users/you/data/ENCFF635JIA.bed.gz",
-      "file_size": 1258291,
-      "file_size_human": "1.2 MB",
+      "file_size": 40482,
+      "file_size_human": "39.5 KB",
       "success": true,
       "error": "",
       "md5_verified": true
@@ -542,16 +573,16 @@ Download specific files by accession to a local directory. Supports MD5 verifica
   ],
   "errors": [
     {
-      "accession": "ENCFF000XXX",
-      "error": "Client error '404 Not Found' for url 'https://www.encodeproject.org/files/ENCFF000XXX/'"
+      "accession": "ENCFF999ZZZ",
+      "error": "Client error '404 Not Found' for url 'https://www.encodeproject.org/files/ENCFF999ZZZ/?format=json&frame=object'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/404"
     }
   ],
   "summary": {
     "total_requested": 2,
     "successful": 1,
     "failed": 1,
-    "total_size": 1258291,
-    "total_size_human": "1.2 MB"
+    "total_size": 40482,
+    "total_size_human": "39.5 KB"
   }
 }
 ```
@@ -577,7 +608,7 @@ Search for files and download them all in one step. Defaults to **dry-run mode**
 | `organism` | string | `"Homo sapiens"` | Organism |
 | `organ` | string \| null | null | Organ |
 | `biosample_type` | string \| null | null | Biosample type |
-| `target` | string \| null | null | ChIP/CUT&RUN target |
+| `target` | string \| null | null | ChIP-seq target label |
 | `preferred_default` | bool \| null | null | Only recommended files |
 | `organize_by` | string | `"experiment"` | File organization |
 | `verify_md5` | bool | `true` | Verify checksums |
@@ -596,9 +627,9 @@ Search for files and download them all in one step. Defaults to **dry-run mode**
     {
       "accession": "ENCFF635JIA",
       "file_format": "bed",
-      "output_type": "IDR thresholded peaks",
-      "file_size": 1258291,
-      "file_size_human": "1.2 MB",
+      "output_type": "pseudoreplicated peaks",
+      "file_size": 40482,
+      "file_size_human": "39.5 KB",
       "target_path": "/data/encode/ENCSR133RZO/ENCFF635JIA.bed.gz",
       "already_exists": false
     }
@@ -611,7 +642,7 @@ Search for files and download them all in one step. Defaults to **dry-run mode**
 }
 ```
 
-Each entry in `files` is an object with those seven keys — `target_path` is where the file would land and `already_exists` says whether it is there already. `search_total` is how many files the underlying walk collected, a lower bound rather than a portal match count; `file_count` is how many of them this call would download (at most `limit`).
+Each entry in `files` is an object with those seven keys — `target_path` is where the file would land and `already_exists` says whether it is there already. `search_total` is how many files the underlying walk collected: exact when there is no `total_note`, a lower bound when there is one; `file_count` is how many of them this call would download (at most `limit`).
 
 #### Returns (dry_run=false)
 
@@ -621,8 +652,8 @@ Each entry in `files` is an object with those seven keys — `target_path` is wh
     {
       "accession": "ENCFF635JIA",
       "file_path": "/data/encode/ENCSR133RZO/ENCFF635JIA.bed.gz",
-      "file_size": 1258291,
-      "file_size_human": "1.2 MB",
+      "file_size": 40482,
+      "file_size_human": "39.5 KB",
       "success": true,
       "error": "",
       "md5_verified": true
@@ -642,7 +673,7 @@ Each entry in `files` is an object with those seven keys — `target_path` is wh
 }
 ```
 
-The summary differs from `encode_download_files`: it reports `total_found` (the same lower bound as `search_total`) and `total_downloaded`, and there is no separate `errors` list — a failed download appears in `downloaded` with `"success": false`.
+The summary differs from `encode_download_files`: it reports `total_found` (the same count as `search_total`) and `total_downloaded`, and there is no separate `errors` list — a failed download appears in `downloaded` with `"success": false`.
 
 #### Returns (no matches)
 
@@ -652,12 +683,11 @@ The summary differs from `encode_download_files`: it reports `total_found` (the 
   "total": 0,
   "has_more": false,
   "next_offset": null,
-  "suggestion": "Try broadening your search filters. Use encode_get_facets to see what data is available for your criteria.",
-  "total_note": "Lower bound: files collected so far from matching experiments, not the full count"
+  "suggestion": "Try broadening your search filters. Use encode_get_facets to see what data is available for your criteria."
 }
 ```
 
-`total_note` is present in all three shapes: `organism` always has a value here (it defaults to `"Homo sapiens"` and cannot be null), so the file search always takes its two-step walk over matching experiments. All three shapes also gain `filter_warnings` when a filter value is not a known ENCODE value. When `has_more` is true, call the tool again with `offset` set to `next_offset` to reach the rest.
+`organism` always has a value here (it defaults to `"Homo sapiens"` and cannot be null), so the file search always takes its two-step walk over matching experiments. `total_note` appears in any of the three shapes when that walk's count is a lower bound: it stopped once it held more files than the page needs, or it could not read every matching experiment, in which case the note says how many it read. All three shapes also gain `filter_warnings` when a filter value is not a known ENCODE value. When `has_more` is true, call the tool again with `offset` set to `next_offset` to reach the rest; past the first 1000 files `next_offset` is `null` and a `paging_note` says to narrow the filters instead.
 
 ---
 
@@ -681,31 +711,34 @@ Add an experiment to your local library. Automatically fetches and stores associ
 ```json
 {
   "tracking": {
-    "accession": "ENCSR133RZO",
+    "accession": "ENCSR425FUS",
     "action": "tracked"
   },
   "auto_linked_references": [
-    {"type": "geo_accession", "id": "GSE123456"}
+    {"type": "geo_accession", "id": "GSE187594"}
   ],
   "publications_found": 1,
   "publications": [
     {
-      "pmid": "32728249",
-      "doi": "10.1038/s41586-020-2493-4",
-      "title": "An atlas of gene regulatory elements in adult mouse cerebrum",
-      "authors": "Li YE, Preissl S, Hou X",
-      "journal": "Nature",
-      "year": "2020",
-      "abstract": ""
+      "pmid": "35045337",
+      "doi": "10.1016/j.neuron.2021.12.019",
+      "title": "Genome-wide Identification of the Genetic Basis of Amyotrophic Lateral Sclerosis",
+      "authors": "Sai Zhang, Johnathan Cooper-Knock, Annika K. Weimer, ...",
+      "journal": "Neuron",
+      "year": "2022",
+      "abstract": "Amyotrophic lateral sclerosis (ALS) is a complex disease leading to motor neuron ..."
     }
   ],
   "pipelines_found": 1,
   "pipelines": [
     {
-      "title": "Histone ChIP-seq 2 (unreplicated)",
-      "version": "1.7.1",
+      "title": "ENCODE4 v1.9.0 GRCh38",
+      "version": "1.9.0",
       "software": [
-        {"name": "bowtie2", "version": "2.3.4.3"}
+        {"name": "BWA", "version": "0.7.17"},
+        {"name": "Samtools", "version": "1.9"},
+        {"name": "Sambamba", "version": "0.6.6"},
+        "..."
       ],
       "status": "released"
     }
@@ -713,9 +746,13 @@ Add an experiment to your local library. Automatically fetches and stores associ
 }
 ```
 
+ENCSR425FUS is a Histone ChIP-seq (H3K27ac) experiment whose ENCODE record cites a publication; `authors`, `abstract` and the 13 `software` entries are shortened here. Many experiments cite none: tracking ENCSR133RZO gives `"publications_found": 0` and one pipeline, `"ENCODE4 v1.8.0 GRCh38"`.
+
 Notes on the shape:
 
 - `tracking.action` is `"tracked"` for a new row or `"updated"` when the experiment was already in the library.
+- `publications` come from the experiment's `references` on the ENCODE portal; `authors` is the portal's author list as one comma-separated string.
+- `pipelines` has one entry per ENCODE analysis of the experiment: `title` and `version` are the analysis's, `software` lists the tools and versions of its pipeline.
 - `auto_linked_references` appears only when a `GEO:` or `PMID:` cross-reference was newly linked from the experiment's `dbxrefs`.
 - `publications_found` / `publications` are present only with `fetch_publications=true`, `pipelines_found` / `pipelines` only with `fetch_pipelines=true`.
 - `notes` is stored but not echoed back; read it with `encode_list_tracked`.
@@ -747,31 +784,32 @@ List all experiments in your local tracker with optional filters.
       "accession": "ENCSR133RZO",
       "assay_title": "Histone ChIP-seq",
       "target": "H3K27me3",
-      "biosample_summary": "pancreas tissue male adult (54 years)",
+      "biosample_summary": "Homo sapiens pancreas tissue female child (16 years)",
       "organism": "Homo sapiens",
       "organ": "pancreas",
       "biosample_type": "tissue",
       "status": "released",
-      "date_released": "2023-05-15",
-      "description": "H3K27me3 ChIP-seq on human pancreas",
-      "lab": "Bing Ren, UCSD",
+      "date_released": "2021-06-24",
+      "description": "H3K27me3 ChIP-seq on pancreas tissue female child (16 years)",
+      "lab": "Bradley Bernstein, Broad",
       "award": "ENCODE",
       "assembly": "GRCh38",
-      "replication_type": "isogenic",
-      "life_stage": "adult",
+      "replication_type": "unreplicated",
+      "life_stage": "child 16 years",
       "url": "https://www.encodeproject.org/experiments/ENCSR133RZO/",
-      "tracked_at": 1739452800.123456,
-      "updated_at": 1739452800.123456,
+      "tracked_at": 1790182559.032736,
+      "updated_at": 1790182560.283821,
       "notes": "Pancreas H3K27me3 for enhancer analysis",
-      "publication_count": 1,
+      "publication_count": 0,
       "derived_file_count": 2
-    }
+    },
+    "..."
   ],
   "count": 3,
   "stats": {
     "tracked_experiments": 3,
-    "publications": 6,
-    "pipeline_records": 3,
+    "publications": 1,
+    "pipeline_records": 7,
     "quality_metrics": 0,
     "derived_files": 2,
     "external_references": 4,
@@ -779,6 +817,8 @@ List all experiments in your local tracker with optional filters.
   }
 }
 ```
+
+The library here holds ENCSR133RZO, ENCSR186QKH (H3K27me3, pancreas, Bing Ren lab; one publication) and ENCSR124NNL (ATAC-seq, liver); one row is shown.
 
 Notes on the shape:
 
@@ -809,29 +849,30 @@ Analyze whether two tracked experiments are compatible for combined analysis. Ch
   "experiment_1": {
     "accession": "ENCSR133RZO",
     "assay": "Histone ChIP-seq",
-    "biosample": "pancreas tissue male adult (54 years)"
+    "biosample": "Homo sapiens pancreas tissue female child (16 years)"
   },
   "experiment_2": {
-    "accession": "ENCSR000AKS",
-    "assay": "Histone ChIP-seq",
-    "biosample": "liver tissue female adult (53 years)"
+    "accession": "ENCSR124NNL",
+    "assay": "ATAC-seq",
+    "biosample": "Homo sapiens liver tissue male adult (67 years)"
   },
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
   "compatible_aspects": [
     "Same organism: Homo sapiens",
     "Same assembly: GRCh38",
-    "Same assay: Histone ChIP-seq"
+    "Same biosample type: tissue"
   ],
   "issues": [],
   "warnings": [
-    "Different organs/tissues: pancreas vs liver.",
-    "Different targets: H3K27me3 vs H3K4me3."
+    "Different assay types: Histone ChIP-seq vs ATAC-seq. Multi-omic integration may be needed.",
+    "Different organs/tissues: pancreas vs liver, endocrine gland, exocrine gland.",
+    "Different labs: Bradley Bernstein, Broad vs Michael Snyder, Stanford. Batch effects possible."
   ]
 }
 ```
 
-`compatible_aspects`, `issues`, and `warnings` are plain prose strings, not field maps. If either accession is not tracked, the whole response is `{"error": "Experiment ENCSR000AKS not tracked. Track it first."}`.
+`compatible_aspects`, `issues`, and `warnings` are plain prose strings, not field maps. If either accession is not tracked, the whole response is `{"error": "Experiment ENCSR124NNL not tracked. Track it first."}`.
 
 #### Verdicts
 
@@ -860,15 +901,15 @@ Summarize your tracked collection with counts grouped by assay, target, organism
 ```json
 {
   "total_experiments": 3,
-  "total_publications": 2,
-  "total_derived_files": 4,
-  "total_external_references": 5,
+  "total_publications": 1,
+  "total_derived_files": 2,
+  "total_external_references": 4,
   "by_assay": {"Histone ChIP-seq": 2, "ATAC-seq": 1},
   "by_target": {"H3K27me3": 2, "none": 1},
   "by_organism": {"Homo sapiens": 3},
-  "by_organ": {"pancreas": 2, "liver": 1},
+  "by_organ": {"pancreas": 2, "liver, endocrine gland, exocrine gland": 1},
   "by_biosample_type": {"tissue": 3},
-  "by_lab": {"Bing Ren, UCSD": 3}
+  "by_lab": {"Michael Snyder, Stanford": 1, "Bing Ren, UCSD": 1, "Bradley Bernstein, Broad": 1}
 }
 ```
 
@@ -899,29 +940,31 @@ A bare JSON array of rows — the `encode_list_tracked` row fields plus `pmids` 
     "accession": "ENCSR133RZO",
     "assay_title": "Histone ChIP-seq",
     "target": "H3K27me3",
-    "biosample_summary": "pancreas tissue male adult (54 years)",
+    "biosample_summary": "Homo sapiens pancreas tissue female child (16 years)",
     "organism": "Homo sapiens",
     "organ": "pancreas",
     "biosample_type": "tissue",
     "status": "released",
-    "date_released": "2023-05-15",
-    "description": "H3K27me3 ChIP-seq on human pancreas",
-    "lab": "Bing Ren, UCSD",
+    "date_released": "2021-06-24",
+    "description": "H3K27me3 ChIP-seq on pancreas tissue female child (16 years)",
+    "lab": "Bradley Bernstein, Broad",
     "award": "ENCODE",
     "assembly": "GRCh38",
-    "replication_type": "isogenic",
-    "life_stage": "adult",
+    "replication_type": "unreplicated",
+    "life_stage": "child 16 years",
     "url": "https://www.encodeproject.org/experiments/ENCSR133RZO/",
-    "tracked_at": 1739452800.123456,
-    "updated_at": 1739452800.123456,
+    "tracked_at": 1790182559.032736,
+    "updated_at": 1790182560.283821,
     "notes": "Pancreas H3K27me3 for enhancer analysis",
-    "publication_count": 1,
+    "publication_count": 0,
     "derived_file_count": 2,
-    "pmids": "32728249",
-    "external_reference_count": 3
+    "pmids": "",
+    "external_reference_count": 2
   }
 ]
 ```
+
+`pmids` joins the PMIDs of the stored publications with `;` (ENCSR186QKH's row has `"32728046"`); references you link with `encode_link_reference` count in `external_reference_count` instead.
 
 #### Returns (csv / tsv)
 
@@ -958,53 +1001,55 @@ Get publications for tracked experiments. Supports export in BibTeX (LaTeX) and 
   "publications": [
     {
       "id": 1,
-      "experiment_accession": "ENCSR133RZO",
-      "pmid": "32728249",
-      "doi": "10.1038/s41586-020-2493-4",
-      "title": "An atlas of gene regulatory elements in adult mouse cerebrum",
-      "authors": "Li YE, Preissl S, Hou X",
-      "journal": "Nature",
+      "experiment_accession": "ENCSR186QKH",
+      "pmid": "32728046",
+      "doi": "10.1038/s41467-020-14743-w",
+      "title": "An integrative ENCODE resource for cancer genomics",
+      "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ...",
+      "journal": "Nature Communications",
       "year": "2020",
-      "abstract": ""
+      "abstract": "ENCODE comprises thousands of functional genomics datasets, ..."
     }
   ],
-  "count": 2
+  "count": 1
 }
 ```
 
-These are stored database rows, so they carry `id` and `experiment_accession` in addition to the seven fields `encode_track_experiment` reports.
+These are stored database rows, so they carry `id` and `experiment_accession` in addition to the seven fields `encode_track_experiment` reports (`authors` and `abstract` are shortened here). Publications come only from the ENCODE record; ENCSR133RZO cites none, so `accession="ENCSR133RZO"` returns `{"publications": [], "count": 0}`.
 
 #### Returns (bibtex)
 
-Raw BibTeX text (or the plain string `No publications found.`). The citation key is the PMID, falling back to the DOI or the experiment accession, with `.` and `/` replaced by `_`:
+Raw BibTeX text (or the plain string `No publications found.`). The citation key is the PMID, falling back to the DOI and then to `encode_<experiment accession>`, with `.` and `/` replaced by `_` and a `_2`, `_3` suffix added when two entries would share a key:
 
 ```bibtex
-@article{32728249,
-  title = {An atlas of gene regulatory elements in adult mouse cerebrum},
-  author = {Li YE and Preissl S and Hou X},
-  journal = {Nature},
+@article{32728046,
+  title = {An integrative ENCODE resource for cancer genomics},
+  author = {Jing Zhang* and Donghoon Lee* and Vineet Dhiman* and ...},
+  journal = {Nature Communications},
   year = {2020},
-  doi = {10.1038/s41586-020-2493-4},
-  pmid = {32728249},
-  note = {ENCODE experiment: ENCSR133RZO},
+  doi = {10.1038/s41467-020-14743-w},
+  pmid = {32728046},
+  note = {ENCODE experiment: ENCSR186QKH},
 }
 ```
 
 #### Returns (ris)
 
-Raw RIS text (or `No publications found.`), one `AU` line per author:
+Raw RIS text (or `No publications found.`), one `AU` line per author and an `AB` line with the abstract when there is one:
 
 ```
 TY  - JOUR
-TI  - An atlas of gene regulatory elements in adult mouse cerebrum
-AU  - Li YE
-AU  - Preissl S
-AU  - Hou X
-JO  - Nature
+TI  - An integrative ENCODE resource for cancer genomics
+AU  - Jing Zhang*
+AU  - Donghoon Lee*
+AU  - Vineet Dhiman*
+...
+JO  - Nature Communications
 PY  - 2020
-DO  - 10.1038/s41586-020-2493-4
-AN  - PMID:32728249
-N1  - ENCODE experiment: ENCSR133RZO
+DO  - 10.1038/s41467-020-14743-w
+AN  - PMID:32728046
+N1  - ENCODE experiment: ENCSR186QKH
+AB  - ENCODE comprises thousands of functional genomics datasets, ...
 ER  -
 ```
 
@@ -1057,15 +1102,23 @@ Get external references linked to tracked experiments, ready to hand to PubMed, 
 {
   "references": [
     {
-      "id": 3,
+      "id": 4,
+      "experiment_accession": "ENCSR133RZO",
+      "reference_type": "pmid",
+      "reference_id": "32728249",
+      "description": "ENCODE Phase III encyclopaedia paper",
+      "linked_at": 1790182563.4871528
+    },
+    {
+      "id": 1,
       "experiment_accession": "ENCSR133RZO",
       "reference_type": "geo_accession",
-      "reference_id": "GSE123456",
+      "reference_id": "GSE187091",
       "description": "Auto-extracted from ENCODE dbxrefs",
-      "linked_at": 1739452800.223456
+      "linked_at": 1790182559.034324
     }
   ],
-  "count": 1
+  "count": 2
 }
 ```
 
@@ -1129,7 +1182,7 @@ A single record with its resolved sources:
   "file_path": "~/analysis/filtered_peaks.bed",
   "source_accessions": ["ENCSR133RZO", "ENCFF635JIA"],
   "description": "H3K27me3 peaks filtered to promoter regions",
-  "created_at": 1739452900.654321,
+  "created_at": 1790182563.487241,
   "file_type": "filtered_peaks",
   "tool_used": "bedtools intersect",
   "parameters": "bedtools intersect -a ENCFF635JIA.bed -b promoters.bed -u",
@@ -1138,7 +1191,7 @@ A single record with its resolved sources:
     {
       "accession": "ENCSR133RZO",
       "assay_title": "Histone ChIP-seq",
-      "biosample_summary": "pancreas tissue male adult (54 years)",
+      "biosample_summary": "Homo sapiens pancreas tissue female child (16 years)",
       "organism": "Homo sapiens"
     },
     {
@@ -1161,7 +1214,7 @@ A source that is not in your tracker appears as `{"accession": ..., "tracked": f
       "file_path": "~/analysis/filtered_peaks.bed",
       "source_accessions": ["ENCSR133RZO", "ENCFF635JIA"],
       "description": "H3K27me3 peaks filtered to promoter regions",
-      "created_at": 1739452900.654321,
+      "created_at": 1790182563.487241,
       "file_type": "filtered_peaks",
       "tool_used": "bedtools intersect",
       "parameters": "bedtools intersect -a ENCFF635JIA.bed -b promoters.bed -u",
@@ -1206,7 +1259,7 @@ Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service,
 ```json
 {
   "success": true,
-  "message": "Credentials stored securely in: os_keyring",
+  "message": "Credentials stored securely in: OS keyring (macOS Keychain / Linux Secret Service / Windows Credential Locker)",
   "note": "Credentials are encrypted and never stored in plaintext."
 }
 ```
@@ -1222,25 +1275,30 @@ Calling `"store"` without both keys returns `{"error": ..., "help": ...}` instea
 }
 ```
 
+When `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` are set in the server's environment, a `note` is added: the server ignores them until it restarts, and then they supply (and store) the credentials again unless you unset them.
+
 ---
 
 ## Data Types & Constants
 
 ### Assay Types
 
-The most commonly used assay types (`encode_get_metadata("assays")` returns all 79):
+The most commonly used assay types (`encode_get_metadata("assays")` returns all 74):
 
 | Category | Assay Titles |
 |----------|-------------|
-| **Histone/Chromatin** | `"Histone ChIP-seq"`, `"TF ChIP-seq"`, `"ATAC-seq"`, `"DNase-seq"`, `"CUT&RUN"`, `"CUT&Tag"`, `"MNase-seq"` |
-| **Transcription** | `"total RNA-seq"`, `"polyA plus RNA-seq"`, `"small RNA-seq"`, `"long read RNA-seq"`, `"CAGE"`, `"RAMPAGE"`, `"PRO-seq"`, `"GRO-seq"` |
-| **3D Genome** | `"Hi-C"`, `"intact Hi-C"`, `"Micro-C"`, `"ChIA-PET"`, `"HiChIP"`, `"PLAC-seq"`, `"5C"` |
+| **Histone/Chromatin** | `"Histone ChIP-seq"`, `"TF ChIP-seq"`, `"Mint-ChIP-seq"`, `"ATAC-seq"`, `"DNase-seq"`, `"MNase-seq"` |
+| **Transcription** | `"total RNA-seq"`, `"polyA plus RNA-seq"`, `"small RNA-seq"`, `"long read RNA-seq"`, `"CAGE"`, `"RAMPAGE"`, `"PRO-seq"`, `"PRO-cap"`, `"GRO-cap"` |
+| **3D Genome** | `"intact Hi-C"`, `"in situ Hi-C"`, `"dilution Hi-C"`, `"Hi-C"`, `"capture Hi-C"`, `"ChIA-PET"`, `"5C"` |
 | **DNA Methylation** | `"WGBS"`, `"RRBS"`, `"MeDIP-seq"`, `"MRE-seq"` |
-| **Functional** | `"STARR-seq"`, `"MPRA"`, `"CRISPR screen"`, `"eCLIP"`, `"iCLIP"` |
+| **RNA binding** | `"eCLIP"`, `"iCLIP"` |
+| **Functional characterization** | `"STARR-seq"`, `"MPRA"`, `"CRISPR screen"`, `"proliferation CRISPR screen"`, `"Flow-FISH CRISPR screen"`, `"FACS CRISPR screen"` |
 | **Single Cell** | `"scRNA-seq"`, `"snATAC-seq"`, `"snRNA-seq"`, `"long read scRNA-seq"` |
 | **Perturbation** | `"CRISPRi RNA-seq"`, `"shRNA RNA-seq"`, `"siRNA RNA-seq"`, `"CRISPR RNA-seq"` |
 
 `"RNA-seq"` on its own is not an ENCODE assay title — use `"total RNA-seq"` or `"polyA plus RNA-seq"`.
+
+ENCODE's Hi-C experiments are mostly `"intact Hi-C"` (366 released) and `"in situ Hi-C"` (129); only 6 carry the bare title `"Hi-C"`, so search the specific title. The functional characterization assays are ENCODE `FunctionalCharacterizationExperiment` objects, not `Experiment` objects; `encode_search_experiments` searches that object type when `assay_title` is one of them. ENCODE has no released experiments titled CUT&RUN, CUT&Tag, GRO-seq, HiChIP, Micro-C or PLAC-seq; the `pipeline-cutandrun` skill processes your own CUT&RUN/CUT&Tag FASTQs.
 
 ### Organs
 
@@ -1269,7 +1327,7 @@ chain, PWM, btr, cndb, nucle3d, yaml
 
 ### Output Types
 
-The most commonly used output types (`encode_get_metadata("output_types")` returns all 88):
+The most commonly used output types (`encode_get_metadata("output_types")` returns all 91):
 
 | Category | Output Types |
 |----------|-------------|
@@ -1282,6 +1340,8 @@ The most commonly used output types (`encode_get_metadata("output_types")` retur
 | **Methylation** | `"methylation state at CpG"`, `"methylation state at CHG"`, `"methylation state at CHH"` |
 
 Chromatin loops are `"loops"` and TADs are `"contact domains"` — ENCODE has no `"chromatin interactions"` or `"topologically associated domains"` output type.
+
+Which peak type an experiment has depends on its assay: TF ChIP-seq, ATAC-seq and DNase-seq have `"IDR thresholded peaks"`; Histone ChIP-seq has `"replicated peaks"`, or `"pseudoreplicated peaks"` when the experiment has a single replicate, and no IDR peaks at all.
 
 ### Genome Assemblies
 
@@ -1304,7 +1364,7 @@ Chromatin loops are `"loops"` and TADs are `"contact domains"` — ENCODE has no
 
 - ENCODE API rate limit: **10 requests per second** (automatically handled)
 - Download concurrency: **3 parallel downloads**
-- Search results: capped at **1000** per query (use pagination for larger sets)
+- Search results: at most **1000** per call, and only the first **1000** matches of a search can be paged through (add filters to reach the rest)
 - Download timeout: **5 minutes** per file
 - Metadata and facet responses are cached for **1 hour**
 - All downloads verified with **MD5 checksums** by default

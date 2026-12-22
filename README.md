@@ -1,4 +1,4 @@
-# ENCODE Toolkit — Genomics Research Infrastructure for Claude
+# ENCODE Toolkit: MCP Server and Claude Code Plugin for ENCODE Project Genomics
 
 <!-- mcp-name: io.github.ammawla/encode-toolkit -->
 
@@ -10,12 +10,12 @@
 [![Tools](https://img.shields.io/badge/MCP_tools-20-purple)](src/encode_connector/server/main.py)
 [![Pipelines](https://img.shields.io/badge/pipelines-7-green)](skills/pipeline-chipseq/)
 [![Databases](https://img.shields.io/badge/databases-14-teal)](docs/SHOWCASE.md)<br>
-[![Tests](https://img.shields.io/badge/tests-568_passing-brightgreen)](tests/)
-[![Coverage](https://img.shields.io/badge/coverage-98%25-brightgreen)](tests/)
+[![Tests](https://github.com/ammawla/encode-toolkit/actions/workflows/test.yml/badge.svg)](https://github.com/ammawla/encode-toolkit/actions/workflows/test.yml)
+[![Pipelines](https://github.com/ammawla/encode-toolkit/actions/workflows/pipelines.yml/badge.svg)](https://github.com/ammawla/encode-toolkit/actions/workflows/pipelines.yml)
+[![Docs checked against code](https://github.com/ammawla/encode-toolkit/actions/workflows/validate.yml/badge.svg)](https://github.com/ammawla/encode-toolkit/actions/workflows/validate.yml)
 [![Security](https://img.shields.io/badge/security-no_telemetry-blue)]()
 [![Claude Code](https://img.shields.io/badge/Claude_Code-plugin-blueviolet)](https://claude.com/claude-code)
-[![Provenance](https://img.shields.io/badge/provenance-full_audit_trail-green)]()
-[![smithery badge](https://smithery.ai/badge/encode-toolkit)](https://smithery.ai/server/encode-toolkit) <br>
+[![Provenance](https://img.shields.io/badge/provenance-full_audit_trail-green)]() <br>
 [![PyPI version](https://img.shields.io/pypi/v/encode-toolkit.svg?include_prereleases)](https://pypi.org/project/encode-toolkit/)
 [![PyPI Downloads](https://img.shields.io/pypi/dw/encode-toolkit?style=flat&label=PyPI%20Downloads)](https://pypi.org/project/encode-toolkit/)
 [![npm version](https://img.shields.io/npm/v/encode-toolkit.svg)](https://www.npmjs.com/package/encode-toolkit)
@@ -27,9 +27,15 @@
   <img width="380" height="200" src="https://glama.ai/mcp/servers/ammawla/encode-toolkit/badge" />
 </a>
 
-Search ENCODE, cross-reference 14 databases, run 7 analysis pipelines, and generate publication-ready methods — all from natural language in Claude Code.
+**ENCODE Toolkit** is an open-source [MCP (Model Context Protocol)](https://modelcontextprotocol.io) server and [Claude Code](https://claude.com/claude-code) plugin for the [ENCODE Project](https://www.encodeproject.org), the largest public catalog of functional genomic elements. It gives Claude 20 tools to search, download, track and analyze ENCODE data (ChIP-seq, ATAC-seq, DNase-seq, RNA-seq, WGBS, Hi-C and more), 47 expert skills that encode ENCODE data standards and QC thresholds, 7 reproducible Nextflow pipelines with pinned Docker images and conda environments, and cross-references to 13 more databases (14 with ENCODE): GTEx, ClinVar, gnomAD, GWAS Catalog, JASPAR, Ensembl, UCSC Genome Browser, GEO, CELLxGENE, PubMed, bioRxiv, ClinicalTrials.gov and Open Targets.
 
-> Start from ENCODE but go everywhere: discover histone peaks, cross-reference with GWAS variants, check ClinVar pathogenicity, pull GTEx expression, analyze TF binding motifs from JASPAR, run pipelines, and generate publication-ready methods with full provenance — in one conversation.
+ENCODE Toolkit is an independent project. It is not affiliated with or endorsed by the ENCODE Consortium.
+
+Ask in plain English, in one conversation: find H3K27ac peaks in pancreas, overlap them with GWAS variants, check ClinVar pathogenicity, pull GTEx expression, scan JASPAR motifs, run the ATAC-seq pipeline on your own FASTQs, and write a methods section with full provenance. No ENCODE account is needed for public data; the server talks only to ENCODE's own servers and sends no telemetry.
+
+```bash
+uvx encode-toolkit          # run the MCP server (Python 3.10+, installs itself with uv)
+```
 
 ---
 
@@ -61,12 +67,20 @@ Alex M. Mawla. (2026). *ENCODE-Toolkit: an MCP server, Claude plugin, and skills
 Start a new Claude Code session and enter:
 
 ```
+/plugin install encode-toolkit --marketplace ammawla/encode-toolkit
+```
+
+On Claude Code older than 2.1.275, add the marketplace first:
+
+```
 /plugin marketplace add ammawla/encode-toolkit
 
 /plugin install encode-toolkit
 ```
 
 That's it. All 20 tools, 47 skills, and the MCP connector are now available.
+
+The plugin carries the server's source and starts it with [uv](https://docs.astral.sh/uv/getting-started/installation/), so `uv` and Python 3.10 or later must be installed. ENCODE credentials are optional and only needed for unreleased data: set them in the plugin's options, or with the `encode_manage_credentials` tool.
 
 <details>
 <summary><strong>MCP-only install (tools only, no skills)</strong></summary>
@@ -140,12 +154,11 @@ Add to `.vscode/mcp.json` in your workspace:
 
 ```json
 {
-  "mcp": {
-    "servers": {
-      "encode": {
-        "command": "uvx",
-        "args": ["encode-toolkit"]
-      }
+  "servers": {
+    "encode": {
+      "type": "stdio",
+      "command": "uvx",
+      "args": ["encode-toolkit"]
     }
   }
 }
@@ -174,7 +187,11 @@ Add to `.cursor/mcp.json`:
 <details>
 <summary><strong>Windsurf</strong></summary>
 
-Add to `.windsurf/mcp.json`:
+Add to the user-level `mcp_config.json` ([docs](https://docs.devin.ai/desktop/cascade/mcp)):
+
+- **macOS / Linux**: `~/.config/devin/mcp_config.json` (or `$XDG_CONFIG_HOME/devin/mcp_config.json`)
+- **Windows**: `%APPDATA%\devin\mcp_config.json`
+- **Older Windsurf builds**: `~/.codeium/windsurf/mcp_config.json`
 
 ```json
 {
@@ -197,7 +214,7 @@ ENCODE Toolkit integrates 14 databases through live API tools and guided skills.
 
 | Database | Access Method | Use Case |
 |----------|---------------|----------|
-| **ENCODE** | 20 MCP tools (live API) | ChIP-seq, ATAC-seq, RNA-seq, Hi-C, WGBS, CUT&RUN data |
+| **ENCODE** | 20 MCP tools (live API and local tracker) | ChIP-seq, ATAC-seq, DNase-seq, RNA-seq, Hi-C, WGBS and more |
 | **GTEx** | REST API (skill) | Tissue-specific gene expression across 54 tissues |
 | **ClinVar** | E-utilities (skill) | Variant clinical significance and pathogenicity |
 | **GWAS Catalog** | REST API (skill) | Trait-variant associations from genome-wide studies |
@@ -256,7 +273,7 @@ ENCODE Toolkit integrates 14 databases through live API tools and guided skills.
 
 #### Bulk downloads
 - *"Download all FASTQs from human pancreas ChIP-seq to /data/fastqs"*
-- *"Get the IDR thresholded peaks from these experiments"*
+- *"Get the replicated peaks from these experiments"*
 - *"Download the bigWig signal tracks for H3K27me3 in GRCh38"*
 
 #### Compatibility analysis
@@ -290,15 +307,15 @@ Claude searches ENCODE, returns a structured table of 66 experiments with target
 
 ## Available Tools (20)
 
-Five core tools are shown below. The remaining 15 are collapsed for readability.
+Five core tools are shown below. The remaining 15 are collapsed for readability. Each table lists the most-used parameters; [docs/api-reference.md](docs/api-reference.md) documents every parameter of every tool.
 
 ### `encode_search_experiments`
 
-Search ENCODE experiments with 20+ filters.
+Search ENCODE experiments with 19 filters.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `assay_title` | string | Assay type: "Histone ChIP-seq", "ATAC-seq", "total RNA-seq", "Hi-C", etc. |
+| `assay_title` | string | Assay type: "Histone ChIP-seq", "ATAC-seq", "total RNA-seq", "intact Hi-C", etc. |
 | `organism` | string | Species (default: "Homo sapiens") |
 | `organ` | string | Organ: "pancreas", "brain", "liver", "heart", "kidney", etc. |
 | `biosample_type` | string | "tissue", "cell line", "primary cell", "organoid" |
@@ -308,7 +325,7 @@ Search ENCODE experiments with 20+ filters.
 
 ### `encode_get_experiment`
 
-Get full details for a single experiment including all files, quality metrics, and audit info.
+Get full details for a single experiment: metadata, all files, possible controls, replicate counts and audit counts (QC metric values such as FRiP are on the ENCODE portal page).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -372,7 +389,7 @@ Search files across all experiments with combined experiment + file filters.
 | `file_format` | string | File format filter |
 | `assay_title` | string | Assay type of parent experiment |
 | `organ` | string | Organ of parent experiment |
-| `target` | string | ChIP/CUT&RUN target |
+| `target` | string | ChIP-seq target |
 | `output_type` | string | Output type filter |
 | `assembly` | string | Genome assembly |
 
@@ -382,7 +399,7 @@ List valid filter values for any parameter.
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
-| `metadata_type` | string | "assays", "organisms", "organs", "biosample_types", "file_formats", "output_types", "assemblies" |
+| `metadata_type` | string | "assays", "organisms", "organs", "biosample_types", "file_formats", "output_types", "output_categories", "assemblies", "life_stages", "replication_types", "statuses", "file_statuses" |
 
 ### `encode_get_facets`
 
@@ -443,7 +460,7 @@ Get publications for tracked experiments. Export as BibTeX or RIS for reference 
 
 ### `encode_compare_experiments`
 
-Analyze whether two experiments are compatible for combined analysis.
+Analyze whether two tracked experiments are compatible for combined analysis (track both first).
 
 | Parameter | Type | Description |
 |-----------|------|-------------|
@@ -602,7 +619,7 @@ When installed as a Claude Code plugin, ENCODE Toolkit includes 47 literature-ba
 | `single-cell-encode` | Work with scRNA-seq and scATAC-seq data — platform comparison, cross-study integration, WNN multimodal analysis. Backed by Hao 2021, Stuart 2019 |
 | `disease-research` | Disease-focused workflows — GWAS variant interpretation, disease-tissue mapping, heritability enrichment, drug target identification via Open Targets. Backed by Buniello 2019, Finucane 2015 |
 | `publication-trust` | Publication integrity assessment — 5-level trust scoring, retraction/erratum detection, citation analysis. Integrates with PubMed, bioRxiv, and Consensus |
-| `bioinformatics-installer` | Install all bioinformatics tools for ENCODE analyses — 7 conda environment YAMLs, 3 install scripts, 134+ tools across ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C, DNase-seq, CUT&RUN |
+| `bioinformatics-installer` | Install all bioinformatics tools for ENCODE analyses — 7 conda environment YAMLs (one per assay: ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C, DNase-seq, CUT&RUN) and 3 install scripts (Nextflow, Python packages, R/Bioconductor packages) |
 | `scientific-writing` | Generate publication-ready methods sections, figure legends, supplementary tables, and data availability statements with full tool citations |
 | `liftover-coordinates` | Convert genomic coordinates between assembly versions (hg19/hg38, mm9/mm10) using UCSC liftOver, CrossMap, Ensembl REST API, and rtracklayer |
 
@@ -634,7 +651,7 @@ When installed as a Claude Code plugin, ENCODE Toolkit includes 47 literature-ba
 | `pipeline-atacseq` | ATAC-seq | Bowtie2 | MACS2 (Tn5-adjusted) |
 | `pipeline-rnaseq` | RNA-seq | STAR | RSEM + Kallisto |
 | `pipeline-wgbs` | WGBS | Bismark | MethylDackel |
-| `pipeline-hic` | Hi-C | BWA | Juicer + HiCCUPS |
+| `pipeline-hic` | Hi-C | BWA | pairtools, Juicer + HiCCUPS |
 | `pipeline-dnaseseq` | DNase-seq | BWA | Hotspot2 |
 | `pipeline-cutandrun` | CUT&RUN | Bowtie2 | SEACR |
 
@@ -660,11 +677,11 @@ Most genomics tools give you one thing. ENCODE Toolkit gives you the full resear
 
 | Capability | ENCODE Toolkit | Typical MCP servers |
 |------------|-----------|-------------------|
-| Live database access | 20 tools across 14 databases | Single database, read-only |
+| Live database access | 20 ENCODE tools, plus skill-guided access to 9 more databases and 4 companion MCP servers (14 total) | Single database, read-only |
 | Executable pipelines | 7 Nextflow DSL2 pipelines with Docker and cloud configs | None |
 | Provenance tracking | Full audit trail from source data to derived files | None |
 | Publication output | BibTeX/RIS citations, auto-generated methods sections | None |
-| Literature backing | 100+ primary references with assay-specific QC thresholds | None |
+| Literature backing | About 240 primary references with assay-specific QC thresholds | None |
 | Workflow skills | 47 guided skills covering search to publication | Static documentation |
 
 ---
@@ -672,17 +689,20 @@ Most genomics tools give you one thing. ENCODE Toolkit gives you the full resear
 ## Supported Assay Types
 
 <details>
-<summary><strong>50+ assay types across 7 categories</strong></summary>
+<summary><strong>74 ENCODE assay titles; the main ones by category</strong></summary>
 
 | Category | Assays |
 |----------|--------|
-| **Histone/Chromatin** | Histone ChIP-seq, TF ChIP-seq, ATAC-seq, DNase-seq, CUT&RUN, CUT&Tag, MNase-seq |
-| **Transcription** | total RNA-seq, polyA plus RNA-seq, small RNA-seq, long read RNA-seq, CAGE, RAMPAGE, PRO-seq, GRO-seq |
-| **3D Genome** | Hi-C, intact Hi-C, Micro-C, ChIA-PET, HiChIP, PLAC-seq, 5C |
-| **DNA Methylation** | WGBS, RRBS, MeDIP-seq, MRE-seq |
-| **Functional** | STARR-seq, MPRA, CRISPR screen, eCLIP, iCLIP |
+| **Histone/Chromatin** | Histone ChIP-seq, TF ChIP-seq, Mint-ChIP-seq, ATAC-seq, DNase-seq, FAIRE-seq, MNase-seq |
+| **Transcription** | total RNA-seq, polyA plus RNA-seq, small RNA-seq, long read RNA-seq, CAGE, RAMPAGE, PRO-seq, PRO-cap, GRO-cap |
+| **3D Genome** | intact Hi-C, in situ Hi-C, dilution Hi-C, Hi-C, capture Hi-C, ChIA-PET, SPRITE, 5C |
+| **DNA Methylation** | WGBS, RRBS, MeDIP-seq, MRE-seq, TAB-seq, DNAme array |
+| **Functional characterization** | STARR-seq, MPRA, CRISPR screen, proliferation CRISPR screen, Flow-FISH CRISPR screen, FACS CRISPR screen |
+| **RNA binding** | eCLIP, iCLIP, RIP-seq, RNA Bind-n-Seq |
 | **Single Cell** | scRNA-seq, snATAC-seq, snRNA-seq, long read scRNA-seq |
 | **Perturbation** | CRISPRi RNA-seq, shRNA RNA-seq, siRNA RNA-seq, CRISPR RNA-seq |
+
+`encode_get_metadata("assays")` lists all 74. ENCODE has no CUT&RUN or CUT&Tag experiments; the `pipeline-cutandrun` skill processes your own FASTQs.
 
 **Supported file formats**: `fastq` `bam` `bed` `bigWig` `bigBed` `tsv` `csv` `hic` `tagAlign` `bedpe` `pairs` `fasta` `vcf` `tar`
 
@@ -703,7 +723,7 @@ Most genomics tools give you one thing. ENCODE Toolkit gives you the full resear
 
 ## Vignettes
 
-Step-by-step walkthroughs showing real Claude sessions, including actual API output and scientific interpretation.
+Step-by-step walkthroughs with real ENCODE API output and scientific interpretation.
 
 | Vignette | Skills Demonstrated |
 |----------|-------------------|
@@ -732,7 +752,7 @@ Every skill has a dedicated vignette in [`docs/skill-vignettes/`](docs/skill-vig
 | [publication-trust](docs/skill-vignettes/publication-trust.md) | Trust assessment of artemisinin transdifferentiation claim |
 | [scrna-meta-analysis](docs/skill-vignettes/scrna-meta-analysis.md) | 3-study islet integration following Mawla et al. 2019 framework |
 
-See the [full showcase](docs/SHOWCASE.md) for 15 detailed examples.
+See the [full showcase](docs/SHOWCASE.md) for capability highlights and a complete research workflow.
 
 </details>
 

@@ -1,14 +1,16 @@
 # Captured ENCODE API Output for Vignettes
 
 > Generated: 2026-03-07
-> Source: Live ENCODE MCP tool calls against encodeproject.org
+> Source: Live ENCODE Toolkit MCP tool calls against encodeproject.org
 > Purpose: Embed in vignette documentation as real-world examples
 >
-> Revised: sections 1, 3, 5 and 6 were captured from an earlier build whose responses no
+> Revised: sections 1, 3, 4, 5 and 6 were captured from an earlier build whose responses no
 > longer match what the tools return. They have been corrected against the current server:
 > the search response now carries the labels, organism, organ, biosample classification and
-> assemblies the client asks ENCODE to embed, plus `has_more` / `next_offset`; the assay list
-> in section 6 is the server's own vocabulary verbatim. Counts and accessions are unchanged.
+> assemblies the client asks ENCODE to embed, plus `has_more` / `next_offset`; the file list
+> in section 4 is wrapped in `files` / `total` / `has_more` / `next_offset`; the assay list
+> in section 6 is the server's own vocabulary verbatim (74 titles). Accessions are unchanged,
+> and the counts were rechecked against the live portal in December 2026.
 
 ---
 
@@ -72,7 +74,7 @@
       "audit_error_count": 0,
       "audit_not_compliant_count": 0,
       "audit_warning_count": 8,
-      "audit_internal_action_count": 0,
+      "audit_internal_action_count": 2,
       "dbxrefs": [
         "GEO:GSE187520"
       ],
@@ -97,7 +99,7 @@
       "audit_error_count": 0,
       "audit_not_compliant_count": 0,
       "audit_warning_count": 12,
-      "audit_internal_action_count": 0,
+      "audit_internal_action_count": 2,
       "dbxrefs": [
         "GEO:GSE187290"
       ],
@@ -491,29 +493,34 @@
 
 **Response:**
 ```json
-[
-  {
-    "accession": "ENCFF635JIA",
-    "file_format": "bed",
-    "file_type": "bed narrowPeak",
-    "output_type": "pseudoreplicated peaks",
-    "output_category": "annotation",
-    "file_size": 40482,
-    "file_size_human": "39.5 KB",
-    "assembly": "GRCh38",
-    "biological_replicates": [1],
-    "technical_replicates": ["1_1", "1_2"],
-    "status": "released",
-    "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
-    "s3_uri": "s3://encode-public/2021/06/23/c5d28a48-3c7c-4b0f-978c-0ab0ec5c6068/ENCFF635JIA.bed.gz",
-    "md5sum": "2a41c04233d7ba1cac7b73b912161d50",
-    "experiment_accession": "ENCSR133RZO",
-    "experiment_assay": "Histone ChIP-seq",
-    "biosample_summary": "",
-    "preferred_default": true,
-    "date_created": "2021-06-23T11:04:10.999047+00:00"
-  }
-]
+{
+  "files": [
+    {
+      "accession": "ENCFF635JIA",
+      "file_format": "bed",
+      "file_type": "bed narrowPeak",
+      "output_type": "pseudoreplicated peaks",
+      "output_category": "annotation",
+      "file_size": 40482,
+      "file_size_human": "39.5 KB",
+      "assembly": "GRCh38",
+      "biological_replicates": [1],
+      "technical_replicates": ["1_1", "1_2"],
+      "status": "released",
+      "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
+      "s3_uri": "s3://encode-public/2021/06/23/c5d28a48-3c7c-4b0f-978c-0ab0ec5c6068/ENCFF635JIA.bed.gz",
+      "md5sum": "2a41c04233d7ba1cac7b73b912161d50",
+      "experiment_accession": "ENCSR133RZO",
+      "experiment_assay": "Histone ChIP-seq",
+      "biosample_summary": "",
+      "preferred_default": true,
+      "date_created": "2021-06-23T11:04:10.999047+00:00"
+    }
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ---
@@ -658,7 +665,6 @@ ENCODE's own output types (`"IDR thresholded peaks"`, `"pseudoreplicated peaks"`
     "RAMPAGE",
     "PRO-seq",
     "PRO-cap",
-    "GRO-seq",
     "GRO-cap",
     "PAS-seq",
     "Bru-seq",
@@ -675,14 +681,9 @@ ENCODE's own output types (`"IDR thresholded peaks"`, `"pseudoreplicated peaks"`
     "in situ Hi-C",
     "dilution Hi-C",
     "capture Hi-C",
-    "Micro-C",
     "ChIA-PET",
-    "HiChIP",
-    "PLAC-seq",
     "SPRITE",
     "5C",
-    "CUT&RUN",
-    "CUT&Tag",
     "eCLIP",
     "Control eCLIP",
     "iCLIP",
@@ -693,7 +694,8 @@ ENCODE's own output types (`"IDR thresholded peaks"`, `"pseudoreplicated peaks"`
     "MPRA",
     "CRISPR screen",
     "proliferation CRISPR screen",
-    "FlowFISH CRISPR screen",
+    "Flow-FISH CRISPR screen",
+    "FACS CRISPR screen",
     "WGS",
     "genotyping array",
     "RNA microarray",
@@ -709,7 +711,7 @@ ENCODE's own output types (`"IDR thresholded peaks"`, `"pseudoreplicated peaks"`
     "Circulome-seq",
     "5' RLM RACE"
   ],
-  "count": 79
+  "count": 74
 }
 ```
 

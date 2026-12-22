@@ -1,6 +1,6 @@
 # Running ENCODE-Standard Pipelines
 
-> This vignette demonstrates how the ENCODE MCP plugin guides you through setting up
+> This vignette demonstrates how the ENCODE Toolkit plugin guides you through setting up
 > and running the toolkit's Nextflow pipelines for processing raw sequencing data.
 
 **Prerequisites:** You have downloaded raw FASTQ files from ENCODE, and Nextflow plus Docker
@@ -75,15 +75,19 @@ docker build -t encode-toolkit/pipeline-chipseq:1.0.0 skills/pipeline-chipseq/sc
 ```
 
 ENCODE accessions carry no mate suffix, so name the files for Nextflow's `fromFilePairs` first
-(each file's page gives its `paired_end` number and the accession it is `paired_with`):
+(each file's page gives its `paired_end` number and the accession it is `paired_with`). Replace
+the capitalized names with the accessions of your FASTQs:
 
 ```bash
 mkdir -p fastq
-ln -s "$PWD/ENCFF001FQ1.fastq.gz" fastq/chip_rep1_R1.fastq.gz
-ln -s "$PWD/ENCFF002FQ2.fastq.gz" fastq/chip_rep1_R2.fastq.gz
-ln -s "$PWD/ENCFF003FQ1.fastq.gz" fastq/input_rep1_R1.fastq.gz
-ln -s "$PWD/ENCFF004FQ2.fastq.gz" fastq/input_rep1_R2.fastq.gz
+ln -s "$PWD/CHIP_READ1_ACCESSION.fastq.gz"  fastq/chip_rep1_R1.fastq.gz
+ln -s "$PWD/CHIP_READ2_ACCESSION.fastq.gz"  fastq/chip_rep1_R2.fastq.gz
+ln -s "$PWD/INPUT_READ1_ACCESSION.fastq.gz" fastq/input_rep1_R1.fastq.gz
+ln -s "$PWD/INPUT_READ2_ACCESSION.fastq.gz" fastq/input_rep1_R2.fastq.gz
 ```
+
+Much ENCODE histone ChIP-seq is single-end (ENCSR133RZO's FASTQs are single-end 76 bp); for
+those, pass `--single_end` and name one file per sample.
 
 The last two are the control (input/IgG) library. Link it under its own prefix, or drop
 `--control` below: a glob that matches nothing stops the run.
@@ -247,8 +251,8 @@ still a manual step:
 
 | Assay | In the run output | Still manual |
 |-------|-------------------|--------------|
-| ChIP-seq | FRiP >= 0.01 (`qc/<sample>.frip_mqc.tsv`), mapping rate > 80% (`aligned/*.flagstat.txt`), duplication < 30% (`filtered/*.dup_metrics.txt`), IDR peak counts (narrow runs) | NSC > 1.05, RSC > 0.8 (phantompeakqualtools is not in the image), NRF >= 0.8, PBC1 >= 0.8, PBC2 >= 3 |
-| ATAC-seq | FRiP >= 0.3, mitochondrial fraction < 20% (ideally < 5%, `qc/*.idxstats.txt`), mapping rate, duplication, IDR peaks > 50,000 | TSS enrichment >= 5 (GRCh38) / >= 10 (mm10) -- no TSS BED input, no `computeMatrix` step -- NRF/PBC, fragment-size distribution |
+| ChIP-seq | FRiP (`qc/<sample>.frip_mqc.tsv`; >= 0.01 is Landt et al. 2012, ENCODE's current standards set no FRiP threshold), mapping rate > 80% (`aligned/*.flagstat.txt`), duplication < 30% (`filtered/*.dup_metrics.txt`), IDR peak counts (narrow runs) | NSC > 1.05, RSC > 0.8 (phantompeakqualtools is not in the image); ENCODE prefers NRF > 0.9, PBC1 > 0.9, PBC2 > 10 and 20M usable fragments per replicate (45M for broad marks such as H3K27me3) |
+| ATAC-seq | FRiP > 0.3 (> 0.2 acceptable), mitochondrial fraction < 20% (ideally < 5%, `qc/*.idxstats.txt`), mapping rate, duplication, IDR peaks > 70,000 (> 50,000 acceptable) | TSS enrichment, acceptable from 5 (GRCh38) / 10 (mm10) and ideal above 7 / 15 -- no TSS BED input, no `computeMatrix` step -- NRF/PBC (PBC2 > 3), fragment-size distribution |
 | RNA-seq | Uniquely mapped >= 70%, multi-mapped < 10% (`star/*.Log.final.out`), exonic rate > 60%, strandedness agreement (`qc/rseqc/`) | rRNA rate, detected-gene counts, saturation curves |
 
 **ENCODE audit levels** describe portal metadata, not pipeline output:

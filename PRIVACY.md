@@ -1,63 +1,77 @@
 # Privacy Policy
 
 **ENCODE Toolkit**
-*Last updated: March 2026*
+*Last updated: December 2026*
 
 ## Overview
 
-The ENCODE Toolkit is a local software tool that runs entirely on your machine. It is designed with privacy as a core principle.
+ENCODE Toolkit is open-source software that runs on your own machine: an MCP server and a set of skills, commands and agents for Claude. The author operates no service behind it and receives no data from it.
+
+ENCODE Toolkit is an independent project. It is not affiliated with or operated by the ENCODE Consortium, Stanford University or NHGRI.
 
 ## Data Collection
 
-**We collect no data.** The ENCODE Toolkit:
+**The author collects no data.** ENCODE Toolkit:
 
-- Has **no telemetry**
-- Has **no analytics**
-- Has **no tracking**
-- Has **no user accounts** on our side
-- Sends **no data** to the developer or any third party
-- Does **not phone home** for any reason
+- Has **no telemetry**, analytics or tracking
+- Has **no user accounts**
+- Sends **nothing** to the author
+- Does **not phone home**
 
 ## Network Connections
 
-The Software makes network connections **only** to the following endpoint:
+### The MCP server
 
-- `https://www.encodeproject.org` — the ENCODE Project REST API, operated by Stanford University
+The server connects only to the ENCODE portal and to the Amazon S3 buckets the portal redirects file downloads to:
 
-These connections are made solely to fulfill your search, metadata, and download requests. All connections use HTTPS with certificate verification enforced.
+- `https://www.encodeproject.org`: searches, metadata and file downloads. Operated by Stanford University
+- `encode-public.s3.amazonaws.com`, `encode-files.s3.amazonaws.com` and their `us-west-2` and `s3.amazonaws.com` forms: where ENCODE stores public files
+- `encode-private.s3.amazonaws.com` and its `us-west-2` form: where ENCODE stores restricted files, which can be downloaded only with ENCODE credentials
 
-**No other external connections are made.** The Software does not contact any analytics services, advertising networks, or third-party APIs.
+Downloads are refused for any other host. All connections use HTTPS with certificate verification.
+
+What the server sends is what your request needs: the search filters or accessions you asked about and, if you stored ENCODE credentials, those credentials to `encodeproject.org` only.
+
+### The skills
+
+Skills are instructions that Claude reads. Some of them tell Claude how to query other public scientific databases when your question calls for it, for example Ensembl, the UCSC Genome Browser, NCBI E-utilities (ClinVar, GEO, PubMed), GTEx, the GWAS Catalog, gnomAD, JASPAR and CELLxGENE. Claude makes those requests from your machine with the tools you allow it to use. They carry the query itself, such as a gene name, a variant or a genomic region, and no account or credential. Each service's own privacy policy applies to requests sent to it.
+
+The pipeline and installer skills include scripts, Dockerfiles and conda environment files. They download software from the usual public sources (conda-forge, bioconda, PyPI, CRAN, Bioconductor, GitHub, UCSC) only when you ask Claude to install tools or build a pipeline image.
+
+### Starting the server from the plugin
+
+The Claude Code plugin starts the server with `uv`, which downloads the server's Python dependencies from PyPI the first time, exactly as pinned in the plugin's `uv.lock`.
 
 ## Data Storage
 
-All data created by the Software is stored **locally on your machine**:
+Everything ENCODE Toolkit writes stays on your machine:
 
-- **Tracked experiments** — stored in a local SQLite database in your home directory (`~/.encode-toolkit/tracker.db`)
-- **Downloaded files** — saved to directories you specify
-- **Credentials** (if provided) — encrypted using your operating system's keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker) or a local encrypted file with restricted permissions
+- **Tracked experiments, citations and provenance**: a SQLite database at `~/.encode_connector/tracker.db`
+- **Downloaded files**: the directory you name
+- **ENCODE credentials**, only if you provide them: your operating system's keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker), or, when no keyring is available, an encrypted file at `~/.encode_connector/credentials.enc` readable only by your user account
 
-No data is stored remotely. No data is shared with the developer or any third party.
-
-## ENCODE API
-
-When you search or download data, your queries are sent to the ENCODE Project API at `encodeproject.org`. The ENCODE Project is operated by Stanford University and is funded by the National Human Genome Research Institute (NHGRI). Their data use policies apply to data retrieved from their API. See: https://www.encodeproject.org/help/data-use-policy/
+Nothing is stored remotely.
 
 ## Credentials
 
-If you provide ENCODE API credentials (for accessing restricted/unreleased data), they are:
+Public ENCODE data needs no account. If you provide ENCODE access keys to reach restricted data, they are:
 
-- Stored in your OS keyring (preferred) or encrypted locally with Fernet symmetric encryption
-- Never transmitted to anyone other than `encodeproject.org`
-- Never logged or written to plaintext files
-- Clearable at any time via the `encode_manage_credentials` tool
+- Read from the keyring, the encrypted file or the `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` environment variables
+- Sent only to `encodeproject.org`
+- Never written to logs or to plain-text files
+- Removable at any time with the `encode_manage_credentials` tool
+
+## ENCODE's Own Policies
+
+Your queries to the ENCODE portal are handled under the ENCODE Project's policies, and its data use policy applies to the data you retrieve: https://www.encodeproject.org/help/data-use-policy/
 
 ## Children's Privacy
 
-The Software does not knowingly collect any personal information from anyone, including children under 13.
+ENCODE Toolkit collects no personal information from anyone, including children under 13.
 
 ## Changes
 
-If this privacy policy changes, the updated policy will be included in the Software distribution. Since the Software collects no data, meaningful privacy changes are unlikely.
+A changed policy ships with the software and is recorded in the repository's history.
 
 ## Contact
 

@@ -47,8 +47,9 @@ variants fall in regulatory elements active in pancreatic islets.
 ```
 
 **What this tells you:** ENCODE has very limited islet-specific data -- only FAIRE-seq
-(an older open chromatin assay) and RRBS (methylation). Neither provides histone marks
-or ATAC-seq needed for enhancer annotation.
+(an older open chromatin assay) and RRBS (methylation), both ENCODE2 experiments
+processed on hg19 only. Neither provides histone marks or ATAC-seq needed for enhancer
+annotation.
 
 **Claude follows up with:** `encode_get_facets(organ="pancreas")`
 
@@ -104,7 +105,8 @@ Claude returns BED narrowPeak files marking active enhancers and promoters. Use
 4. **Annotate with chromatin state** using ChromHMM (Ernst & Kellis 2012,
    PMID: 22373907) to classify active enhancers, promoters, and repressed regions.
 
-Over 90% of T2D GWAS variants are non-coding (Maurano et al. 2012, PMID: 22955828).
+Over 90% of GWAS variants for common diseases and traits are non-coding (Maurano et al.
+2012, PMID: 22955828).
 Without cell-type-specific regulatory annotations from ENCODE, you cannot determine
 which have functional consequences.
 
@@ -122,10 +124,10 @@ which have functional consequences.
    *SLC30A8*, *TCF7L2*, *HNF1A*.
 3. **Islet-specific refinement.** GTEx pancreas mixes exocrine and endocrine.
    Compare against sorted beta cell RNA-seq (Ackermann et al. 2016,
-   PMID: 27364731) or the Human Pancreas Analysis Program (HPAP).
+   PMID: 26977395) or the Human Pancreas Analysis Program (HPAP).
 
 **Caveat:** A variant near a gene does not prove it regulates that gene. Use
-ENCODE Hi-C data (5 intact Hi-C experiments for pancreas) to identify chromatin
+ENCODE Hi-C data (5 intact Hi-C experiments for pancreas: four tissue, one Panc1) to identify chromatin
 contacts between enhancers and promoters.
 
 ## Step 5: Motif Disruption Analysis
@@ -139,20 +141,23 @@ contacts between enhancers and promoters.
    using FIMO or motifbreakR (Coetzee et al. 2015, PMID: 26272984).
 2. **Prioritize islet-relevant TFs:**
 
-   | TF | Role in islets | PMID |
-   |----|---------------|------|
-   | PDX1 | Master regulator of beta cell identity | 9856459 |
-   | NKX6.1 | Beta cell maturation and insulin secretion | 22190676 |
-   | MAFB | Alpha and beta cell differentiation | 17446529 |
-   | FOXA2 | Endoderm and pancreas development | 15486300 |
-   | NKX2.2 | Endocrine cell specification | 10393122 |
-   | PAX6 | Endocrine lineage commitment | 12832481 |
-   | TCF7L2 | Wnt signaling; strongest T2D GWAS signal | 21490949 |
-   | RFX6 | Islet cell differentiation | 20299564 |
+   | TF | Role in islets |
+   |----|---------------|
+   | PDX1 | Master regulator of beta cell identity |
+   | NKX6.1 | Beta cell maturation and insulin secretion |
+   | MAFB | Alpha and beta cell differentiation |
+   | FOXA2 | Endoderm and pancreas development |
+   | NKX2.2 | Endocrine cell specification |
+   | PAX6 | Endocrine lineage commitment |
+   | TCF7L2 | Wnt signaling; strongest T2D GWAS signal |
+   | RFX6 | Islet cell differentiation |
 
-3. **Validate with ENCODE TF ChIP-seq.** Pancreas facets show CTCF (16),
-   POLR2A (5), REST (3), and TCF7L2 (1) experiments. The TCF7L2 experiment
-   is especially valuable given its status as the strongest T2D risk locus.
+3. **Validate with ENCODE TF ChIP-seq.** TF ChIP-seq on pancreas covers CTCF (15),
+   POLR2A (4), REST (3), and TCF7L2 (1) experiments. The TCF7L2 experiment
+   (ENCSR000EXL) is on the Panc1 cancer cell line, not islets, so treat it as
+   supporting evidence for the strongest T2D risk locus. ENCODE has no pancreas
+   ChIP-seq for PDX1, NKX6.1, MAFB, FOXA2, NKX2.2, PAX6 or RFX6; islet studies in
+   GEO (geo-connector skill) fill that gap.
 
 ## Step 6: Population Frequency and Clinical Context
 
@@ -164,7 +169,7 @@ contacts between enhancers and promoters.
 - **gnomAD** (Karczewski et al. 2020, PMID: 32461654) -- Most T2D variants are
   common (MAF > 5%). Population-stratified frequencies reveal ancestry-specific
   effects, e.g., *SLC30A8* differs between East Asian and European populations.
-- **ClinVar** (Landrum et al. 2018, PMID: 30371827) -- Most T2D GWAS variants
+- **ClinVar** (Landrum et al. 2018, PMID: 29165669) -- Most T2D GWAS variants
   are benign or absent. ClinVar targets Mendelian disease, not complex trait
   risk. Monogenic diabetes genes (*GCK*, *HNF1A*, *KCNJ11*) have pathogenic
   entries, but these are distinct from common GWAS variants.
@@ -204,7 +209,7 @@ pancreatic TFs. These are candidates for STARR-seq, MPRA, or CRISPR follow-up.
 | GTEx | GTEx Consortium 2020, Science | 32913098 |
 | JASPAR | Castro-Mondragon et al. 2022, Nucleic Acids Res | 34850907 |
 | gnomAD | Karczewski et al. 2020, Nature | 32461654 |
-| ClinVar | Landrum et al. 2018, Nucleic Acids Res | 30371827 |
+| ClinVar | Landrum et al. 2018, Nucleic Acids Res | 29165669 |
 | Open Targets | Ochoa et al. 2023, Nucleic Acids Res | 36399499 |
 | ChromHMM | Ernst & Kellis 2012, Nat Methods | 22373907 |
 | T2D fine-mapping | Mahajan et al. 2018, Nat Genet | 30297969 |

@@ -21,8 +21,8 @@ candidate target genes.
 ```json
 {
   "target.label": [
-    { "term": "CTCF", "count": 16 },
-    { "term": "POLR2A", "count": 5 },
+    { "term": "CTCF", "count": 15 },
+    { "term": "POLR2A", "count": 4 },
     { "term": "REST", "count": 3 },
     { "term": "POLR2AphosphoS5", "count": 1 },
     { "term": "SIN3A", "count": 1 },
@@ -32,12 +32,13 @@ candidate target genes.
 ```
 
 **What this tells you:** Pancreas has 25 TF ChIP-seq experiments across 6 targets.
-CTCF dominates (16) as a ubiquitous insulator profiled across ENCODE tissues. POLR2A
+CTCF dominates (15) as a ubiquitous insulator profiled across ENCODE tissues. POLR2A
 marks active transcription. REST represses neuronal genes. TCF7L2 is the standout: a
-Wnt effector and top type 2 diabetes GWAS hit (Grant et al. 2006, Nat Genet).
+Wnt effector and top type 2 diabetes GWAS hit (Grant et al. 2006, Nat Genet), though its
+one experiment (ENCSR000EXL) is on the Panc1 cancer cell line, not pancreas tissue.
 
 Lineage-defining pancreatic TFs (PDX1, NKX6.1, MAFB, FOXA2, HNF1A) are absent from
-ENCODE pancreas. Supplement with the Parker lab islet regulome (Pasquali et al. 2014,
+ENCODE pancreas. Supplement with the Ferrer lab islet regulome (Pasquali et al. 2014,
 Nat Genet) or HPAP for these factors.
 
 ## Step 2: Classify Regulatory Elements by Chromatin State
@@ -53,16 +54,18 @@ Kellis 2012, Nat Methods):
 |---|---|---|
 | Active promoter | H3K4me3 + H3K27ac | Transcription initiation site, open chromatin |
 | Active enhancer | H3K4me1 + H3K27ac | Distal regulatory element driving expression |
-| Poised enhancer | H3K4me1 only | Primed for activation, silent in current state |
+| Primed enhancer | H3K4me1 only | Primed for activation, silent in current state (poised enhancers also carry H3K27me3) |
 | Primed promoter | H3K4me3 only | Promoter without active transcription |
 | Polycomb-repressed | H3K27me3 | Silenced by PRC2, may be bivalent with H3K4me3 |
 | Heterochromatin | H3K9me3 | Constitutive silencing, repeats, pericentromeric |
 | Transcribed body | H3K36me3 | Gene body of actively transcribed genes |
 
 **ENCODE pancreas coverage for these marks:**
-- H3K4me3 (16), H3K27ac (15), H3K4me1 (13) -- full enhancer/promoter classification
-- H3K27me3 (14), H3K9me3 (14) -- both repressive compartments
-- H3K36me3 (12) -- transcribed gene bodies
+- H3K4me3 (14), H3K27ac (13), H3K4me1 (11) -- full enhancer/promoter classification
+- H3K27me3 (12), H3K9me3 (12) -- both repressive compartments
+- H3K36me3 (10) -- transcribed gene bodies
+
+(Histone ChIP-seq experiments per mark, from `encode_get_facets(assay_title="Histone ChIP-seq", organ="pancreas")`.)
 
 This constitutes a complete six-mark reference epigenome. Retrieve preferred default
 BED files for each mark and run ChromHMM, or use histone-aggregation to merge peaks
@@ -103,7 +106,7 @@ Nucleic Acids Res) or HOCOMOCO v12 using AME.
 | CTCF | Zinc finger | Insulator, topological domain boundaries |
 
 FOXA2 is particularly informative: as a pioneer factor it binds nucleosomal DNA
-directly, and enrichment at poised enhancers (H3K4me1 only) suggests elements
+directly, and enrichment at primed enhancers (H3K4me1 only) suggests elements
 primed for activation by lineage signals.
 
 ## Step 4: Annotate Peaks to Candidate Target Genes
@@ -132,14 +135,14 @@ Expect ~5% promoter, ~30% intronic, ~40% intergenic -- confirming distal identit
 
 **Claude calls:** `encode_search_experiments(assay_title="TF ChIP-seq", organ="pancreas", target="CTCF")`
 
-With 16 CTCF experiments across donors, build a consensus binding map. CTCF
+With 15 CTCF experiments across donors, build a consensus binding map. CTCF
 delineates TAD boundaries and constrains enhancer-promoter interactions:
 
 - **CTCF at active promoters** -- boundary elements at TSSs, common at housekeeping genes.
 - **CTCF between enhancer-promoter clusters** -- insulator function blocking spread.
 - **CTCF at poised enhancers** -- elements potentially awaiting domain reorganization.
 
-For the single TCF7L2 experiment, intersect peaks with active enhancers to find
+For the single TCF7L2 experiment (Panc1 cells), intersect peaks with active enhancers to find
 diabetes-associated regulatory elements. TCF7L2 at H3K27ac-marked, accessible
 enhancers represents high-confidence sites for variant analysis.
 

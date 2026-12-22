@@ -2,7 +2,7 @@
 
 *Author: Dr. Alex M. Mawla, PhD*
 
-The ENCODE MCP server is designed to work seamlessly alongside other science MCP servers in your Claude ecosystem. This guide documents practical workflows combining ENCODE with PubMed, bioRxiv, ClinicalTrials.gov, and Consensus.
+The ENCODE Toolkit MCP server is designed to work alongside other science MCP servers in your Claude ecosystem. This guide documents practical workflows combining ENCODE with PubMed, bioRxiv, ClinicalTrials.gov, and Consensus.
 
 **Core principle:** Data interoperability through shared identifiers (PMIDs, DOIs, NCT IDs, GEO accessions), not tight coupling. ENCODE enriches its outputs with identifiers that Claude naturally passes to other servers.
 
@@ -29,18 +29,22 @@ The PubMed MCP server provides access to 36M+ biomedical articles. ENCODE experi
 Track an experiment, then use the auto-extracted PMIDs to search PubMed for related work.
 
 ```
-User: Track ENCODE experiment ENCSR133RZO and find related PubMed articles
+User: Track ENCODE experiment ENCSR186QKH and find related PubMed articles
 
 Claude chains:
-1. encode_track_experiment("ENCSR133RZO")
+1. encode_track_experiment("ENCSR186QKH")
    → Stores the experiment locally; returns tracking (accession + action),
      auto_linked_references for any GEO/PMID dbxref, publications and pipelines
-2. encode_get_citations("ENCSR133RZO", export_format="json")
-   → Returns {"publications": [...], "count": 2}; read pmid from each entry
-3. get_article_metadata(pmids=["32728249", "29126249"])
-   → Full PubMed metadata for each paper
-4. find_related_articles(pmids=["32728249"])
+2. encode_get_citations("ENCSR186QKH", export_format="json")
+   → Returns {"publications": [...], "count": 1}; its pmid is 32728046
+     ("An integrative ENCODE resource for cancer genomics")
+3. get_article_metadata(pmids=["32728046"])
+   → Full PubMed metadata for the paper
+4. find_related_articles(pmids=["32728046"])
    → Discover additional related papers
+
+Many experiments cite no paper in their ENCODE record (ENCSR133RZO returns
+`{"publications": [], "count": 0}`), so step 2 can come back empty.
 ```
 
 ### Workflow 2: From PubMed Paper to ENCODE Data
@@ -48,16 +52,16 @@ Claude chains:
 Start from a paper, find ENCODE experiments it references.
 
 ```
-User: I found PMID 32728249 about pancreatic islet chromatin. What ENCODE data exists for this?
+User: I found PMID 24413736 about pancreatic islet chromatin. What ENCODE data exists for this?
 
 Claude chains:
-1. get_article_metadata(pmids=["32728249"])
+1. get_article_metadata(pmids=["24413736"])
    → Extract: pancreas, islets, ChIP-seq, histone marks
 2. encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas")
    → Find matching ENCODE experiments
 3. encode_track_experiment(accession)
    → Track the most relevant experiments
-4. encode_link_reference(accession, "pmid", "32728249", "Paper that motivated this analysis")
+4. encode_link_reference(accession, "pmid", "24413736", "Paper that motivated this analysis")
    → Link the paper to tracked experiments for provenance
 ```
 
@@ -107,9 +111,9 @@ Link both the preprint DOI and the eventual published PMID to an experiment.
 User: Link this bioRxiv preprint about our ENCODE analysis to the experiment
 
 Claude chains:
-1. get_preprint(doi="10.1101/2024.01.15.123456")
+1. get_preprint(doi="<preprint DOI>")
    → Get preprint metadata
-2. encode_link_reference("ENCSR133RZO", "preprint_doi", "10.1101/2024.01.15.123456",
+2. encode_link_reference("ENCSR133RZO", "preprint_doi", "<preprint DOI>",
      "Preprint describing our analysis")
    → Store preprint link
 3. search_published_preprints(date_from="2024-06-01", date_to="2025-03-01")
@@ -135,11 +139,12 @@ Claude chains:
 1. encode_search_experiments(assay_title="TF ChIP-seq", organ="pancreas",
      biosample_type="tissue")
    → Find transcription factor ChIP-seq experiments
-   → Extract target names: CTCF, FOXA2, PDX1, etc.
-2. search_trials(condition="diabetes", intervention="FOXA2")
-   → Find trials related to these targets
-3. encode_link_reference("ENCSR...", "nct_id", "NCT04567890",
-     "Clinical trial targeting FOXA2 in diabetes")
+   → Extract target names: CTCF and POLR2A on pancreas tissue (TCF7L2, REST and
+     SIN3A are profiled only in the Panc1 cell line)
+2. search_trials(condition="type 2 diabetes")
+   → Find trials in the disease these regulatory regions are studied for
+3. encode_link_reference("ENCSR...", "nct_id", "NCT...",
+     "Type 2 diabetes trial related to this locus")
    → Link trial to ENCODE experiment
 ```
 
@@ -243,7 +248,7 @@ Step 6: Clinical translation (ClinicalTrials.gov)
 → Common endpoints and outcomes
 
 Step 7: Link everything together
-> encode_link_reference("ENCSR...", "pmid", "12345678", "Key paper")
+> encode_link_reference("ENCSR...", "pmid", "<PMID>", "Key paper")
 > encode_link_reference("ENCSR...", "nct_id", "NCT04567890", "Related trial")
 > encode_export_data(format="csv")
 → Complete exportable record with cross-references
@@ -304,10 +309,10 @@ The `encode_link_reference` and `encode_get_references` tools form the bridge be
 | Type | Description | Example ID | Target Server |
 |------|-------------|-----------|---------------|
 | `pmid` | PubMed article ID | `32728249` | PubMed MCP |
-| `doi` | Digital Object Identifier | `10.1038/s41586-020-2012-7` | Any |
-| `preprint_doi` | bioRxiv/medRxiv DOI | `10.1101/2024.01.15.123456` | bioRxiv MCP |
+| `doi` | Digital Object Identifier | `10.1038/s41586-020-2493-4` | Any |
+| `preprint_doi` | bioRxiv/medRxiv DOI | `10.1101/2023.04.04.535623` | bioRxiv MCP |
 | `nct_id` | ClinicalTrials.gov ID | `NCT04567890` | ClinicalTrials MCP |
-| `geo_accession` | GEO dataset ID | `GSE118349` | GEO (future) |
+| `geo_accession` | GEO dataset ID | `GSE187091` | GEO (geo-connector skill) |
 | `other` | Any other identifier | Free text | Any |
 
 ### Auto-Linking
@@ -315,7 +320,9 @@ The `encode_link_reference` and `encode_get_references` tools form the bridge be
 When you track an experiment with `encode_track_experiment`, the server automatically extracts and links:
 - **GEO accessions** from the experiment's `dbxrefs` field
 - **PMIDs** from the experiment's `dbxrefs` field
-- **Publications** from the experiment's associated papers
+
+It also stores the **publications** that the experiment's ENCODE record cites; those come
+back from `encode_get_citations`, not from `encode_get_references`.
 
 This means many cross-references are available immediately after tracking, without manual linking.
 

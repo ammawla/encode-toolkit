@@ -6,8 +6,8 @@ The ENCODE Toolkit plugin is committed to protecting user data and maintaining s
 
 | Version | Status |
 |---------|--------|
-| v0.2.x  | Currently supported — receives security patches |
-| v0.1.x  | No longer supported — please upgrade |
+| v0.3.x  | Currently supported — receives security patches |
+| v0.2.x and earlier | No longer supported — please upgrade |
 
 ## Reporting a Vulnerability
 
@@ -42,7 +42,7 @@ We will coordinate disclosure timing with the reporter. If a fix requires more t
 - **Credential handling** — OS keyring storage, encrypted fallback via Fernet
 - **Input validation** — accession format enforcement, path traversal prevention, SQL injection
 - **SQLite tracker data integrity** — parameterized queries, schema enforcement
-- **File download security** — URL allowlisting to encodeproject.org, MD5 verification
+- **File download security** — URL allowlisting to encodeproject.org and ENCODE's S3 buckets, MD5 verification
 - **MCP transport security** — message validation, tool parameter sanitization
 
 ### Out of Scope
@@ -60,7 +60,7 @@ The plugin implements defense-in-depth across multiple layers. For the full OWAS
 - **Input validation** — All user-supplied parameters (accession IDs, file paths, query terms) are validated and sanitized before any API call or database operation.
 - **Credential storage** — API credentials are stored in the OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker). An encrypted fallback using Fernet is available when keyring access is unavailable.
 - **Parameterized SQL** — All SQLite queries use parameterized statements to prevent injection.
-- **Download allowlisting** — File downloads are restricted to encodeproject.org domains, with MD5 checksum verification on all downloaded files.
+- **Download allowlisting** — File downloads are restricted to encodeproject.org and the Amazon S3 buckets ENCODE serves files from, and each downloaded file is checked against ENCODE's MD5 checksum unless you turn verification off.
 - **Rate limiting** — API requests are throttled to respect ENCODE's rate limits and prevent abuse.
 
 ## Recognition

@@ -1,8 +1,8 @@
-# ENCODE MCP Security Compliance
+# ENCODE Toolkit Security Compliance
 
 *Author: Dr. Alex M. Mawla, PhD*
 
-This document maps the ENCODE MCP server's security controls against the two authoritative MCP security frameworks:
+This document maps the ENCODE Toolkit MCP server's security controls against the two authoritative MCP security frameworks:
 
 1. **OWASP MCP Top 10 (2025)** -- the industry standard for MCP server security risks
 2. **MCP Specification Security Best Practices** -- the official security guidance from the Model Context Protocol specification
@@ -69,14 +69,14 @@ Each section states the risk, our mitigation, and the specific code implementing
 
 | Control | Implementation |
 |---------|----------------|
-| Read-only by default | 14 of 16 tools are read-only (search, list, get, track). No tools modify ENCODE data. |
+| Read-only by default | 14 of 20 tools are read-only. The other 6 write only locally: two download to a directory you name, one stores credentials in the OS keyring, and three (`encode_track_experiment`, `encode_log_derived_file`, `encode_link_reference`) write the local SQLite tracker. No tool modifies ENCODE data. |
 | Download requires explicit path | Downloads write only to user-specified directories, never to system paths |
 | No shell execution | Zero `subprocess`, `os.system`, or `exec` calls anywhere in the codebase |
-| No file deletion | No tool deletes files. Provenance logging is append-only |
+| Limited file deletion | Downloads overwrite a file of the same name in the target directory unless its MD5 already matches ENCODE's checksum, and a failed or mismatched download removes the file it was writing; `encode_manage_credentials(action="clear")` removes only the server's own encrypted credentials file. Provenance logging is append-only |
 | Tracker is local-only | SQLite database is local to `~/.encode_connector/`. No network exposure |
 | No OAuth scope escalation | Server uses stdio transport (no HTTP endpoint, no OAuth flows) |
 
-**Privilege inventory of all 16 tools:**
+**Privilege inventory of all 20 tools:**
 
 | Tool | Reads Network | Writes Disk | Modifies State |
 |------|:---:|:---:|:---:|
@@ -96,6 +96,10 @@ Each section states the risk, our mitigation, and the specific code implementing
 | `encode_compare_experiments` | -- | -- | -- |
 | `encode_log_derived_file` | -- | SQLite | Local DB |
 | `encode_get_provenance` | -- | -- | -- |
+| `encode_export_data` | -- | -- | -- |
+| `encode_summarize_collection` | -- | -- | -- |
+| `encode_link_reference` | -- | SQLite | Local DB |
+| `encode_get_references` | -- | -- | -- |
 
 ---
 
@@ -107,7 +111,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 
 | Control | Implementation |
 |---------|----------------|
-| Static tool definitions | All 16 tools are defined in source code with fixed docstrings. Tool descriptions never change at runtime |
+| Static tool definitions | All 20 tools are defined in source code with fixed docstrings. Tool descriptions never change at runtime |
 | No dynamic tool registration | Tools are registered at import time via `@mcp.tool()` decorators. No API for runtime tool creation |
 | No tool description from external sources | Descriptions are hardcoded Python docstrings, not loaded from ENCODE API or user input |
 | Published source code | Tool definitions are visible and auditable in `server/main.py` |
@@ -122,12 +126,12 @@ Each section states the risk, our mitigation, and the specific code implementing
 
 | Control | Implementation |
 |---------|----------------|
-| Minimal dependencies | Core: `httpx`, `mcp[cli]`, `pydantic`, `keyring`. No transitive framework bloat |
+| Minimal dependencies | Core: `httpx`, `mcp[cli]`, `pydantic`, `keyring`, `cryptography`. No transitive framework bloat |
 | Pinned versions | `pyproject.toml` specifies version constraints |
 | No eval/exec | Zero use of `eval()`, `exec()`, `compile()`, or `importlib` on user input |
 | No plugin system | No mechanism to load arbitrary code at runtime |
 | PyPI distribution | Package distributed via PyPI with standard build tooling |
-| Dockerfile uses specific base | Dockerfile pins `python:3.13-slim` |
+| Dockerfile uses specific base | Dockerfile pins `python:3.12-slim` |
 
 ---
 
@@ -144,7 +148,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 | Date validation | Date strings validated against `^\d{4}-\d{2}-\d{2}$` (`validation.py::validate_date`) |
 | Path validation | API paths validated against `^/[a-zA-Z0-9][a-zA-Z0-9/_@.+-]*/?$` to prevent SSRF (`validation.py::validate_encode_path`) |
 | URL validation | Download URLs restricted to allowlisted hosts over HTTPS (`validation.py::validate_download_url`) |
-| Lucene escaping | Free-text search terms have special characters escaped before being sent to ENCODE API (`validation.py::escape_lucene`) |
+| Query construction | Filters are sent as separate query parameters, never spliced into a query string. The only Lucene clause the server builds (`advancedQuery` for date ranges) takes dates that passed `validate_date`; free-text `search_term` goes to ENCODE's `searchTerm` parameter as given |
 | SQL parameterization | All SQLite queries use parameterized `?` placeholders, never string concatenation (`tracker.py`) |
 | LIKE escaping | SQL LIKE patterns escape `%`, `_`, and `\` via `escape_like()` with `ESCAPE '\'` clause (`tracker.py`) |
 | Enum validation | `organize_by` and `export_format` validated against fixed allowlists (`validation.py`) |
@@ -203,11 +207,11 @@ Each section states the risk, our mitigation, and the specific code implementing
 
 **Our status: NOT APPLICABLE**
 
-This risk addresses organizational deployment governance. The ENCODE MCP server is a single-purpose, open-source tool that:
+This risk addresses organizational deployment governance. The ENCODE Toolkit MCP server is a single-purpose, open-source tool that:
 
 - Runs locally on the user's machine
 - Uses stdio transport (no network listener)
-- Connects only to `encodeproject.org`
+- Connects only to `encodeproject.org` (and the ENCODE S3 bucket that file downloads redirect to)
 - Has no mechanism to spawn child servers or proxy to other MCP servers
 
 ---
@@ -253,9 +257,9 @@ The MCP specification identifies SSRF as a critical risk for servers that make o
 
 | MCP Spec Requirement | Our Implementation |
 |---------------------|-------------------|
-| Validate all user input | Centralized validation module (`validation.py`) with 10 validators |
+| Validate all user input | Centralized validation and escaping helpers (`validation.py`) |
 | Sanitize before use | All accessions, dates, paths, URLs, and enum values validated before reaching business logic |
-| Prevent injection | SQL parameterization, Lucene escaping, LIKE pattern escaping, path sanitization |
+| Prevent injection | SQL parameterization, LIKE pattern escaping, date validation before the date-range query clause, path sanitization |
 | Limit resource consumption | Query limits capped at 1000, metadata size at 512 KB, rate limiting at 10 req/sec |
 
 ---
@@ -289,7 +293,7 @@ File:    downloader.py, validation.py
 
 - Download directory paths are resolved to absolute paths via `Path.resolve()`
 - Subdirectory names (experiment accessions, file formats) sanitized via `safe_path_component()` which replaces non-alphanumeric characters and rejects `..` and `.`
-- Final file paths verified to be within the download directory via `is_relative_to()`
+- The file name is reduced to its last path component (`Path(...).name`), so the final path always sits inside the download directory
 
 ### Rate Limiting
 
@@ -352,10 +356,10 @@ User (Claude) <--stdio--> MCP Server <--HTTPS--> encodeproject.org
 - Execute shell commands or arbitrary code
 - Listen on any network port
 - Store credentials in plaintext
-- Send data to any host except `encodeproject.org`
+- Send data to any host except `encodeproject.org` and the ENCODE S3 bucket that downloads redirect to
 - Log sensitive information
-- Modify or delete user files
-- Access system files or environment variables (beyond `USER`/`USERNAME` for key derivation)
+- Modify or delete files outside the download target paths
+- Access system files or environment variables (beyond `USER`/`USERNAME` for key derivation and the optional `ENCODE_ACCESS_KEY`/`ENCODE_SECRET_KEY` credentials)
 
 ---
 

@@ -29,8 +29,9 @@ connect hypomethylated regulatory elements to their target genes.
 | in situ Hi-C | 1 |
 | ChIA-PET | 2 |
 
-**Interpretation:** Five intact Hi-C experiments are the primary source for loop detection.
-Two ChIA-PET experiments capture protein-mediated contacts (CTCF or RNAPII) and serve as
+**Interpretation:** Five intact Hi-C experiments are the primary source for loop detection:
+four on pancreas tissue, one on the Panc1 cell line. The two ChIA-PET experiments, both on
+Panc1 cells (one CTCF, one POLR2A), capture protein-mediated contacts and serve as
 orthogonal validation.
 
 ---
@@ -41,8 +42,9 @@ orthogonal validation.
 
 **Claude calls:** `encode_search_experiments(assay_title="WGBS", organ="pancreas")`
 
-**Result:** 5 WGBS experiments from pancreas tissue -- enough to compute reliable
-weighted-average methylation profiles and identify hypomethylated regions (HMRs).
+**Result:** 4 released WGBS experiments from pancreas tissue (the facets count 5 because
+they include every status) -- enough to compute reliable weighted-average methylation
+profiles and identify hypomethylated regions (HMRs).
 
 **Caution:** ENCODE also has 5 RRBS experiments for pancreas. RRBS covers only CpG-rich
 regions (~10% of CpGs) and must NOT be mixed with WGBS in per-CpG averaging.
@@ -121,20 +123,18 @@ connecting regulatory elements to target gene promoters.
 
 ### CTCF Binding and Methylation
 
-CTCF binding requires unmethylated DNA at its motif. Loops anchored at CTCF sites (16
-CTCF ChIP-seq experiments available for pancreas) should show low methylation at both
+CTCF binding requires unmethylated DNA at its motif. Loops anchored at CTCF sites (15
+CTCF TF ChIP-seq experiments available for pancreas) should show low methylation at both
 anchors. This three-way concordance validates structural loop integrity.
 
 ### Integration Strategy
 
 | Layer | Source | Role |
 |-------|--------|------|
-| 3D contacts | Hi-C union loops (5 expts) | Physical connections between distant regions |
-| Methylation | WGBS weighted average (5 expts) | Regulatory state at loop anchors |
-| Protein binding | CTCF ChIP-seq (16 expts) | Structural anchor validation |
+| 3D contacts | Hi-C union loops (4 tissue expts) | Physical connections between distant regions |
+| Methylation | WGBS weighted average (4 expts) | Regulatory state at loop anchors |
+| Protein binding | CTCF ChIP-seq (15 expts) | Structural anchor validation |
 
-This follows the ENCODE Phase 3 framework (Gorkin et al. 2020), which integrated Hi-C,
-methylation, and histone data to define regulatory loops across tissues.
 
 ---
 

@@ -17,16 +17,19 @@ chromatin state segmentation.
 
 **Claude calls:** `encode_get_facets(organ="pancreas", assay_title="Histone ChIP-seq")`
 
-**Result:**
+**Result** (the `target.label` facet):
 | Mark | Role | Experiments |
 |------|------|-------------|
-| H3K4me3 | Active/poised promoters (sharp peaks at TSSs) | 16 |
-| H3K27ac | Active enhancers and promoters (distinguishes active from poised) | 15 |
-| H3K27me3 | Polycomb repression (broad domains over silent genes) | 14 |
-| H3K9me3 | Constitutive heterochromatin (repeats, pericentromeric) | 14 |
-| H3K4me1 | Enhancers -- primed, poised, and active | 13 |
-| H3K36me3 | Actively transcribed gene bodies | 12 |
-| CTCF | Insulator and TAD boundary factor | 16 |
+| H3K4me3 | Active/poised promoters (sharp peaks at TSSs) | 14 |
+| H3K27ac | Active enhancers and promoters (distinguishes active from poised) | 13 |
+| H3K27me3 | Polycomb repression (broad domains over silent genes) | 12 |
+| H3K9me3 | Constitutive heterochromatin (repeats, pericentromeric) | 12 |
+| H3K4me1 | Enhancers -- primed, poised, and active | 11 |
+| H3K36me3 | Actively transcribed gene bodies | 10 |
+| H3K9ac | Active promoters | 1 |
+
+CTCF (16 experiments on pancreas) is a TF ChIP-seq target, so it appears only when the
+facets are not restricted to Histone ChIP-seq.
 
 This covers the Roadmap Epigenomics 5-mark core (Kundaje et al. 2015) plus H3K27ac,
 enabling the 18-state ChromHMM model that resolves active enhancers, bivalent
@@ -38,16 +41,17 @@ promoters, Polycomb-repressed domains, and heterochromatin.
 
 **Claude calls:** `encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", target="H3K27ac")`
 
-**Result (3 of 15 experiments):**
+**Result (3 of 13 experiments):**
 ```
-ENCSR927WRI  H3K27ac  pancreas tissue male adult (54y)    bernstein  14 files
-ENCSR817FFF  H3K27ac  pancreas tissue female adult (53y)  bernstein  14 files
-ENCSR329VQG  H3K27ac  body of pancreas female child (5y)  bernstein  18 files
+ENCSR868ZOR  H3K27ac  pancreas tissue female adult (59y)  bernstein  unreplicated  14 files
+ENCSR029SIG  H3K27ac  pancreas tissue female child (16y)  bernstein  isogenic      40 files
+ENCSR245GEV  H3K27ac  pancreas tissue female adult (61y)  bernstein  unreplicated  14 files
 ```
 
-Fifteen H3K27ac experiments cover multiple donors across ages and sexes, all from the
-Bernstein lab (Broad Institute). Individual experiments are unreplicated, but 15
-donors provides strong biological replication across the collection. H3K27ac is
+Thirteen H3K27ac experiments cover donors aged 16 to 61 of both sexes: eight from the
+Bernstein lab (Broad Institute), two each from the Ren and Costello labs, and one on the
+Panc1 cell line (Farnham lab). Most tissue experiments are unreplicated, but the twelve
+tissue experiments provide biological replication across the collection. H3K27ac is
 essential here because it distinguishes active enhancers (H3K4me1 + H3K27ac) from
 primed enhancers (H3K4me1 alone) -- without it, you cannot classify enhancer state.
 
@@ -59,11 +63,12 @@ primed enhancers (H3K4me1 alone) -- without it, you cannot classify enhancer sta
 
 **Result (2 of 10 experiments):**
 ```
-ENCSR832UMM  ATAC-seq  pancreas tissue male adult (37y)    snyder  isogenic
-ENCSR605AVQ  ATAC-seq  pancreas tissue female adult (51y)  snyder  isogenic
+ENCSR530XBF  ATAC-seq  pancreas tissue female child (16y)  snyder  unreplicated
+ENCSR251POP  ATAC-seq  pancreas tissue female adult (61y)  snyder  unreplicated
 ```
 
-Pancreas has 10 ATAC-seq plus 31 DNase-seq experiments. Intersecting accessibility
+Nine of the ten are pancreas tissue from the Snyder lab; the tenth is the Panc1 cell
+line. The Step 1-style facets also count 31 DNase-seq experiments on pancreas. Intersecting accessibility
 peaks with histone marks is the standard approach for regulatory element
 classification: accessible + H3K27ac = active enhancer; accessible + H3K4me3 = active
 promoter.
@@ -74,16 +79,31 @@ promoter.
 
 **Claude calls:** `encode_compare_experiments(accession1="ENCSR133RZO", accession2="ENCSR511LIV")`
 
-**Result:**
+**Result (both experiments tracked first):**
+```json
+{
+  "experiment_1": {"accession": "ENCSR133RZO", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens pancreas tissue female child (16 years)"},
+  "experiment_2": {"accession": "ENCSR511LIV", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens pancreas tissue female adult (61 years)"},
+  "verdict": "FULLY_COMPATIBLE",
+  "recommendation": "These experiments appear fully compatible for combined analysis.",
+  "compatible_aspects": [
+    "Same organism: Homo sapiens",
+    "Same assembly: GRCh38",
+    "Same assay: Histone ChIP-seq",
+    "Same biosample type: tissue",
+    "Same organ: pancreas",
+    "Same target: H3K27me3",
+    "Same lab: Bradley Bernstein, Broad"
+  ],
+  "issues": [],
+  "warnings": []
+}
 ```
-Verdict: COMPATIBLE
-Matching: assay (Histone ChIP-seq), target (H3K27me3), organ (pancreas),
-          assembly (GRCh38), lab (Bernstein)
-Differences: donor age (16y vs 61y)
-Warnings: both unreplicated, 45-year age gap
-Recommendation: compatible for union aggregation -- age difference is
-                biological variation, not a batch effect
-```
+
+The tool compares organism, assembly, assay, biosample type, organ, target, replication
+type and lab; it does not look at donor age. The 45-year age gap (16 vs 61 years) is
+biological variation to keep in mind, not a batch effect, and both experiments are
+unreplicated.
 
 Use `encode_compare_experiments` for every pair before merging. Key incompatibilities
 to watch for: mixed assemblies (GRCh38 vs. hg19), different targets, or mismatched
@@ -101,8 +121,9 @@ real. We want the **union of all detections, not a consensus**.
 The skill walks you through five stages:
 
 **1. Download peak files** using `encode_list_files` for each experiment, selecting
-IDR thresholded peaks > replicated peaks > pseudoreplicated peaks. Prefer
-`preferred_default=True`.
+replicated peaks, or pseudoreplicated peaks for single-replicate experiments. Histone
+ChIP-seq has no IDR thresholded peaks (those are for TF ChIP-seq, ATAC-seq and
+DNase-seq). Prefer `preferred_default=True`.
 
 **2. Blocklist filter** (Amemiya et al. 2019, 1372 citations): remove artifact-prone
 regions (centromeres, telomeres, satellite repeats):
@@ -123,7 +144,7 @@ cat *.tagged.bed | bedtools sort -i - | \
 
 **5. Confidence annotation**: HIGH (>=50% of samples), SUPPORTED (2+ samples),
 SINGLETON (1 sample). The skill emphasizes: do NOT discard singletons -- a peak in
-1 of 15 donors is a real binding event in that individual.
+1 of 12 samples is a real binding event in that individual.
 
 ## Step 6: Aggregate Accessibility Peaks (Skill Guidance)
 
@@ -173,8 +194,8 @@ Track the complete analysis chain for reproducibility:
 ```
 encode_log_derived_file(
     file_path="/data/pancreas/union_H3K27ac.annotated.bed",
-    source_accessions=["ENCSR927WRI", "ENCSR817FFF", "ENCSR329VQG", ...],
-    description="Union H3K27ac peaks across 15 pancreas donors",
+    source_accessions=["ENCSR868ZOR", "ENCSR029SIG", "ENCSR245GEV", ...],
+    description="Union H3K27ac peaks across 12 pancreas tissue experiments",
     file_type="aggregated_peaks",
     tool_used="bedtools merge v2.31.0",
     parameters="blocklist filtered, signalValue >= 25th pctl, merge -d 0"

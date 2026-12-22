@@ -168,7 +168,7 @@ ENCODE bulk) to "which cell types express them" (CellxGene + ENCODE snRNA-seq) t
 
 ## What's Next
 
-- [Regulatory Element Discovery](06-regulatory-elements.md) -- Use ENCODE
+- [Motif & Regulatory Analysis](06-motif-and-regulatory.md) -- Use ENCODE
   accessibility and histone data to identify enhancers and promoters
 - [3D Genome & Methylation](07-3d-genome-and-methylation.md) -- Explore
   chromatin conformation and DNA methylation in pancreatic tissue

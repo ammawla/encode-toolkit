@@ -89,7 +89,7 @@ Pipeline skills are children of `pipeline-guide` (the parent):
 ## Pull Request Process
 
 1. Create a feature branch: `git checkout -b add-{skill-name}`
-2. Run verification: `python -m encode_connector.server.main` (must start)
+2. Run the checks CI runs (see Testing)
 3. Check skill completeness: all required sections present
 4. Update the skill count and table in README.md
 5. Update CHANGELOG.md with your additions
@@ -97,11 +97,16 @@ Pipeline skills are children of `pipeline-guide` (the parent):
 
 ## Testing
 
-- Verify the MCP server starts: `python -m encode_connector.server.main`
+- Run the test suite: `pytest -m "not integration"` (the integration tests call the live ENCODE API)
+- Lint: `ruff check src/ tests/` and `ruff format --check src/ tests/`
+- Check that the docs match the code: `python .github/scripts/check-skill-docs.py` validates every
+  `encode_*` call (tool names, arguments, values), every example tool output, and every
+  `nextflow run` example in the pipeline skills
 - Verify skill has all required sections
-- Verify code examples reference correct tool names
 - Verify literature citations have DOIs
-- For pipeline skills: verify Nextflow syntax with `nextflow -version`
+- For pipeline skills: `bash .github/scripts/preview-pipelines.sh` runs each pipeline with
+  `nextflow run -preview` (needs Nextflow), and `python .github/scripts/check-tool-versions.py`
+  checks that each image pins the same tool versions as its conda environment
 
 ## Questions?
 
