@@ -1,3 +1,6 @@
+# ENCODE Toolkit CUT&RUN pipeline Docker image
+# Bowtie2 2.5.4, samtools 1.19, Picard 3.1.1, bedtools 2.31.0, SEACR 1.3, MACS2 2.2.9.1, deepTools 3.5.5
+
 # Several tools below are distributed only as linux/x86_64 binaries, so the image is
 # pinned to that platform (it runs under emulation on arm64 hosts).
 FROM --platform=linux/amd64 ubuntu:22.04

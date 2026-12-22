@@ -2,7 +2,7 @@
 
 *Author: Dr. Alex M. Mawla, PhD*
 
-The ENCODE Toolkit MCP server is designed to work alongside other science MCP servers in your Claude ecosystem. This guide documents practical workflows combining ENCODE with PubMed, bioRxiv, ClinicalTrials.gov, and Consensus.
+The ENCODE Toolkit MCP server is designed to work alongside other science MCP servers in your Claude ecosystem. This guide documents practical workflows combining ENCODE with PubMed, bioRxiv, ClinicalTrials.gov, and Consensus. Consensus is an optional companion server: the workflows below use it when it is installed, and it is not one of the 14 databases the README counts.
 
 **Core principle:** Data interoperability through shared identifiers (PMIDs, DOIs, NCT IDs, GEO accessions), not tight coupling. ENCODE enriches its outputs with identifiers that Claude naturally passes to other servers.
 
@@ -249,7 +249,7 @@ Step 6: Clinical translation (ClinicalTrials.gov)
 
 Step 7: Link everything together
 > encode_link_reference("ENCSR...", "pmid", "<PMID>", "Key paper")
-> encode_link_reference("ENCSR...", "nct_id", "NCT04567890", "Related trial")
+> encode_link_reference("ENCSR...", "nct_id", "<NCT ID>", "Related trial")
 > encode_export_data(format="csv")
 → Complete exportable record with cross-references
 ```
@@ -311,7 +311,7 @@ The `encode_link_reference` and `encode_get_references` tools form the bridge be
 | `pmid` | PubMed article ID | `32728249` | PubMed MCP |
 | `doi` | Digital Object Identifier | `10.1038/s41586-020-2493-4` | Any |
 | `preprint_doi` | bioRxiv/medRxiv DOI | `10.1101/2023.04.04.535623` | bioRxiv MCP |
-| `nct_id` | ClinicalTrials.gov ID | `NCT04567890` | ClinicalTrials MCP |
+| `nct_id` | ClinicalTrials.gov ID | `NCT04280705` | ClinicalTrials MCP |
 | `geo_accession` | GEO dataset ID | `GSE187091` | GEO (geo-connector skill) |
 | `other` | Any other identifier | Free text | Any |
 

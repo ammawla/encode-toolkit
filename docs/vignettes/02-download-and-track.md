@@ -110,8 +110,8 @@ Tracking stores metadata, publications, and pipeline information in a local SQLi
       "title": "ENCODE4 v1.8.0 GRCh38",
       "version": "1.8.0",
       "software": [
-        {"name": "BWA", "version": "0.7.17"},
         {"name": "MACS", "version": "2.2.4"},
+        {"name": "BEDTools", "version": "2.29.0"},
         "..."
       ],
       "status": "released"
@@ -120,13 +120,13 @@ Tracking stores metadata, publications, and pipeline information in a local SQLi
 }
 ```
 
-*`software` lists 13 tools; two are shown.*
+*`software` lists 9 tools; two are shown. The others are bedToBigBed 377, Bowtie 2 2.3.4.3, Samtools 1.9, Sambamba 0.6.6, Picard 2.20.7, cutadapt 2.5 and overlap_peaks.py ATAC v1.6.1.*
 
 **Interpretation:** The experiment is now in your local library -- `tracking.action` is
 `"tracked"` on first insert and `"updated"` when you track it again. The GEO cross-reference
 in the ENCODE record was linked automatically. Zero publications were found -- common for
-tissue samples from large-scale mapping efforts. The pipeline record captures the ENCODE
-ChIP-seq processing pipeline version used and its software (BWA, MACS2 and the rest). The stored metadata is not echoed back here; read
+tissue samples from large-scale mapping efforts. The pipeline record captures the version of
+ENCODE's histone ChIP-seq pipeline that processed the experiment and the software its files record (Bowtie 2, MACS2 and the rest). The stored metadata is not echoed back here; read
 it with `encode_list_tracked`.
 
 ## Step 4: Get Citations

@@ -50,7 +50,7 @@ encode_download_files(
 )
 ```
 
-Histone ChIP-seq has no IDR step: ENCODE's histone pipeline reports `replicated peaks` (peaks found in both replicates) and `pseudoreplicated peaks` (the only set for single-replicate experiments, and often the file ENCODE marks `preferred_default`), so `output_type="IDR thresholded peaks"` returns nothing for almost every histone experiment. Use `IDR thresholded peaks` for TF ChIP-seq and ATAC-seq.
+Histone ChIP-seq has no IDR step: ENCODE's histone pipeline reports `replicated peaks` (peaks found in both replicates) and `pseudoreplicated peaks` (the only set for single-replicate experiments, and it can be the file ENCODE marks `preferred_default` even for a replicated one), so `output_type="IDR thresholded peaks"` returns nothing for almost every histone experiment. Use `IDR thresholded peaks` for TF ChIP-seq and ATAC-seq.
 
 **Pre-annotation filtering**: Always remove blacklisted regions before annotation:
 

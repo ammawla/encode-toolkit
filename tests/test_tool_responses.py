@@ -1926,6 +1926,24 @@ class TestPagingStopsAtTheResultWindow:
         assert "paging_note" in data
 
 
+class TestPagingAcrossTheResultWindow:
+    # the client reads at most MAX_RESULT_WINDOW hits, so a page that crosses it comes back short
+    def test_a_page_cut_at_the_window_says_there_is_more(self):
+        from encode_connector.server.main import _paging
+
+        paging = _paging(1050, 900, 200)
+
+        assert paging["has_more"] is True
+        assert paging["next_offset"] is None
+        assert "narrow" in paging["paging_note"]
+
+    def test_a_page_ending_inside_the_window_is_unchanged(self):
+        from encode_connector.server.main import _paging
+
+        assert _paging(1050, 800, 100) == {"has_more": True, "next_offset": 900}
+        assert _paging(900, 800, 100) == {"has_more": False, "next_offset": None}
+
+
 class TestFacets:
     @pytest.mark.asyncio
     async def test_a_facet_with_many_terms_is_kept_and_marked_as_cut(self):
@@ -2004,6 +2022,58 @@ class TestClearCredentialsWithEnvironmentVariables:
             data = json.loads(await encode_manage_credentials(action="clear"))
 
         assert "note" not in data
+
+
+class TestCredentialEnvironmentNotesFollowTheEnvironmentRule:
+    PLACEHOLDERS = {
+        "ENCODE_ACCESS_KEY": "${user_config.encode_access_key}",
+        "ENCODE_SECRET_KEY": "${user_config.encode_secret_key}",
+    }
+
+    @staticmethod
+    async def _call(**kwargs):
+        mock_cred_mgr = MagicMock()
+        mock_cred_mgr.store_credentials.return_value = "OS keyring (macOS Keychain)"
+        with (
+            patch("encode_connector.server.main._credential_manager", mock_cred_mgr),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            return json.loads(await encode_manage_credentials(**kwargs))
+
+    @pytest.mark.asyncio
+    async def test_clear_with_unfilled_placeholders_has_no_note(self, monkeypatch):
+        for name, value in self.PLACEHOLDERS.items():
+            monkeypatch.setenv(name, value)
+
+        data = await self._call(action="clear")
+
+        assert data["success"] is True
+        assert "note" not in data
+
+    @pytest.mark.asyncio
+    async def test_store_while_the_environment_supplies_keys_warns_about_the_next_start(self, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "ENVKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "ENVSECRET")
+
+        data = await self._call(action="store", access_key="NEWKEY", secret_key="NEWSECRET")
+
+        assert data["success"] is True
+        assert "take priority" in data["environment_note"]
+        assert "unset" in data["environment_note"]
+
+    @pytest.mark.asyncio
+    async def test_store_with_unfilled_placeholders_has_no_environment_note(self, monkeypatch):
+        for name, value in self.PLACEHOLDERS.items():
+            monkeypatch.setenv(name, value)
+
+        data = await self._call(action="store", access_key="NEWKEY", secret_key="NEWSECRET")
+
+        assert data["success"] is True
+        assert "environment_note" not in data
 
 
 class TestTrackExperimentWithARealTracker:
@@ -2201,10 +2271,17 @@ class TestAnnotationsMatchBehaviour:
         assert annotations.destructiveHint is False
         assert annotations.openWorldHint is False
 
-    def test_get_metadata_makes_no_network_request(self):
+    def test_get_metadata_is_annotated_local_only(self):
         annotations = self._annotations("encode_get_metadata")
         assert annotations.readOnlyHint is True
         assert annotations.openWorldHint is False
+
+    @pytest.mark.parametrize("name", ["encode_download_files", "encode_batch_download"])
+    def test_downloads_are_destructive(self, name):
+        # a file already at the target path is replaced
+        annotations = self._annotations(name)
+        assert annotations.destructiveHint is True
+        assert annotations.idempotentHint is True
 
 
 class TestStoreCredentialsReply:

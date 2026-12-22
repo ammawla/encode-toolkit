@@ -40,12 +40,12 @@ SEACR_1.3.sh \
     sample_seacr_noctrl
 ```
 
-`non` is required here: the SEACR v1.3 README states that a numeric threshold
-must be paired with `non`. The v1.3 script does not error on `norm` -- it
-silently skips normalization -- so the mistake is invisible. The workflow
-always passes `non` when there is no `--control`.
+`non` matches the README's no-control example. Normalization (`norm`) only
+applies to a control bedGraph: with a numeric threshold the v1.3 script never
+normalizes and does not error on `norm`, so the third argument has no effect.
+The workflow always passes `non` when there is no `--control`.
 
-The `0.01` value means the top 1% of signal is used as the enrichment threshold.
+The `0.01` value keeps the top 1% of regions, ranked by total signal (AUC) (in stringent mode the top fraction by total signal; relaxed mode applies the same quantile of maximum signal to total signal and keeps more).
 Adjust based on expected peak count:
 - `0.01` (1%): Conservative, fewer peaks
 - `0.05` (5%): Moderate
@@ -60,17 +60,17 @@ signal a peak, so a percentage typed where a fraction belongs is an error.
 Run both modes to compare:
 
 ```bash
-# Stringent: Only peaks that pass both global and local enrichment
+# Stringent: threshold at the peak of the total-signal curve
 SEACR_1.3.sh sample.bedGraph control.bedGraph norm stringent sample_stringent
 
-# Relaxed: Peaks passing global enrichment threshold only
+# Relaxed: lower threshold, between the knee and the peak of that curve
 SEACR_1.3.sh sample.bedGraph control.bedGraph norm relaxed sample_relaxed
 ```
 
 | Mode | Description | Typical Peak Count |
 |------|-------------|-------------------|
-| Stringent | Global AND local enrichment | 5,000-20,000 |
-| Relaxed | Global enrichment only | 10,000-50,000 |
+| Stringent | Threshold at the peak of the total-signal curve | 5,000-20,000 |
+| Relaxed | Threshold between the knee and the peak of that curve | 10,000-50,000 |
 
 ## SEACR Output Format
 

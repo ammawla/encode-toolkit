@@ -343,10 +343,10 @@ When the user requests methods writing, read the experiment log and generate pub
 > [Assay] data for [biosample] were obtained from the ENCODE Project (ENCODE Project Consortium 2020) via the ENCODE portal (https://www.encodeproject.org). [N] experiments were included (accessions: [list]). All experiments used [sequencer] with [read length] [SE/PE] reads, generating [N]M reads per replicate across [N] biological replicates. Data were processed by the ENCODE Uniform Processing Pipeline (version [X]).
 
 **File Selection**
-> [Output type] files aligned to [assembly] were selected for downstream analysis. Files were selected using ENCODE's preferred default designation. [For TF ChIP-seq and ATAC-seq:] IDR thresholded peaks (Li et al. 2011) were used to ensure replicate concordance. [For histone ChIP-seq, which has no IDR output:] Replicated peaks (peaks from the pooled replicates that overlap peaks in both biological replicates or in both pooled pseudoreplicates) were used.
+> [Output type] files aligned to [assembly] were selected for downstream analysis. Files were selected using ENCODE's preferred default designation. [For TF ChIP-seq:] IDR thresholded peaks (Li et al. 2011) were used to ensure replicate concordance. [For ATAC-seq:] [Pseudoreplicated / Replicated] peaks, the set ENCODE marks as preferred default, were used (ENCODE also releases IDR thresholded peaks for ATAC-seq but does not mark them preferred default). [For histone ChIP-seq, which has no IDR output:] [Replicated / Pseudoreplicated] peaks, the set ENCODE marks as preferred default, were used (replicated peaks: peaks from the pooled replicates that overlap peaks in both biological replicates or in both pooled pseudoreplicates; pseudoreplicated peaks: peaks from the pooled replicates (or from the single replicate of an unreplicated experiment) that overlap peaks in both of its pseudoreplicates).
 
 **Quality Assessment**
-> Experiments were assessed for quality using ENCODE audit flags. Experiments with ERROR-level audits were excluded. ChIP-seq quality was evaluated using FRiP (≥[X]%), NSC (>[X]), RSC (>[X]), and NRF (≥[X]) metrics.
+> Experiments were assessed for quality using ENCODE audit flags. Experiments with ERROR-level audits were excluded. ChIP-seq quality was evaluated against the ENCODE ChIP-seq standards for library complexity (NRF >[X], PBC1 >[X], PBC2 >[X]) and usable fragments ([N]M), with NSC, RSC and FRiP reported (ENCODE sets no FRiP threshold; FRiP ≥1% is the Landt et al. 2012 guideline).
 
 **Processing Steps**
 For each operation in the log, generate a sentence:
@@ -528,7 +528,7 @@ Expected output (author lists, abstracts and software lists shortened here):
   ],
   "pipelines_found": 3,
   "pipelines": [
-    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}, {"name": "BEDTools", "version": "2.29.0"}, ...], "status": "released"},
+    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [{"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "MACS", "version": "2.2.4"}, {"name": "BEDTools", "version": "2.29.0"}, ...], "status": "released"},
     {"title": "ENCODE3 GRCh38", "version": "", "software": [{"name": "BWA", "version": "0.7.10"}, {"name": "MACS", "version": "2.1.0"}, ...], "status": "archived"},
     {"title": "ENCODE3 hg19", "version": "", "software": [{"name": "BWA", "version": "0.7.10"}, {"name": "MACS", "version": "2.1.0"}, ...], "status": "archived"}
   ]

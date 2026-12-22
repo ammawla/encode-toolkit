@@ -14,7 +14,7 @@
 - **Citation:** Schultz MD, He Y, Whitaker JW, Hariharan M, Mukamel EA, Leung D, Rajagopal N, Nery JR, Urich MA, Chen H, Lin S, Lin Y, Jung I, Schmitt AD, Selvaraj S, Ren B, Sejnowski TJ, Wang W, Ecker JR. Human body epigenome maps reveal noncanonical DNA methylation variation. Nature, 523(7559):212-216, 2015.
 - **DOI:** [10.1038/nature14465](https://doi.org/10.1038/nature14465)
 - **PMID:** 26030523 | **PMC:** PMC4499021
-- **Citations:** ~2,900
+- **Citations:** ~700
 - **Key findings:** Generated high-coverage WGBS methylomes of 18 human tissues from 4 donors, with matched transcriptomes and phased genomes, as part of the Roadmap Epigenomics Project. Found about 1.2 million tissue-specific differentially methylated regions (DMRs); hypomethylation at DMRs was linked to tissue-specific functions. Found partially methylated domains (PMDs) in some tissues, notably pancreas, and non-CG methylation (mCH) in almost all tissues, not only brain. Supports this skill's premise that methylation varies between tissues and should be aggregated per tissue.
 
 ---
@@ -24,7 +24,7 @@
 - **Citation:** Zhou W, Dinh HQ, Ramjan Z, Weisenberger DJ, Nicolet CM, Shen H, Laird PW, Berman BP. DNA methylation loss in late-replicating domains is linked to mitotic cell division. Nature Genetics, 50(4):591-602, 2018.
 - **DOI:** [10.1038/s41588-018-0073-4](https://doi.org/10.1038/s41588-018-0073-4)
 - **PMID:** 29610480 | **PMC:** PMC5893360
-- **Citations:** ~300
+- **Citations:** ~400
 - **Key findings:** Profiled 39 primary tumors and 8 matched adjacent tissues by WGBS and analyzed them with 343 other human and 206 mouse WGBS datasets. CpGs in a solo-WCGW sequence context lose methylation preferentially in partially methylated domains (PMDs, lamina-associated and late-replicating), and this PMD hypomethylation is present in almost all healthy tissue types. It increases with age, starting in fetal development, and tracks the accumulation of cell divisions, so the authors propose it as a mitotic clock. For aggregation, PMD methylation can differ between donors of different ages and between tissues with different proliferative histories.
 
 ---
@@ -37,7 +37,7 @@
 
 - **Citation:** Peters TJ, Buckley MJ, Statham AL, Pidsley R, Samaras K, Lord RV, Clark SJ, Molloy PL. De novo identification of differentially methylated regions in the human genome. Epigenetics & Chromatin, 8:6, 2015.
 - **DOI:** [10.1186/1756-8935-8-6](https://doi.org/10.1186/1756-8935-8-6)
-- **PMID:** 25972926 | **PMC:** PMC4429357
+- **PMID:** 25972926 | **PMC:** PMC4429355
 - **Citations:** ~900
 - **Key findings:** Introduced DMRcate, which uses kernel smoothing across CpG sites followed by bump-hunting to identify differentially methylated regions (DMRs). Works with both array (450K/EPIC) and WGBS data. Relevant for downstream analysis of aggregated methylation profiles — after per-CpG averaging, DMRcate can identify regions where the averaged methylation level differs from a reference or between tissues.
 

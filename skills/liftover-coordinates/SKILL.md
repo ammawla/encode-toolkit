@@ -23,7 +23,7 @@ Assembly conversion is referenced as a critical step in 10+ other ENCODE Toolkit
 
 ### The Core Problem
 
-Genome assemblies are updated to fix errors, fill gaps, add alternative haplotypes, and improve centromeric/telomeric sequence. Between hg19 and hg38, approximately 1,000 sequence gaps were closed, 8% of the genome was modified, and several regions were rearranged. A coordinate like chr17:41,197,694 in hg19 (BRCA1) maps to chr17:43,045,677 in GRCh38 — a shift of nearly 2 Mb. Using the wrong assembly silently produces incorrect results.
+Genome assemblies are updated to fix errors, fill gaps, add alternative haplotypes, and improve centromeric/telomeric sequence. GRCh38 resolved roughly 1,000 assembly issues relative to hg19, from single-base changes to megabase-scale path reorganizations and gap closures, and added sequence-based models of the centromeres (Schneider et al. 2017). A coordinate like chr17:41,197,694 in hg19 (BRCA1) maps to chr17:43,045,677 in GRCh38 — a shift of nearly 2 Mb. Using the wrong assembly silently produces incorrect results.
 
 ### When to Liftover
 

@@ -26,8 +26,11 @@ DEFAULT_DB_PATH = Path.home() / ".encode_connector" / "tracker.db"
 
 ASSEMBLY_SEPARATOR = ", "
 ORGAN_SEPARATOR = ", "
-# "A, B, and C" -> ["A", "B", "C"]: ENCODE author strings may end in ", and <name>"
-_AUTHOR_SEPARATOR = re.compile(r",\s*(?:and\s+)?")
+# "A, B, and C" / "A, B & C" -> ["A", "B", "C"]: ENCODE author strings may end in
+# ", and <name>" or " & <name>"
+_AUTHOR_SEPARATOR = re.compile(r"\s*(?:,\s*(?:and\s+)?|&)\s*")
+# "&" (a table column) and "%" (a comment) break a BibTeX text field
+_BIBTEX_SPECIALS = str.maketrans({c: "\\" + c for c in "&%"})
 
 
 def _author_names(authors: str) -> list[str]:
@@ -767,12 +770,13 @@ class ExperimentTracker:
 
             entry = f"@article{{{key},\n"
             if pub.get("title"):
-                entry += f"  title = {{{pub['title']}}},\n"
+                entry += f"  title = {{{pub['title'].translate(_BIBTEX_SPECIALS)}}},\n"
             if pub.get("authors"):
                 # stored as "A, B, C"; BibTeX separates names with " and "
-                entry += f"  author = {{{' and '.join(_author_names(pub['authors']))}}},\n"
+                authors = " and ".join(_author_names(pub["authors"]))
+                entry += f"  author = {{{authors.translate(_BIBTEX_SPECIALS)}}},\n"
             if pub.get("journal"):
-                entry += f"  journal = {{{pub['journal']}}},\n"
+                entry += f"  journal = {{{pub['journal'].translate(_BIBTEX_SPECIALS)}}},\n"
             if pub.get("year"):
                 entry += f"  year = {{{pub['year']}}},\n"
             if pub.get("doi"):

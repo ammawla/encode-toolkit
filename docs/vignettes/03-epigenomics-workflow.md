@@ -121,9 +121,10 @@ real. We want the **union of all detections, not a consensus**.
 The skill walks you through five stages:
 
 **1. Download peak files** using `encode_list_files` for each experiment, selecting
-replicated peaks, or pseudoreplicated peaks for single-replicate experiments. Histone
-ChIP-seq has no IDR thresholded peaks (those are for TF ChIP-seq, ATAC-seq and
-DNase-seq). Prefer `preferred_default=True`.
+replicated or pseudoreplicated peaks (single-replicate experiments have only the latter,
+and the pseudoreplicated set can be the preferred default even for a replicated one). Histone
+ChIP-seq has no IDR thresholded peaks (those are for TF ChIP-seq and ATAC-seq only).
+Prefer `preferred_default=True`.
 
 **2. Blocklist filter** (Amemiya et al. 2019, 1372 citations): remove artifact-prone
 regions (centromeres, telomeres, satellite repeats):

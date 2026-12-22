@@ -178,7 +178,7 @@
   A benchmark of batch-effect correction methods for single-cell RNA
   sequencing data. Genome Biology, 21(1):12, 2020.
 - **DOI:** [10.1186/s13059-019-1850-9](https://doi.org/10.1186/s13059-019-1850-9)
-- **PMID:** 31948481 | **PMC:** PMC6965632
+- **PMID:** 31948481 | **PMC:** PMC6964114
 - **Citations:** ~800
 - **Key findings:** Systematically benchmarked 14 batch correction methods
   across 10 scRNA-seq datasets using complementary metrics for batch mixing

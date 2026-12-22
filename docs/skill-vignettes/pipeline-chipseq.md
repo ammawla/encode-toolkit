@@ -4,7 +4,7 @@
 
 ## What This Skill Does
 
-Runs an ENCODE-standard ChIP-seq pipeline via Nextflow DSL2: FASTQ quality control, BWA-MEM alignment, filtering and deduplication, MACS2 peak calling, an IDR comparison for every pair of replicates, FRiP calculation, and signal track generation. Outputs narrowPeak or broadPeak files, fold-change and p-value bigWig tracks, and a MultiQC report.
+Runs the ENCODE Toolkit ChIP-seq pipeline, an independent Nextflow DSL2 workflow that follows ENCODE standards: FASTQ quality control, BWA-MEM alignment, filtering and deduplication, MACS2 peak calling, an IDR comparison for every pair of replicates, FRiP calculation, and signal track generation. Outputs narrowPeak or broadPeak files, fold-change and p-value bigWig tracks, and a MultiQC report.
 
 ## When to Use This
 
@@ -110,11 +110,11 @@ IDR peaks (0.05 threshold)  27,512     --         >20,000 is TF-only --
 
 **FRiP** is written as a fraction to `results/qc/<sample>.frip_mqc.tsv`, one row per peak set, and MultiQC picks that table up; values far above 0.01 indicate strong enrichment. The mapping rate comes from `aligned/<sample>.flagstat.txt`, which describes every alignment before the MAPQ and duplicate filters. Sequencing depth is judged on usable fragments, read from `filtered/<sample>.final.flagstat.txt` after those filters: ENCODE asks for 20M per replicate for TF and narrow histone marks such as H3K4me3, and 45M for broad marks. Red flags: FRiP below 0.01 (weak enrichment or antibody failure) or a duplication rate above 30% (PCR bottleneck).
 
-NRF/PBC1/PBC2 and the NSC/RSC strand-correlation metrics are ENCODE standards this workflow does not compute -- phantompeakqualtools is not in the image. Compute NRF/PBC from the pre-deduplication `aligned/<sample>.bam` and NSC/RSC from `filtered/<sample>.final.bam` if you need them, and say so when reporting.
+NRF/PBC1/PBC2 (ENCODE standards) and the NSC/RSC strand-correlation metrics (Landt et al. 2012) are not computed by this workflow -- phantompeakqualtools is not in the image. Compute NRF/PBC from the pre-deduplication `aligned/<sample>.bam` and NSC/RSC from `filtered/<sample>.final.bam` if you need them, and say so when reporting.
 
 ### Step 5: Key Output Files
 
-Use IDR peaks as your reproducible peak set, and the fold-change bigWig for browser visualization.
+Use IDR peaks as your reproducible peak set, and the fold-change bigWig for browser visualization. ENCODE's own histone pipeline does not use IDR (its histone peak sets are replicated or pseudoreplicated peaks), so compare this file with your own data run through the same workflow, not with ENCODE's H3K4me3 peak files.
 
 ```
 results/peaks/idr/chip_rep1_vs_chip_rep2.idr_peaks.txt  # peaks reproducible at IDR 0.05
@@ -133,7 +133,7 @@ IDR writes one file per pair of replicates, so two replicates give one file and 
 encode_log_derived_file(
     file_path="/data/chipseq/results/peaks/idr/chip_rep1_vs_chip_rep2.idr_peaks.txt",
     source_accessions=["ENCFF000AUB", "ENCFF000ASR", "ENCFF000ARK", "ENCFF000ARO"],
-    description="IDR peaks from 2 H3K4me3 GM12878 replicates (ENCSR000AKA) with the matched input (ENCSR000AKJ)",
+    description="IDR peaks from the ENCODE Toolkit ChIP-seq pipeline, 2 H3K4me3 GM12878 replicates (ENCSR000AKA) with the matched input (ENCSR000AKJ)",
     file_type="idr_peaks",
     tool_used="pipeline-chipseq 1.0.0 (BWA 0.7.18, MACS2 2.2.9.1, IDR 2.0.4.2)",
     parameters="--genome GRCh38 --peak_type narrow --single_end; macs2 qvalue=0.05; idr on relaxed calls (p=0.01, top 500,000), threshold=0.05"

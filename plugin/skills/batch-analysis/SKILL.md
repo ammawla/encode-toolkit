@@ -96,8 +96,8 @@ Apply the ENCODE quality standards (Landt et al. 2012) to filter experiments:
 |-----------|-----------|--------|
 | Audit level = NOT_COMPLIANT | Flag | Include but note in report |
 | Single replicate | Flag | Reduced statistical power; note |
-| FRiP < 1% (ChIP-seq) | Flag | Low enrichment; may lack signal |
-| NRF < 0.8 | Flag | Low library complexity |
+| FRiP < 1% (ChIP-seq; the Landt et al. 2012 guideline, not a current ENCODE threshold) | Flag | Low enrichment; may lack signal |
+| NRF < 0.9 (ENCODE ChIP-seq standard: NRF > 0.9) | Flag | Low library complexity |
 | NSC < 1.05 | Flag | Low signal-to-noise |
 | RSC < 0.8 | Flag | Low relative strand correlation |
 
@@ -209,7 +209,7 @@ encode_batch_download(
 )
 ```
 
-Histone ChIP-seq has no "IDR thresholded peaks" on ENCODE; those exist for TF ChIP-seq, ATAC-seq and DNase-seq. Experiments with two or more replicates have "replicated peaks"; single-replicate experiments have only "pseudoreplicated peaks". Do not fetch those with a second `encode_batch_download` call with `output_type="pseudoreplicated peaks"`: it has no replication filter, so it also returns the pseudoreplicated peaks of the replicated experiments, and often more than one file per experiment from separate processing runs; `preferred_default=True` does not remove them. Those experiments would be counted twice in a merge. Instead, list the files with `encode_search_files(output_type="pseudoreplicated peaks", ...)`, keep only files whose `experiment_accession` has `replication_type` "unreplicated" in `encode_search_experiments`, pick one file per experiment, and download those by accession with `encode_download_files`. For human pancreas H3K27ac (GRCh38 bed), ENCODE has 5 replicated peaks files from 3 replicated experiments and 26 pseudoreplicated peaks files across 13 experiments, 10 of them unreplicated; 10 of the 26 files belong to the 3 replicated experiments.
+Histone ChIP-seq has no "IDR thresholded peaks" on ENCODE; those exist only for TF ChIP-seq and ATAC-seq. Experiments with two or more replicates have "replicated peaks" (and pseudoreplicated peaks too); single-replicate experiments have only "pseudoreplicated peaks". Do not fetch those with a second `encode_batch_download` call with `output_type="pseudoreplicated peaks"`: it has no replication filter, so it also returns the pseudoreplicated peaks of the replicated experiments, and often more than one file per experiment from separate processing runs; `preferred_default=True` does not remove them. Those experiments would be counted twice in a merge. Instead, list the files with `encode_search_files(output_type="pseudoreplicated peaks", ...)`, keep only files whose `experiment_accession` has `replication_type` "unreplicated" in `encode_search_experiments`, pick one file per experiment, and download those by accession with `encode_download_files`. For human pancreas H3K27ac (GRCh38 bed), ENCODE has 5 replicated peaks files from 3 replicated experiments and 26 pseudoreplicated peaks files across 13 experiments, 10 of them unreplicated; 10 of the 26 files belong to the 3 replicated experiments.
 
 ### 2d. Handling Download Failures
 
@@ -472,7 +472,7 @@ Step 5: Report
 
 ## Common Pitfalls
 
-1. **API rate limits**: ENCODE limits programmatic use to 10 GET requests per second. The MCP server's client spaces every request it makes, from any tool (including loops over `encode_get_experiment` or `encode_list_files`), to at most 10 per second, and retries HTTP 429, 502, 503 and 504 responses three times with 1, 2 and 4 second backoff. Throttle only your own scripts that call the ENCODE REST API directly. A loop over 50+ experiments takes at least one request per experiment (`encode_get_experiment` makes two), so expect it to take several seconds or more.
+1. **API rate limits**: ENCODE limits programmatic use to 10 GET requests per second. ENCODE Toolkit's API client spaces every request it makes, from any tool (including loops over `encode_get_experiment` or `encode_list_files`), to at most 10 per second, and retries HTTP 429, 502, 503 and 504 responses three times with 1, 2 and 4 second backoff. Throttle only your own scripts that call the ENCODE REST API directly. A loop over 50+ experiments takes at least one request per experiment (`encode_get_experiment` makes two), so expect it to take several seconds or more.
 
 2. **Mixed assemblies in batch**: Before any batch operation, verify that ALL experiments use the same genome assembly. It is common for older ENCODE experiments to only have hg19 data while newer experiments have GRCh38. Mixing assemblies in a batch analysis produces meaningless results. Filter by `assembly="GRCh38"` when listing files, and verify at the experiment level. If you must include hg19-only experiments, perform liftOver before integration, but document the limitation.
 

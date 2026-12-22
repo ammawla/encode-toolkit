@@ -126,7 +126,7 @@ Next steps: use `encode_list_files` on these accessions with `output_type="pseud
 
 **Tip:** Run `encode_get_metadata(metadata_type="assays")` to see all valid assay names before searching. A search that matches nothing -- including one with a mistyped value -- returns an empty result (`total: 0`) with a `suggestion`, not an error.
 
-CRISPR screens, MPRA and STARR-seq are `FunctionalCharacterizationExperiment` objects, not Experiments. `encode_search_experiments` with one of these assay titles searches that object type; `encode_get_facets` cannot count them. See the skill's Pitfall 7.
+CRISPR screens, MPRA and STARR-seq are `FunctionalCharacterizationExperiment` objects, not Experiments. `encode_search_experiments` and `encode_get_facets` with one of these assay titles search that object type, and `encode_get_facets(search_type="FunctionalCharacterizationExperiment")` counts them all. See the skill's Pitfall 7.
 
 ## Related Skills
 

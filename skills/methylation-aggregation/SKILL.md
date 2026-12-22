@@ -33,7 +33,7 @@ DNA methylation is **fundamentally different** from histone marks and accessibil
 **However**, for identifying regulatory regions, we focus on **hypomethylated regions (HMRs)** — stretches of low methylation that mark active regulatory elements. HMRs can be treated more like peaks for union-style aggregation.
 
 ### Literature Support
-- **Roadmap Epigenomics** (Schultz et al. 2015, Nature, 2,900+ citations): WGBS of 18 human tissues; about 1.2 million tissue-specific DMRs, with hypomethylation at DMRs linked to tissue-specific functions; partially methylated domains in some tissues (notably pancreas)
+- **Roadmap Epigenomics** (Schultz et al. 2015, Nature, 700+ citations): WGBS of 18 human tissues; about 1.2 million tissue-specific DMRs, with hypomethylation at DMRs linked to tissue-specific functions; partially methylated domains in some tissues (notably pancreas)
 - **DMRcate** (Peters et al. 2021, Nucleic Acids Research, 65 citations): Method for calling differentially methylated regions from multiple WGBS samples; uses kernel smoothing across CpG sites
 - **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Integrated methylation data with histone marks and accessibility to define chromatin states
 - **ENCODE Blacklist** (Amemiya et al. 2019, Scientific Reports, 1,372 citations): Problematic genomic regions to filter. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
@@ -82,12 +82,14 @@ encode_get_experiment(accession="ENCSR...")
 - **Genome coverage**: >=10x mean CpG coverage for reliable per-site estimates
 - **Mapping rate**: >=50% (bisulfite-converted reads are harder to map)
 - **Duplication rate**: <30%
-- Has `methylation state at CpG` output files (bedMethyl format)
+- Has `methylation state at CpG` output files (`bed bed9+` or `bed bedMethyl`, see Step 3)
+
+The MCP tools do not return bisulfite conversion rate, CpG coverage, mapping rate or duplication rate. Read them from the quality metrics on the experiment's page at encodeproject.org; the audit counts from `encode_get_experiment` flag experiments whose metrics fall below ENCODE's thresholds.
 
 ### Include if:
 - Bisulfite conversion >=98%
 - Mean CpG coverage >=10x
-- Has bedMethyl output files for GRCh38
+- Has `methylation state at CpG` files for GRCh38
 
 ### Exclude if:
 - ERROR audit flags
@@ -544,7 +546,7 @@ Expected output (fields abridged):
 encode_track_experiment(accession="ENCSR713WYJ", notes="Liver WGBS for cross-tissue methylation atlas")
 ```
 
-Expected output (the ENCODE3 software list is abridged; it has 16 entries):
+Expected output:
 ```json
 {
   "tracking": {"accession": "ENCSR713WYJ", "action": "tracked"},
@@ -553,8 +555,8 @@ Expected output (the ENCODE3 software list is abridged; it has 16 entries):
   "publications": [],
   "pipelines_found": 2,
   "pipelines": [
-    {"title": "ENCODE4 v1.1.7 GRCh38", "version": "1.1.7", "software": [{"name": "gemBS", "version": "3.5.1"}, {"name": "bedToBigBed", "version": "377"}, {"name": "bsseq", "version": "1.22.0"}, {"name": "xsv", "version": "0.13.0"}, {"name": "bedGraphToBigWig", "version": "377"}], "status": "released"},
-    {"title": "ENCODE3 GRCh38", "version": "", "software": [{"name": "Bismark", "version": "0.15.0"}, {"name": "Bowtie", "version": "1.0.1"}, {"name": "Samtools", "version": "1.2"}], "status": "archived"}
+    {"title": "ENCODE4 v1.1.7 GRCh38", "version": "1.1.7", "software": [{"name": "gemBS", "version": "3.5.1"}, {"name": "bedGraphToBigWig", "version": "377"}, {"name": "xsv", "version": "0.13.0"}], "status": "released"},
+    {"title": "ENCODE3 GRCh38", "version": "", "software": [{"name": "DNA-me pipeline", "version": "2.1.0"}, {"name": "dme-align-se-parallel", "version": "1.1"}, {"name": "Mott Trimmer", "version": "0.1"}, {"name": "Bismark", "version": "0.15.0"}, {"name": "Bowtie", "version": "1.0.1"}, {"name": "Samtools", "version": "1.2"}], "status": "archived"}
   ]
 }
 ```

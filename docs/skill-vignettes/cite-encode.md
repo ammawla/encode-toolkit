@@ -32,7 +32,7 @@ statement, and an acknowledgment section -- all compliant with ENCODE data use p
    "abstract": "Amyotrophic lateral sclerosis (ALS) is a complex disease ..."}],
  "pipelines_found": 1,
  "pipelines": [{"title": "ENCODE4 v1.9.0 GRCh38", "version": "1.9.0",
-   "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}],
+   "software": [{"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "MACS", "version": "2.2.4"}],
    "status": "released"}]}
 ```
 
@@ -41,7 +41,7 @@ associated publications. No manual linking required for papers in the ENCODE por
 publication carries the seven fields shown; `year` is the first four characters of the
 publication date, so it is a string, and `authors` is the portal's full author string (this
 paper lists 26 names; the author list and abstract are abridged above, and 2 of the
-13 software entries are shown). The
+10 software entries are shown). The
 experiment's GEO cross-reference is linked automatically from its ENCODE `dbxrefs`. Many
 experiments list no publication on the portal (ENCSR133RZO, ENCSR918TVE and ENCSR251POP
 are three): `publications_found` is then 0, and you cite the ENCODE consortium papers instead.
@@ -98,9 +98,8 @@ AB  - Amyotrophic lateral sclerosis (ALS) is a complex disease ...
 ER  -
 ```
 
-The export splits the portal author string on commas into `AU` lines and writes the stored
-abstract as `AB` (both abridged here). Check the last author of each entry before importing:
-when the portal string ends ", and <name>", that line keeps the "and". Import directly into Zotero, Endnote, or Mendeley via File > Import.
+The export writes one `AU` line per author and the stored abstract as `AB` (both abridged
+here). Import directly into Zotero, Endnote, or Mendeley via File > Import.
 
 ## Step 4: Generate Data Availability Statement
 

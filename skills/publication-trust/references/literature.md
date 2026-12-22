@@ -64,8 +64,8 @@
 - **Citation:** Landt SG, Marinov GK, Kundaje A, Kheradpour P, Pauli F, Batzoglou S, Bernstein BE, Bickel P, Brown JB, Cayting P, Chen Y, DeSalvo G, Epstein C, Fisher-Aylor KI, Euskirchen G, Gerstein M, Gertz J, Hartemink AJ, Hoffman MM, Iyer VR, Jung YL, Karmakar S, Kellis M, Kharchenko PV, Li Q, Liu T, Liu XS, Ma L, Milosavljevic A, Myers RM, Park PJ, Pazin MJ, Perry MD, Raha D, Reddy TE, Rozowsky J, Shoresh N, Sidow A, Slattery M, Stamatoyannopoulos JA, Tolstorukov MY, White KP, Xi S, Farnham PJ, Lieb JD, Wold BJ, Snyder M. ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia. *Genome Research*, 22(9), 1813-1831, 2012.
 - **DOI:** [10.1101/gr.136184.111](https://doi.org/10.1101/gr.136184.111)
 - **PMID:** 22955991 | **PMC:** PMC3431496
-- **Citations:** ~3,400
-- **Key findings:** Established the ENCODE ChIP-seq quality standards including FRiP (fraction of reads in peaks) of at least 1%, NSC (normalized strand coefficient) above 1.05, RSC (relative strand coefficient) above 0.8, NRF (non-redundant fraction) of at least 0.8, and requirements for biological replication with IDR analysis. These metrics define the gold standard for ChIP-seq quality and are the primary reference for evaluating ChIP-seq experiments in the publication-trust framework.
+- **Citations:** ~2,000
+- **Key findings:** Set out the 2012 ENCODE/modENCODE ChIP-seq guidelines, including FRiP (fraction of reads in peaks) of at least 1%, NSC (normalized strand coefficient) above 1.05, RSC (relative strand coefficient) above 0.8, NRF (non-redundant fraction) of at least 0.8, and requirements for biological replication with IDR analysis. Current ENCODE standards have since changed (NRF > 0.9, PBC1 > 0.9, PBC2 > 10, no FRiP threshold), so cite these values as the 2012 guidelines. It remains the primary reference for how the ChIP-seq metrics are defined in the publication-trust framework.
 
 ---
 

@@ -27,7 +27,9 @@ A hands-on guide to querying, downloading, and managing ENCODE genomics data usi
 
 ### Installation
 
-Add the ENCODE Toolkit MCP server to your Claude configuration. No separate install step is needed when using `uvx`:
+In Claude Code, the plugin is the simplest route: install it as the [README](../README.md#quick-start) shows and the server, its 20 tools and the 47 skills are set up for you, with nothing to add with `claude mcp add`. The plugin needs `uv` and Python 3.10 or later.
+
+To use the server on its own, add it to your Claude configuration. No separate install step is needed when using `uvx`:
 
 **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
@@ -65,7 +67,7 @@ Before searching, it helps to know what's available. ENCODE has thousands of exp
 > **You:** What assay types are available on ENCODE?
 
 Claude calls `encode_get_metadata(metadata_type="assays")`. The reply is
-`{"metadata_type": "assays", "values": [...], "count": 74}`; the 74 `values` begin:
+`{"metadata_type": "assays", "values": [...], "count": 80}`; the 80 `values` begin:
 
 ```
 Histone ChIP-seq, TF ChIP-seq, Control ChIP-seq, Mint-ChIP-seq,
@@ -275,7 +277,7 @@ ENCFF635JIA   bed narrowPeak    pseudoreplicated peaks      GRCh38     39.5 KB
 
 ENCSR133RZO has a single biological replicate, so its peaks are "pseudoreplicated
 peaks"; histone ChIP-seq with two replicates has "replicated peaks". Histone ChIP-seq
-has no "IDR thresholded peaks" -- those exist for TF ChIP-seq, ATAC-seq and DNase-seq.
+has no "IDR thresholded peaks" -- those exist for TF ChIP-seq and ATAC-seq only.
 The same peaks also come as a bigBed file (ENCFF199LSM, `file_format="bigBed"`).
 
 ### Get the recommended files
@@ -331,8 +333,10 @@ Claude calls `encode_download_files` with:
 - `file_accessions=["ENCFF635JIA", "ENCFF199LSM"]`
 - `download_dir="/data/encode"`
 
-Give the download directory as an absolute path: the tools do not expand `~`, so
-`download_dir="~/data"` creates a folder named `~` inside the server's working directory.
+`~` is expanded, so `download_dir="~/data"` works too. A relative path starts at the project
+folder when the client names one (Claude Code sets `CLAUDE_PROJECT_DIR`), otherwise at the
+server's working directory. Each file is written to `<name>.part` first and replaces the target
+only after its MD5 check passes.
 
 ```
 Downloaded 2 files:
@@ -430,7 +434,7 @@ Claude calls `encode_track_experiment` with `accession="ENCSR133RZO"`:
 tracking: ENCSR133RZO -> tracked
   Auto-linked references: 1 (geo_accession GSE187091)
   Publications found: 0
-  Pipelines found: 1 (ENCODE4 v1.8.0 GRCh38, version 1.8.0, 13 software tools)
+  Pipelines found: 1 (ENCODE4 v1.8.0 GRCh38, version 1.8.0, 9 software tools)
 ```
 
 The reply carries `tracking` (`accession` plus an `action` of `"tracked"` or
@@ -725,8 +729,9 @@ Step 2: "Find all the histone ChIP-seq experiments for pancreas tissue."
 
 Step 3: "Download the preferred default GRCh38 peak files to /data/pancreas_peaks."
          -> encode_batch_download (dry_run, limit=200) shows 109 files, 90.0 MB:
-            pseudoreplicated peaks for single-replicate experiments,
-            replicated peaks for the rest (histone ChIP-seq has no IDR peaks)
+            101 pseudoreplicated peaks (the preferred default even for some
+            replicated experiments) and 8 replicated peaks
+            (histone ChIP-seq has no IDR peaks)
          -> "Go ahead" -> downloads with MD5 verification
 
 Step 4: "Track all these experiments."
@@ -772,8 +777,8 @@ Step 1: "What assay types have data for GM12878 on ENCODE?"
             (encode_get_facets narrows by assay_title, organism, organ or
              biosample_type -- not by an individual cell line)
          -> One search per assay gives the breakdown:
-            TF ChIP-seq (189), intact Hi-C (68), in situ Hi-C (6),
-            total RNA-seq (5), DNase-seq (4), ATAC-seq (2)...
+            TF ChIP-seq (189), intact Hi-C (68), Control ChIP-seq (32), Histone ChIP-seq (15),
+            polyA plus RNA-seq (14), ... in situ Hi-C (6), total RNA-seq (5), DNase-seq (4), ATAC-seq (2)...
 
 Step 2: "Find H3K27ac ChIP-seq for GM12878."
          -> 1 experiment found
@@ -851,13 +856,16 @@ Most ENCODE data is public. You only need credentials for unreleased or embargoe
 
 > **You:** Store my ENCODE credentials. My access key is ABCD1234 and my secret key is EFGH5678.
 
-Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker) and encrypted at rest. They are never stored in plaintext.
+Keys set in the plugin's two credential options (the `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` environment variables) take priority; they stay in memory and are never stored. Keys you store this way go to your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker). Without a keyring they go to `~/.encode_connector/credentials.enc`, a file only your account can read, encrypted with a key derived from the machine and user name, so it does not protect against someone who can read your files.
 
 Get your access keys from your [ENCODE profile](https://www.encodeproject.org/).
 
 ### Remove credentials
 
 > **You:** Clear my ENCODE credentials.
+
+`encode_manage_credentials(action="clear")` checks that the stored keys are gone and returns
+`success: false` if anything is left.
 
 ---
 

@@ -20,15 +20,19 @@
   "assay_title": [
     { "term": "Histone ChIP-seq", "count": 73 },
     { "term": "DNase-seq", "count": 31 },
+    { "term": "Control ChIP-seq", "count": 28 },
     { "term": "TF ChIP-seq", "count": 25 },
     { "term": "snATAC-seq", "count": 17 },
-    { "term": "ATAC-seq", "count": 10 },
-    { "term": "total RNA-seq", "count": 11 }
+    { "term": "Mint-ChIP-seq", "count": 12 },
+    { "term": "total RNA-seq", "count": 11 },
+    { "term": "ATAC-seq", "count": 10 }
   ],
   "target.label": [
+    { "term": "CTCF", "count": 16 },
     { "term": "H3K4me3", "count": 16 },
     { "term": "H3K27ac", "count": 15 },
     { "term": "H3K27me3", "count": 14 },
+    { "term": "H3K9me3", "count": 14 },
     { "term": "H3K4me1", "count": 13 }
   ],
   "biosample_ontology.term_name": [
@@ -42,7 +46,7 @@
 **What the scientist learns:**
 - 288 total pancreas experiments span 30 assay types
 - Histone ChIP-seq dominates (73 experiments) with all six major marks profiled
-- Most data comes from tissue (200) rather than cell lines (51) or organoids (5)
+- Most data comes from tissue (200) rather than cell lines (51), in vitro differentiated cells (32) or organoids (5)
 - The scientist can now narrow down to a specific mark, assay, or biosample
 
 ---
@@ -221,7 +225,8 @@ whose ENCODE record cites a paper.
       "title": "ENCODE4 v1.6.1 GRCh38",
       "version": "1.6.1",
       "software": [
-        { "name": "BWA", "version": "0.7.17" },
+        "...",
+        { "name": "Bowtie 2", "version": "2.3.4.3" },
         { "name": "Samtools", "version": "1.9" },
         "..."
       ],
@@ -233,7 +238,7 @@ whose ENCODE record cites a paper.
 ```
 
 The other three pipeline records are archived analyses (ENCODE3 GRCh38, ENCODE3 hg19 and a
-lab-custom hg19 run). The experiment metadata itself is written to the local database rather
+lab-custom hg19 run); the two ENCODE3 analyses ran BWA 0.7.10. The experiment metadata itself is written to the local database rather
 than echoed back -- `encode_list_tracked` reads it out again. Many experiments cite no paper:
 tracking ENCSR133RZO gives `"publications_found": 0`.
 

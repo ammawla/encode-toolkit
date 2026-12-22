@@ -1,7 +1,7 @@
 # Stage 5: QC Metrics
 
 ## Tools
-- **RSeQC 5.0.3**: RNA-seq quality control suite (Wang et al. 2012, ~3,500 citations)
+- **RSeQC 5.0.3**: RNA-seq quality control suite (Wang et al. 2012, ~2,800 citations)
 - **MultiQC 1.21**: Aggregated QC report generation
 
 The workflow runs four RSeQC modules — `infer_experiment.py`, `read_distribution.py`,
@@ -30,7 +30,9 @@ correct value.
 | "1+-,1-+,2++,2--" > 90% | Reverse stranded (dUTP) | `reverse` |
 | ~50/50 split | Unstranded | `none` |
 
-**ENCODE standard**: Expect >90% reverse-stranded reads for dUTP libraries.
+**Expected**: >90% reverse-stranded reads for dUTP libraries. This is a common rule of
+thumb, not an ENCODE threshold: ENCODE's long RNA-seq standards accept stranded and
+unstranded libraries and set no strandedness cutoff.
 
 ### read_distribution.py (Mapping Distribution)
 
@@ -159,7 +161,7 @@ quantity; run Picard separately if you need the alignment-based rate.
 ## MultiQC Aggregation
 
 ```bash
-multiqc . -o . -f
+multiqc --title "ENCODE Toolkit RNA-seq pipeline" --filename multiqc_report -o . -f .
 ```
 
 The workflow feeds MultiQC exactly these inputs: FastQC reports for the raw reads, the
@@ -168,7 +170,7 @@ Trim Galore trimming reports, the FastQC reports for the trimmed reads, the STAR
 `read_distribution` outputs. `geneBody_coverage`, `inner_distance` and the Kallisto
 output are published but are not part of the report — read those files directly. The
 report is written to `qc/multiqc/multiqc_report.html` with the parsed values in
-`qc/multiqc/multiqc_data/`.
+`qc/multiqc/multiqc_report_data/`.
 
 ## Expected Output
 - `qc/rseqc/<sample>.infer_experiment.txt` -- strandedness inference

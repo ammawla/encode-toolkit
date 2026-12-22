@@ -74,7 +74,8 @@ The fragment length boundary (150) is `--nfr_max`, and the mitochondrial contig 
 - `qc/<sample>.idxstats.txt` -- `samtools idxstats` of the BAM **before** mitochondrial
   reads are removed: one row per contig with name, length, mapped and unmapped counts. The
   mitochondrial fraction is the mapped count on the `--mito_name` row divided by the sum of
-  the mapped column; MultiQC's samtools module reads the same file and reports it. The step
+  the mapped column; MultiQC's samtools module reads the same file and plots mapped reads
+  per contig, with a normalised view that shows the chrM share. The step
   also works when the genome has no such contig -- nothing is removed. No `bc` is involved.
 - `filtered/<sample>.dup_metrics.txt` -- Picard duplication metrics
 - `filtered/shifted/<sample>.shifted.bam` + `.bai` -- Tn5-corrected, pre-blacklist

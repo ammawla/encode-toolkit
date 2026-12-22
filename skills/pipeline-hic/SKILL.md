@@ -1,9 +1,9 @@
 ---
 name: pipeline-hic
-description: "Run an ENCODE-standard Hi-C workflow (an independent Nextflow implementation, not the ENCODE DCC pipeline) from FASTQ to contact matrices and loop calls. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing Hi-C data, generating contact matrices, or calling loops. Trigger on: Hi-C pipeline, chromatin conformation, contact matrix, loop calling, Juicer, HiCCUPS, 3D genome."
+description: "Run the ENCODE Toolkit Hi-C pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to contact matrices and loop calls. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing Hi-C data, generating contact matrices, or calling loops. Trigger on: Hi-C pipeline, chromatin conformation, contact matrix, loop calling, Juicer, HiCCUPS, 3D genome."
 ---
 
-# ENCODE Hi-C Pipeline: FASTQ to Contact Matrices and Loops
+# ENCODE Toolkit Hi-C Pipeline: FASTQ to Contact Matrices and Loops
 
 ## When to Use
 
@@ -12,8 +12,8 @@ description: "Run an ENCODE-standard Hi-C workflow (an independent Nextflow impl
 - User needs to process Hi-C data for 3D genome structure analysis
 - Example queries: "process my Hi-C FASTQs", "generate contact matrices from Hi-C", "call chromatin loops with HiCCUPS"
 
-Run an ENCODE-standard Hi-C workflow (an independent Nextflow implementation, not
-the ENCODE DCC pipeline) for chromatin conformation capture data,
+Run the ENCODE Toolkit Hi-C pipeline, an independent Nextflow workflow that
+follows ENCODE standards, for chromatin conformation capture data,
 producing multi-resolution contact matrices and loop calls.
 
 ## Pipeline Overview
@@ -43,7 +43,7 @@ skill) or a separate install.
 - **GitHub**: `ENCODE-DCC/hic-pipeline`
 - **Container**: built from `scripts/Dockerfile` in this skill (`docker build -t encode-toolkit/pipeline-hic:1.0.0 scripts/`); override with `--container`. The image is pinned to `linux/amd64`; on an arm64 host it runs under emulation.
 - **WDL**: Available for Cromwell execution
-- **This skill**: Nextflow DSL2 reimplementation for portability
+- **This skill**: an independent Nextflow DSL2 workflow, not a port of it; it uses pairtools and cooler, which the ENCODE pipeline does not (see `references/literature.md`)
 
 ## Core Tools and Versions
 
@@ -227,7 +227,7 @@ normalization vectors. Can be visualized in Juicebox and loaded by
 The .mcool format (cooler) is an HDF5-based multi-resolution contact matrix.
 Widely supported by `cooler`, `cooltools`, `HiGlass`, and `FAN-C`.
 
-## QC Thresholds (ENCODE Standards)
+## QC Thresholds
 
 This is the only QC threshold table for this skill; the reference files point
 back to it.
@@ -319,7 +319,7 @@ After pipeline completion, log all outputs:
 encode_log_derived_file(
     file_path="/results/matrices/ENCSR742SAT.hic",
     source_accessions=["ENCSR742SAT", "ENCFF931LZN", "ENCFF377VFH"],
-    description="Hi-C contact matrix from the pipeline-hic skill",
+    description="Hi-C contact matrix from the ENCODE Toolkit Hi-C pipeline",
     file_type="hic",
     tool_used="BWA 0.7.18 + pairtools 1.1.2 + Juicer 2.20.00",
     parameters="--min_mapq 30, UU pairs only, KR/VC/VC_SQRT normalization, resolutions 1kb-1Mb"
@@ -376,8 +376,8 @@ Expected output (file fields abridged):
 ```json
 {
   "files": [
-    {"accession": "ENCFF931LZN", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "5.8 GB", "status": "released"},
-    {"accession": "ENCFF377VFH", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "5.9 GB", "status": "released"}
+    {"accession": "ENCFF377VFH", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "5.9 GB", "status": "released"},
+    {"accession": "ENCFF931LZN", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "5.8 GB", "status": "released"}
   ],
   "total": 2,
   "has_more": false,
@@ -468,7 +468,7 @@ encode_search_experiments(
 ENCODE's heart Hi-C is all "intact Hi-C"; the plain assay title "Hi-C" matches only
 the six experiments filed under that exact title, none of them heart.
 
-Expected output (first result shown, fields abridged):
+Expected output (one result shown, fields abridged):
 ```json
 {
   "results": [

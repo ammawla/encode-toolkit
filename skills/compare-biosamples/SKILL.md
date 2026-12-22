@@ -414,13 +414,13 @@ Expected output (both experiments must be tracked first, or the tool returns `{"
   "issues": [],
   "warnings": [
     "Different biosample types: tissue vs cell line. Results may reflect sample type differences.",
-    "Different organs/tissues: exocrine gland, endocrine gland, liver vs epithelium, liver, exocrine gland, endocrine gland.",
+    "Different organs/tissues: endocrine gland, exocrine gland, liver vs endocrine gland, epithelium, exocrine gland, liver.",
     "Different replication: unreplicated vs isogenic."
   ]
 }
 ```
 
-Matching metadata lands in `compatible_aspects`; differences are split between `issues` (blocking) and `warnings` (non-blocking), both as prose strings. The organ check compares the two biosamples' organ lists as strings, so here it flags a difference of one term ("epithelium") even though both are liver.
+Matching metadata lands in `compatible_aspects`; differences are split between `issues` (blocking) and `warnings` (non-blocking), both as prose strings. The organ check compares the two biosamples' organ terms as sets and prints each set sorted, so here it flags the one extra term on HepG2 ("epithelium") even though both are liver.
 
 ### Step 3: Download peak files for both
 
@@ -490,7 +490,7 @@ Expected output (one entry per experiment; tally the `biosample_summary` / `bios
 encode_track_experiment(accession="ENCSR230IMS", notes="Liver H3K27ac - normal tissue control for HepG2 comparison")
 ```
 
-Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`; `pipelines` and `software` abridged -- the other 3 pipelines are the archived ENCODE3 GRCh38, ENCODE3 hg19 and Lab custom hg19 runs). This experiment links no publication; its GEO dbxref is linked automatically:
+Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`; `pipelines` and `software` abridged -- 2 of the 10 software entries are shown, and the other 3 pipelines are the archived ENCODE3 GRCh38, ENCODE3 hg19 and Lab custom hg19 runs). This experiment links no publication; its GEO dbxref is linked automatically:
 ```json
 {
   "tracking": {"accession": "ENCSR230IMS", "action": "tracked"},
@@ -499,7 +499,7 @@ Expected output (`notes` is stored, not echoed — read it back with `encode_lis
   "publications": [],
   "pipelines_found": 4,
   "pipelines": [
-    {"title": "ENCODE4 v1.7.0 GRCh38", "version": "1.7.0", "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"}
+    {"title": "ENCODE4 v1.7.0 GRCh38", "version": "1.7.0", "software": [{"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"}
   ]
 }
 ```

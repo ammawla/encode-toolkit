@@ -130,7 +130,7 @@ awk '{print $3-$2}' results/peaks/sample.seacr.stringent.bed | sort -n | \
 
 ```bash
 multiqc \
-    --title "CUT&RUN Pipeline QC" \
+    --title "ENCODE Toolkit CUT&RUN pipeline" \
     --filename multiqc_report \
     --outdir multiqc/ \
     fastqc/ trim_galore/ alignment/ qc/

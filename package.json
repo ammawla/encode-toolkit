@@ -2,7 +2,7 @@
   "name": "encode-toolkit",
   "version": "0.3.4",
   "mcpName": "io.github.ammawla/encode-toolkit",
-  "description": "MCP server and Claude Code plugin for the ENCODE Project: search, download, track and analyze functional genomics data (ChIP-seq, ATAC-seq, DNase-seq, RNA-seq, WGBS, Hi-C, CUT&RUN) with 20 tools, 47 skills and 7 Nextflow pipelines",
+  "description": "MCP server and Claude Code plugin for the ENCODE Project: search, download, track and analyze functional genomics data (ChIP-seq, ATAC-seq, DNase-seq, RNA-seq, WGBS, Hi-C) with 20 tools, 47 skills and 7 Nextflow pipelines",
   "main": "index.js",
   "bin": {
     "encode-toolkit": "index.js"

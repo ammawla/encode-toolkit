@@ -143,7 +143,7 @@ Retrieve functional data files:
 ```
 encode_list_files(experiment_accession="ENCSR...", file_format="bed", assembly="GRCh38", preferred_default=True)
 ```
-Histone ChIP-seq peak files are "replicated peaks" and "pseudoreplicated peaks"; ENCODE4-processed experiments, replicated ones included, usually flag their pseudoreplicated peaks as preferred_default, and some older ENCODE3 runs flag replicated peaks. ENCODE has almost no "IDR thresholded peaks" for histone marks. Use output_type="IDR thresholded peaks" for TF ChIP-seq and ATAC-seq; DNase-seq peak files are output_type="peaks".
+Histone ChIP-seq peak files are "replicated peaks" and "pseudoreplicated peaks"; ENCODE4-processed experiments, replicated ones included, usually flag their pseudoreplicated peaks as preferred_default, and some older ENCODE3 runs flag replicated peaks. ENCODE has almost no "IDR thresholded peaks" for histone marks. Use output_type="IDR thresholded peaks" for TF ChIP-seq. ATAC-seq also has IDR thresholded peaks, but ENCODE never marks them preferred_default; its preferred_default peaks are "pseudoreplicated peaks" or "replicated peaks". DNase-seq peak files are output_type="peaks".
 
 ### GWAS Variant Interpretation Workflow (Maurano 2012 + Finucane 2015)
 

@@ -271,6 +271,8 @@ When both ENCODE scATAC-seq and CellxGene scRNA-seq are available for the same t
 
 ### Cell-Type Expression Summary Table
 
+Layout for INS in pancreas; the values below are illustrative, not the result of a Census query.
+
 | Cell Type | N Cells | Mean CP10K | % Expressing | ENCODE Biosample Available | Relative Contribution (fraction x mean CP10K) |
 |-----------|---------|-----------|-------------|---------------------------|-----------------------------------------------|
 | type B pancreatic cell | 12,456 | 487.3 | 92% | pancreatic beta cell (limited) | ~4.9 (1% of cells) |

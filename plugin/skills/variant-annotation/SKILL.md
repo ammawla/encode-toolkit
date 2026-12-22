@@ -451,7 +451,7 @@ GET https://www.ebi.ac.uk/gwas/rest/api/v2/single-nucleotide-polymorphisms/rs790
 GET https://www.ebi.ac.uk/gwas/rest/api/v2/associations?rs_id=rs7903146&sort=p_value&direction=asc
 ```
 
-The first call returns the SNP record (GRCh38 position, mapped gene TCF7L2); the second returns its trait associations. The v2 API uses snake_case fields (`p_value`, `efo_traits`, `snp_effect_allele`); `p_value` reads 0.0 when the value is too small for a double, so read `pvalue_mantissa` and `pvalue_exponent` instead. The legacy `/gwas/rest/api/singleNucleotidePolymorphisms/` endpoint is deprecated and rate limited.
+The first call returns the SNP record (GRCh38 position, mapped gene TCF7L2); the second returns its trait associations. The v2 API uses snake_case fields (`p_value`, `efo_traits`, `snp_effect_allele`); `p_value` reads 0.0 when the value is too small for a double, so read `pvalue_mantissa` and `pvalue_exponent` instead. The legacy `/gwas/rest/api/singleNucleotidePolymorphisms/` endpoint has been retired (HTTP 410).
 
 Result: Several hundred associations, led by type 2 diabetes (strongest reported p ≈ 3×10⁻¹³¹⁵), plus glucose, HbA1c and body mass index.
 

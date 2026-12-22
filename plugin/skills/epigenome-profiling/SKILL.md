@@ -518,7 +518,7 @@ Expected output (ENCSR520BIM is H3K27ac in body of pancreas tissue; the author l
   "pipelines_found": 3,
   "pipelines": [
     {"title": "ENCODE3 hg19", "version": "", "software": [{"name": "BWA", "version": "0.7.10"}, {"name": "MACS", "version": "2.1.0"}], "status": "archived"},
-    {"title": "ENCODE4 v1.6.1 GRCh38", "version": "1.6.1", "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"},
+    {"title": "ENCODE4 v1.6.1 GRCh38", "version": "1.6.1", "software": [{"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"},
     {"title": "ENCODE3 GRCh38", "version": "", "software": [{"name": "BWA", "version": "0.7.10"}, {"name": "MACS", "version": "2.1.0"}], "status": "archived"}
   ]
 }

@@ -30,7 +30,7 @@ depends on the library:
 
 | `--strandedness` | Library | str1 holds | str2 holds |
 |------------------|---------|-----------|-----------|
-| `reverse` (dUTP, ENCODE standard) | read 1 is antisense to the transcript | minus-strand transcription | plus-strand transcription |
+| `reverse` (dUTP, most ENCODE libraries) | read 1 is antisense to the transcript | minus-strand transcription | plus-strand transcription |
 | `forward` (directional ligation) | read 1 is sense to the transcript | plus-strand transcription | minus-strand transcription |
 | `none` | unstranded | all fragments, one track | — |
 

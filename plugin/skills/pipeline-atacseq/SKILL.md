@@ -1,18 +1,18 @@
 ---
 name: pipeline-atacseq
-description: "Execute ENCODE ATAC-seq processing pipeline from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Handles Tn5 transposase offset correction, mitochondrial read removal, and nucleosome-free fragment selection. Use when users need to process ATAC-seq data following ENCODE standards. Trigger on: ATAC-seq pipeline, run ATAC-seq, process ATAC-seq, chromatin accessibility, open chromatin, Tn5 shift, TSS enrichment."
+description: "Run the ENCODE Toolkit ATAC-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Handles Tn5 transposase offset correction, mitochondrial read removal, and nucleosome-free fragment selection. Use when users need to process ATAC-seq data following ENCODE standards. Trigger on: ATAC-seq pipeline, run ATAC-seq, process ATAC-seq, chromatin accessibility, open chromatin, Tn5 shift, TSS enrichment."
 ---
 
-# ENCODE ATAC-seq Pipeline
+# ENCODE Toolkit ATAC-seq Pipeline
 
 ## When to Use
 
 - User wants to run an ATAC-seq processing pipeline from FASTQ to peaks and signal tracks
 - User asks about "ATAC-seq pipeline", "Tn5 shift", "chromatin accessibility pipeline", or "Bowtie2 for ATAC"
 - User needs to process ATAC-seq data with proper Tn5 insertion site correction
-- Example queries: "process my ATAC-seq FASTQs", "run ENCODE ATAC-seq pipeline", "call accessibility peaks from ATAC-seq"
+- Example queries: "process my ATAC-seq FASTQs", "run the ATAC-seq pipeline", "call accessibility peaks from ATAC-seq"
 
-Execute the ENCODE ATAC-seq processing pipeline from raw FASTQ files through Tn5 offset
+Run the ENCODE Toolkit ATAC-seq pipeline from raw FASTQ files through Tn5 offset
 correction, peak calling, IDR analysis, and signal track generation. This skill provides
 a Nextflow DSL2 implementation following ENCODE uniform analysis standards.
 
@@ -28,8 +28,8 @@ removal, Tn5 insertion site correction (+4/-5 bp offset), blacklist filtering,
 nucleosome-free fragment selection, MACS2 peak calling, FRiP calculation, and an IDR
 comparison for every pair of replicates.
 
-Key differences from ChIP-seq: Bowtie2 aligner (optimized for short fragments), Tn5
-transposase shift correction, mitochondrial read filtering (chrM can be 30-80% of reads),
+Key differences from this toolkit's ChIP-seq pipeline (pipeline-chipseq): Bowtie2 aligner
+(optimized for short fragments) instead of BWA-MEM, Tn5 transposase shift correction, mitochondrial read filtering (chrM can be 30-80% of reads),
 and no input control.
 
 The workflow is **paired-end only**. Passing `--single_end` stops the run with an error,
@@ -40,11 +40,11 @@ fragment length.
 
 | Reference | Journal | Year | DOI | Relevance |
 |-----------|---------|------|-----|-----------|
-| Buenrostro et al. "Transposition of native chromatin (ATAC-seq)" | Nature Methods | 2013 | 10.1038/nmeth.2688 | Original ATAC-seq method (~5,000 citations) |
-| Corces et al. "An improved ATAC-seq protocol" | Nature Methods | 2017 | 10.1038/nmeth.4396 | Omni-ATAC improvements (~2,500 citations) |
+| Buenrostro et al. "Transposition of native chromatin (ATAC-seq)" | Nature Methods | 2013 | 10.1038/nmeth.2688 | Original ATAC-seq method (~5,600 citations) |
+| Corces et al. "An improved ATAC-seq protocol" | Nature Methods | 2017 | 10.1038/nmeth.4396 | Omni-ATAC improvements (~1,925 citations) |
 | ENCODE Project Consortium "Expanded encyclopaedias" | Nature | 2020 | 10.1038/s41586-020-2493-4 | ENCODE Phase 3 standards |
 | Amemiya et al. "ENCODE Blacklist" | Scientific Reports | 2019 | 10.1038/s41598-019-45839-z | Artifact regions (~1,372 citations) |
-| Langmead & Salzberg "Fast gapped-read alignment with Bowtie 2" | Nature Methods | 2012 | 10.1038/nmeth.1923 | Aligner (~30,000 citations) |
+| Langmead & Salzberg "Fast gapped-read alignment with Bowtie 2" | Nature Methods | 2012 | 10.1038/nmeth.1923 | Aligner (~47,300 citations) |
 | Yan et al. "From reads to insight: ATAC-seq analysis" | Genome Biology | 2020 | 10.1186/s13059-020-1929-3 | Analysis best practices |
 
 ## Pipeline Stages
@@ -196,7 +196,8 @@ standard. Raw read counts are in the FastQC reports and the Bowtie2 log.
 `qc/<sample>.idxstats.txt` is `samtools idxstats` of the BAM before mitochondrial reads are
 removed (contig, length, mapped, unmapped): the mitochondrial fraction is the mapped count
 on the `--mito_name` row divided by the sum of the mapped column. MultiQC's samtools module
-reads the same file and reports that fraction.
+reads the same file and plots mapped reads per contig, with a normalised view that shows the
+chrM share.
 
 ### TSS Enrichment Score (manual)
 
@@ -310,7 +311,7 @@ results/
     <sample>.idxstats.txt   # samtools idxstats before chrM removal:
                             #   contig / length / mapped / unmapped
     <sample>.frip_mqc.tsv   # Peak set / FRiP / reads_in_peaks / total_reads
-    multiqc/                # multiqc_report.html, multiqc_data/
+    multiqc/                # multiqc_report.html, multiqc_report_data/
   pipeline_info/            # timeline.html, report.html, trace.txt
 ```
 
@@ -444,10 +445,10 @@ Expected output (fields abridged):
 ```json
 {
   "files": [
-    {"accession": "ENCFF411MVZ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.0 GB"},
-    {"accession": "ENCFF736ZWY", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.2 GB"},
+    {"accession": "ENCFF195FRB", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "2.1 GB"},
     {"accession": "ENCFF196VAZ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "1.8 GB"},
-    {"accession": "ENCFF195FRB", "file_format": "fastq", "output_type": "reads", "biological_replicates": [2], "file_size_human": "2.1 GB"}
+    {"accession": "ENCFF736ZWY", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.2 GB"},
+    {"accession": "ENCFF411MVZ", "file_format": "fastq", "output_type": "reads", "biological_replicates": [1], "file_size_human": "2.0 GB"}
   ],
   "total": 4,
   "has_more": false,
@@ -525,7 +526,7 @@ plots, NRF/PBC and ataqv. Commands are in `references/05-qc-metrics.md`.
 ### Step 6: Track and log provenance
 
 ```
-encode_track_experiment(accession="ENCSR095QNB", notes="GM12878 ATAC-seq processed through the pipeline-atacseq skill")
+encode_track_experiment(accession="ENCSR095QNB", notes="GM12878 ATAC-seq peaks from the ENCODE Toolkit ATAC-seq pipeline")
 ```
 
 ### Integration with downstream skills

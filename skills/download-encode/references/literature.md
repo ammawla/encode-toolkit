@@ -98,14 +98,17 @@ decisions about which files to use.
 - **DOI:** [10.1101/gr.136184.111](https://doi.org/10.1101/gr.136184.111)
 - **PMID:** 22955991 | **PMC:** PMC3431496
 - **Citations:** ~3,400
-- **Key findings:** Established the quality metrics that determine which files pass ENCODE
-  audit and receive preferred_default:
-  - FRiP >= 1% for broad marks, 5-20% typical for TFs
+- **Key findings:** Set out the 2012 ChIP-seq guidelines of the ENCODE and modENCODE
+  consortia:
+  - FRiP >= 1% (fraction of reads in peaks)
   - NSC > 1.05 (normalized strand coefficient)
   - RSC > 0.8 (relative strand coefficient)
   - NRF >= 0.8 (non-redundant fraction, library complexity)
 
-  Also established IDR framework: optimal peaks (IDR < 0.05) represent reproducible binding.
+  These are the 2012 guidelines, not ENCODE's current thresholds: the current ENCODE ChIP-seq
+  standards ask for NRF > 0.9, PBC1 > 0.9 and PBC2 > 10 plus minimum usable fragment counts,
+  and set no FRiP threshold. The guidelines also applied IDR (Li et al. 2011) to TF ChIP-seq:
+  peaks passing an IDR threshold (0.05) across replicates represent reproducible binding.
   ENCODE applies IDR to TF ChIP-seq and ATAC-seq; the IDR thresholded peak file is
   preferred_default for most TF ChIP-seq experiments. Histone ChIP-seq peaks are selected by
   replicate overlap instead (replicated or pseudoreplicated peaks), so almost no histone

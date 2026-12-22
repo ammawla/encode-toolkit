@@ -1,10 +1,10 @@
 # Pipeline RNA-seq -- STAR Alignment to Gene Quantification
 
-> **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_batch_download`, `encode_search_files`
+> **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_batch_download`
 
 ## What This Skill Does
 
-Executes the ENCODE RNA-seq pipeline from raw FASTQ files through STAR 2-pass alignment, RSEM gene/transcript quantification, optional Kallisto pseudoalignment, and strand-specific signal track generation. Deployed via Nextflow DSL2 with Docker, SLURM, GCP, and AWS profiles.
+Runs the ENCODE Toolkit RNA-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from raw FASTQ files through STAR 2-pass alignment, RSEM gene/transcript quantification, optional Kallisto pseudoalignment, and strand-specific signal track generation. Deployed via Nextflow DSL2 with Docker, SLURM, GCP, and AWS profiles.
 
 ## When to Use This
 
@@ -42,7 +42,7 @@ nextflow run skills/pipeline-rnaseq/scripts/main.nf \
 | "1+-,1-+,2++,2--" (antisense) | 96.1% | Reads matching antisense strand |
 | Undetermined | 0.7% | Ambiguous |
 
-Antisense fraction above 90% confirms **reverse stranded** (dUTP protocol), the ENCODE standard, so the run above used the right setting. If this fraction were near 50/50, the library would be unstranded (e.g., SMART-Seq2) and the run has to be repeated with `--strandedness none`; a sense fraction above 90% calls for `--strandedness forward`.
+Antisense fraction above 90% confirms **reverse stranded** (dUTP protocol), the protocol most ENCODE libraries use, so the run above used the right setting. If this fraction were near 50/50, the library would be unstranded (e.g., SMART-Seq2) and the run has to be repeated with `--strandedness none`; a sense fraction above 90% calls for `--strandedness forward`.
 
 ### Step 2: Select GENCODE Annotation
 
@@ -100,7 +100,7 @@ Compare your TPM distributions against the ENCODE reference; TPM suits this kind
 
 ## Key Principles
 
-- **STAR 2-pass mode is non-negotiable for novel junction discovery.** The workflow runs `--twopassMode Basic`: for each sample, pass 1 finds splice junctions and pass 2 re-aligns with them. This recovers tissue-specific splicing events missed by annotation alone (Dobin et al. 2013).
+- **STAR 2-pass mode is always on, to map more reads across novel junctions.** The workflow runs `--twopassMode Basic`: for each sample, pass 1 finds splice junctions, including unannotated ones, and pass 2 re-aligns with them inserted into the index, so more reads map across tissue-specific junctions that the annotation lacks.
 - **STAR needs 36 GB of RAM for human.** `nextflow.config` requests 36 GB for the alignment step, and the local executor refuses the task on a machine with less, so a 32 GB host is not enough. Rebuild the STAR index with a larger `--genomeSAsparseD` or move to a bigger machine.
 - **Use TPM, not FPKM, for descriptive cross-sample comparison, and neither for differential expression.** FPKM depends on total library composition and is not comparable between samples; TPM normalizes to a fixed sum per sample (Li & Dewey 2011). Differential expression uses RSEM `expected_count` with DESeq2 size factors or edgeR TMM normalization.
 - **Do not pre-filter multi-mapped reads before RSEM.** RSEM uses expectation-maximization to probabilistically assign multi-mappers. Removing them first discards signal from gene families and repetitive elements.

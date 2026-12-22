@@ -51,6 +51,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 | Control | Implementation |
 |---------|----------------|
 | No hard-coded credentials | Zero secrets in source code. Verified via `grep -r "password\|secret\|api_key" src/` |
+| Environment credentials | `ENCODE_ACCESS_KEY` / `ENCODE_SECRET_KEY` (set by the plugin's two credential options) take priority over stored keys, stay in memory and are never stored (`auth.py`) |
 | OS keyring storage | Credentials stored in macOS Keychain / Linux Secret Service / Windows Credential Locker via the `keyring` library (`auth.py`) |
 | Fallback file | When OS keyring is unavailable, credentials are encrypted with Fernet using a PBKDF2-derived key (600,000 iterations, random 32-byte salt) (`auth.py::_get_machine_key`). The key material is the machine name and user name, which are not secret, and the salt is stored beside the file: this keeps the keys out of plain text and the file is mode 0600, but it does not protect them from someone who can read the user's files |
 | Salt file protection | Salt file created with `0o600` permissions (owner read/write only) at `~/.encode_connector/.salt` |
@@ -69,10 +70,10 @@ Each section states the risk, our mitigation, and the specific code implementing
 
 | Control | Implementation |
 |---------|----------------|
-| Read-only by default | 14 of 20 tools are read-only. The other 6 write only locally: two download to a directory you name, one stores credentials in the OS keyring, and three (`encode_track_experiment`, `encode_log_derived_file`, `encode_link_reference`) write the local SQLite tracker. No tool modifies ENCODE data. |
+| Read-only by default | 14 of 20 tools are read-only. The other 6 write only locally: two download to a directory you name, one stores credentials in the OS keyring (or, without one, its fallback file), and three (`encode_track_experiment`, `encode_log_derived_file`, `encode_link_reference`) write the local SQLite tracker. No tool modifies ENCODE data. |
 | Download requires explicit path | Downloads write only to user-specified directories, never to system paths |
 | No shell execution | Zero `subprocess`, `os.system`, or `exec` calls anywhere in the codebase |
-| Limited file deletion | Downloads overwrite a file of the same name in the target directory unless its MD5 already matches ENCODE's checksum, and a failed or mismatched download removes the file it was writing; `encode_manage_credentials(action="clear")` removes only the server's own encrypted credentials file. Provenance logging is append-only |
+| Limited file deletion | A download is written to `<name>.part` and replaces a file of the same name in the target directory only after the download completes and, when `verify_md5` is on (the default) and ENCODE lists an MD5, has passed the MD5 check (a file whose MD5 already matches is skipped); a failed or mismatched download removes only its `.part` file; `encode_manage_credentials(action="clear")` removes only the server's own keyring entries and credentials file, checks that they are gone, and returns `success: false` when something is left. Provenance logging is append-only |
 | Tracker is local-only | SQLite database is local to `~/.encode_connector/`. No network exposure |
 | No OAuth scope escalation | Server uses stdio transport (no HTTP endpoint, no OAuth flows) |
 
@@ -89,7 +90,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 | `encode_get_facets` | ENCODE API | -- | -- |
 | `encode_download_files` | ENCODE API | User dir | -- |
 | `encode_batch_download` | ENCODE API | User dir | -- |
-| `encode_manage_credentials` | -- | OS keyring | Client state |
+| `encode_manage_credentials` | -- | OS keyring or fallback file | Client state |
 | `encode_track_experiment` | ENCODE API | SQLite | Local DB |
 | `encode_list_tracked` | -- | -- | -- |
 | `encode_get_citations` | -- | -- | -- |
@@ -127,7 +128,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 | Control | Implementation |
 |---------|----------------|
 | Minimal dependencies | Core: `httpx`, `mcp[cli]`, `pydantic`, `keyring`, `cryptography`. No transitive framework bloat |
-| Pinned versions | `pyproject.toml` specifies version constraints |
+| Pinned versions | `pyproject.toml` sets lower bounds (and `mcp<2`); the plugin runs with the exact versions pinned in `plugin/uv.lock` (`uv run --frozen`) |
 | No eval/exec | Zero use of `eval()`, `exec()`, `compile()`, or `importlib` on user input |
 | No plugin system | No mechanism to load arbitrary code at runtime |
 | PyPI distribution | Package distributed via PyPI with standard build tooling |
@@ -180,7 +181,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 |---------|----------------|
 | stdio transport only | Server uses stdin/stdout (no HTTP endpoint, no network listener). Only the parent process (Claude) can communicate with it |
 | No multi-user scenario | Single-user local server. No shared access, no user accounts |
-| ENCODE API auth when needed | ENCODE credentials are securely stored and sent only to `encodeproject.org` over HTTPS. Auth headers stripped on redirects |
+| ENCODE API auth when needed | ENCODE credentials come from the environment, the OS keyring or the fallback file, and are sent only to `encodeproject.org` over HTTPS. Auth headers stripped on redirects |
 | OS-level access control | Credential storage uses OS keyring permissions. Fallback salt file has `0o600` permissions |
 
 ---
@@ -211,7 +212,7 @@ This risk addresses organizational deployment governance. The ENCODE Toolkit MCP
 
 - Runs locally on the user's machine
 - Uses stdio transport (no network listener)
-- Connects only to `encodeproject.org` (and the ENCODE S3 bucket that file downloads redirect to)
+- Connects only to `encodeproject.org` (and the ENCODE S3 buckets that file downloads redirect to)
 - Has no mechanism to spawn child servers or proxy to other MCP servers
 
 ---
@@ -302,7 +303,7 @@ Control: Client-side rate limiter
 File:    encode_client.py
 ```
 
-Enforces ENCODE's 10 requests/second policy using an async semaphore. All API calls pass through the rate limiter, including those triggered by batch operations.
+Enforces ENCODE's 10 requests/second policy with an async lock that spaces requests at least 0.1 s apart (`EncodeClient._throttle`). All API calls pass through the rate limiter, including those triggered by batch operations.
 
 ### Download Integrity
 
@@ -313,7 +314,7 @@ File:    downloader.py
 
 - Every downloaded file is verified against the MD5 checksum from ENCODE metadata
 - Verification is enabled by default (`verify_md5=True`)
-- Failed verification is reported in the download results
+- Failed verification is reported in the download results, and the file at the target path is left as it was (the download goes to `<name>.part` first)
 - Concurrent downloads limited to 3 to prevent resource exhaustion
 
 ### Concurrency Safety
@@ -336,7 +337,8 @@ User (Claude) <--stdio--> MCP Server <--HTTPS--> encodeproject.org
                                |
                                |---> ~/.encode_connector/tracker.db  (local SQLite)
                                |---> ~/.encode_connector/.salt       (PBKDF2 salt, 0600)
-                               |---> OS Keyring                      (encrypted credentials)
+                               |---> OS Keyring                      (stored credentials)
+                               |---> ~/.encode_connector/credentials.enc (fallback when no keyring, 0600)
                                |---> User-specified download dir     (data files)
 ```
 
@@ -356,10 +358,10 @@ User (Claude) <--stdio--> MCP Server <--HTTPS--> encodeproject.org
 - Execute shell commands or arbitrary code
 - Listen on any network port
 - Store credentials in plaintext
-- Send data to any host except `encodeproject.org` and the ENCODE S3 bucket that downloads redirect to
+- Send data to any host except `encodeproject.org` and the ENCODE S3 buckets that downloads redirect to
 - Log sensitive information
-- Modify or delete files outside the download target paths
-- Access system files or environment variables (beyond `USER`/`USERNAME` for key derivation and the optional `ENCODE_ACCESS_KEY`/`ENCODE_SECRET_KEY` credentials)
+- Modify or delete files outside the download target paths and its own `~/.encode_connector/` directory
+- Access system files or environment variables (beyond `USER`/`USERNAME` for key derivation, the optional `ENCODE_ACCESS_KEY`/`ENCODE_SECRET_KEY` credentials, and `CLAUDE_PROJECT_DIR`, where a relative `download_dir` starts)
 
 ---
 

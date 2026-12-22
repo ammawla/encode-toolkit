@@ -1,9 +1,9 @@
 ---
 name: pipeline-cutandrun
-description: "Execute CUT&RUN processing pipeline from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing CUT&RUN or CUT&Tag data, an alternative to ChIP-seq with lower background. Trigger on: CUT&RUN pipeline, CUT&Tag, SEACR, Henikoff, targeted chromatin, pA-MNase, process CUT&RUN."
+description: "Run the ENCODE Toolkit CUT&RUN pipeline, an independent Nextflow workflow, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing CUT&RUN or CUT&Tag data, an alternative to ChIP-seq with lower background. Trigger on: CUT&RUN pipeline, CUT&Tag, SEACR, Henikoff, targeted chromatin, pA-MNase, process CUT&RUN."
 ---
 
-# CUT&RUN Pipeline: FASTQ to Peaks and Signal Tracks
+# ENCODE Toolkit CUT&RUN Pipeline: FASTQ to Peaks and Signal Tracks
 
 ## When to Use
 
@@ -12,7 +12,7 @@ description: "Execute CUT&RUN processing pipeline from FASTQ to peaks and signal
 - User needs to process CUT&RUN/CUT&Tag data with spike-in calibration and SEACR peak calling
 - Example queries: "process my CUT&RUN FASTQs", "run SEACR on CUT&Tag data", "normalize CUT&RUN with spike-in controls"
 
-Execute the CUT&RUN/CUT&Tag processing pipeline for targeted chromatin profiling,
+Run the ENCODE Toolkit CUT&RUN pipeline on CUT&RUN/CUT&Tag data for targeted chromatin profiling,
 producing peak calls with SEACR and spike-in normalized signal tracks.
 
 ## Pipeline Overview
@@ -45,10 +45,11 @@ FASTQ
 ### ENCODE Repository
 
 - ENCODE does not publish an official CUT&RUN pipeline. This workflow follows the published
-  CUT&RUN/CUT&Tag processing protocol (Bowtie2, fragment bedGraphs, SEACR) and applies
-  ENCODE conventions for filtering, blacklisting, and QC.
+  CUT&RUN/CUT&Tag processing protocol (Bowtie2, fragment bedGraphs, SEACR) and filters the
+  alignments with the ENCODE Blacklist (Amemiya et al. 2019). ENCODE has no CUT&RUN QC
+  standard, so the QC thresholds below are the workflow's own.
 - **Container**: built from `scripts/Dockerfile` in this skill (`docker build -t encode-toolkit/pipeline-cutandrun:1.0.0 scripts/`); override with `--container`
-- **This skill**: Nextflow DSL2 reimplementation for portability
+- **This skill**: a Nextflow DSL2 workflow, not a port of any ENCODE pipeline
 
 ## Core Tools and Versions
 
@@ -68,7 +69,7 @@ workflow runs.
 | FastQC | 0.12.1 | Read quality | Andrews (Babraham) |
 | MultiQC | 1.21 | Aggregated QC | Ewels et al. 2016 |
 
-The conda alternative (`cutandrun-env.yml`) pins the same version of every tool
+The conda alternative (`bioinformatics-installer/environments/cutandrun-env.yml`) pins the same version of every tool
 in the table above. SEACR 1.3 comes from bioconda's `seacr` package, which puts
 `SEACR_1.3.sh` and `SEACR_1.3.R` on the PATH.
 
@@ -184,7 +185,7 @@ exit status stop the run.
 | `--outdir` | `./results` | Output directory |
 | `--seacr_mode` | `stringent` | SEACR mode: `stringent`, `relaxed`, or `both` |
 | `--seacr_norm` | `norm` | SEACR normalization to the control: `norm` or `non`. Only used with `--control`; without a control the workflow always passes `non` |
-| `--seacr_threshold` | `0.01` | Top fraction of signal kept by SEACR when no `--control` is given. Must be between 0 and 1 (0.01 is the top 1%) |
+| `--seacr_threshold` | `0.01` | Top fraction of regions that SEACR keeps when no `--control` is given (in stringent mode the top fraction by total signal; relaxed mode applies the same quantile of maximum signal to total signal and keeps more). Must be between 0 and 1 (0.01 is the top 1%) |
 | `--control` | `null` | IgG control BAM, already filtered and deduplicated. Converted to a fragment bedGraph for SEACR and passed as `-c` to MACS2 |
 | `--macs2_gsize` | `hs` | MACS2 effective genome size (`hs`, `mm`, or a number) |
 | `--adapter` | `auto` | Adapter Trim Galore removes: `auto` (Trim Galore detects it), `illumina` (TruSeq, used by most CUT&RUN library preps) or `nextera` (Tn5, CUT&Tag) |
@@ -243,12 +244,15 @@ built from.
 ## QC Thresholds
 
 This is the only QC threshold table for this skill; the reference files point
-back to it.
+back to it. ENCODE has no CUT&RUN data or QC standard, and these cut-offs are not
+taken from the papers cited here: they are this workflow's practical thresholds.
+The spike-in fraction is spike-in count / (spike-in count + filtered genome
+alignments), as computed in `references/05-qc-metrics.md`.
 
 | Metric | Pass | Warning | Fail | Computed from |
 |--------|------|---------|------|---------------|
 | Mapping rate (genome) | >80% | 60-80% | <60% | Bowtie2 log (in `multiqc_report.html`) |
-| Spike-in reads | 1-10% of total | 0.1-1% or 10-30% | <0.1% or >30% | `spikein/{sample}.spikein_counts.txt` |
+| Spike-in fraction | 1-10% | 0.1-1% or 10-30% | <0.1% or >30% | `spikein/{sample}.spikein_counts.txt` and `alignment/{sample}.filtered.bam` |
 | Duplication rate | <20% | 20-40% | >40% | `alignment/{sample}.dup_metrics.txt` |
 | FRiP (peaks) | >10% | 5-10% | <5% | `qc/{sample}.frip_mqc.tsv` (also a MultiQC table) |
 | Peak count | >5,000 | 1,000-5,000 | <1,000 | `peaks/{sample}.seacr.*.bed` |
@@ -320,8 +324,8 @@ which is not quantitatively comparable across samples.
 - **No-antibody**: No antibody, captures MNase accessibility background
 - IgG is preferred but not always available
 - SEACR can work without a control: it then uses `--seacr_threshold` (default
-  0.01, the top 1% of signal) and, as SEACR v1.3 requires with a numeric
-  threshold, the `non` normalization mode
+  0.01, the top 1% of regions by total signal) and the `non` normalization
+  mode, as in the SEACR v1.3 README's no-control example
 
 ### SEACR Stringent vs Relaxed Mode
 - **Stringent**: Returns only the most enriched peaks (fewer, higher confidence)
@@ -359,7 +363,7 @@ bedtools intersect \
 Both protocols are supported by this pipeline. Differences:
 - **CUT&RUN**: Uses pA-MNase, E. coli spike-in from MNase production
 - **CUT&Tag**: Uses pA-Tn5, E. coli spike-in from Tn5 production
-- CUT&Tag has higher background from Tn5 insertion preference
+- Tn5 prefers accessible chromatin, so CUT&Tag signal can carry an open-chromatin bias
 - CUT&Tag may work better for histone marks; CUT&RUN for TFs
 
 ## Provenance Integration
@@ -374,7 +378,7 @@ pipeline settings of the CUT&RUN side in `parameters`:
 encode_log_derived_file(
     file_path="results/comparison/K562_H3K27me3_rep1_vs_ENCFF049HUP.overlap.bed",
     source_accessions=["ENCSR000AKQ", "ENCFF049HUP"],
-    description="Local CUT&RUN H3K27me3 peaks (K562_H3K27me3_rep1, SEACR stringent) that overlap ENCODE K562 H3K27me3 Histone ChIP-seq replicated peaks",
+    description="Local CUT&RUN H3K27me3 peaks from the ENCODE Toolkit CUT&RUN pipeline (K562_H3K27me3_rep1, SEACR stringent) that overlap ENCODE K562 H3K27me3 Histone ChIP-seq replicated peaks",
     file_type="peak_overlap",
     tool_used="bedtools intersect (bedtools 2.31.0); peaks from Bowtie2 2.5.4 + SEACR 1.3",
     parameters="bedtools intersect -u -a results/peaks/K562_H3K27me3_rep1.seacr.stringent.bed -b /data/encode_reference/ENCFF049HUP.bed.gz; SEACR stringent, threshold 0.01 non, BAM blacklist-filtered (peaks unfiltered)"
@@ -416,7 +420,7 @@ one file, so name the two mates of each sample `<sample>_R1` and `<sample>_R2`
   K562_H3K27me3_rep2_R2.fastq.gz
 ```
 
-### Step 2: Run the CUT&RUN pipeline
+### Step 2: Run the ENCODE Toolkit CUT&RUN pipeline
 
 ```bash
 nextflow run scripts/main.nf \
@@ -474,9 +478,9 @@ Expected output (fields abridged):
 
 ### Step 5: Get the reference peaks and compare
 
-Histone ChIP-seq peak files are `replicated peaks` (or `pseudoreplicated peaks`
-for single-replicate experiments); ENCODE publishes no `IDR thresholded peaks`
-for histone marks.
+Histone ChIP-seq peak files are `replicated peaks` or `pseudoreplicated peaks`;
+either can be the preferred default, even for a replicated experiment (ENCSR000AKQ
+has both). ENCODE publishes no `IDR thresholded peaks` for histone marks.
 
 ```
 encode_list_files(experiment_accession="ENCSR000AKQ", file_format="bed", output_type="replicated peaks", assembly="GRCh38", preferred_default=True)
@@ -576,7 +580,7 @@ dbxrefs (for ENCSR000AKQ, GEO GSM733658).
 When reporting CUT&RUN pipeline results:
 
 - **SEACR peak counts**: Report peak counts for each SEACR mode that was run (default: stringent only; both with `--seacr_mode both`). If MACS2 was also run, include those counts for comparison
-- **Spike-in normalization factor**: Report the scale factor and spike-in count per sample from `spikein/scale_factors.txt` and the spike-in read fraction (ideal 1-10% of total reads). Explain that higher spike-in counts indicate less target enrichment
+- **Spike-in normalization factor**: Report the scale factor and spike-in count per sample from `spikein/scale_factors.txt` and the spike-in fraction (ideal 1-10%, defined under the QC table). Explain that higher spike-in counts indicate less target enrichment
 - **FRiP**: Report it from `qc/{sample}.frip_mqc.tsv`, which has one row per peak set called for the sample (SEACR stringent and/or relaxed, and/or MACS2), and judge each against the QC table (>10% pass, 5-10% warning, <5% fail). The value is the fraction of the filtered BAM's alignments that overlap a peak, so mates of a pair count separately; the `Peak set` column names the peak file each row refers to
 - **Signal track paths**: Provide paths to the `signal/{sample}.normalized.bw` files (spike-in scaled, or RPKM if spike-in was skipped) for genome browser visualization
 - **Fragment size distribution**: From `qc/{sample}.fragment_sizes.txt`, confirm the expected nucleosomal ladder pattern and note the dominant fragment class (sub-nucleosomal for TFs, mononucleosomal for histone marks)

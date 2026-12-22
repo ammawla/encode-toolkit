@@ -4,7 +4,7 @@
 
 ## What This Skill Does
 
-Runs an ENCODE-standard Hi-C workflow (an independent Nextflow implementation, not the ENCODE DCC pipeline) end-to-end: BWA alignment of both mates in one `bwa mem -SP5M` call, pairtools pair classification and deduplication, Juicer .hic matrix generation, cooler .mcool output, and HiCCUPS loop calling at multiple resolutions. Executes via Nextflow DSL2 with Docker, SLURM, GCP, and AWS profiles.
+Runs the ENCODE Toolkit Hi-C pipeline, an independent Nextflow workflow that follows ENCODE standards, end-to-end: BWA alignment of both mates in one `bwa mem -SP5M` call, pairtools pair classification and deduplication, Juicer .hic matrix generation, cooler .mcool output, and HiCCUPS loop calling at multiple resolutions. Executes via Nextflow DSL2 with Docker, SLURM, GCP, and AWS profiles.
 
 ## Example Session
 
@@ -101,14 +101,14 @@ results/loops/Panc1_rep1.hiccups_loops.bedpe
 
 HiCCUPS runs in CPU mode, which searches within 8 Mb of the diagonal. `--hiccups_gpu true` drops `--cpu`, which needs a CUDA-enabled image you build and pass with `--container` plus GPU passthrough; with the shipped image HiCCUPS stops with exit code 26.
 
-The file starts with two `#` lines, the `#chr1 x1 x2 ...` column header and `# juicer_tools version 2.20.00`; each following row is a loop anchor pair, so count loops with `grep -vc '^#'`. The file is empty when no loop passes the FDR. Expect 5,000--15,000 loops from a deeply sequenced human sample at 10 kb resolution.
+The file starts with two `#` lines, the `#chr1 x1 x2 ...` column header and `# juicer_tools version 2.20.00`; each following row is a loop anchor pair, so count loops with `grep -vc '^#'`. The file is empty when no loop passes the FDR. A human cell line with more than a billion contacts typically gives 3,000--10,000 loops at 10 kb (see `references/05-loop-calling.md`).
 
 ### Step 6: Log Provenance
 ```
 encode_log_derived_file(
     file_path="/results/hic_pancreas/matrices/Panc1_rep1.hic",
     source_accessions=["ENCSR440CTR", "ENCFF817XOP", "ENCFF876LKL"],
-    description="Hi-C contact matrix from a HindIII library, with KR, VC and VC_SQRT normalization vectors",
+    description="Hi-C contact matrix from the ENCODE Toolkit Hi-C pipeline (HindIII library), with KR, VC and VC_SQRT normalization vectors",
     file_type="hic",
     tool_used="BWA 0.7.18 + pairtools 1.1.2 + Juicer tools 2.20.00 + cooler 0.9.3",
     parameters="MAPQ>=30, resolutions 5kb-1Mb, HiCCUPS at 10kb and 25kb, KR/VC/VC_SQRT normalization")

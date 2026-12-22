@@ -120,7 +120,7 @@
 ### Barbeira et al. 2018 — MetaXcan: multi-tissue TWAS framework
 
 - **Citation:** Barbeira AN, Dickinson SP, Bonazzola R, Zheng J, Wheeler HE,
-  Torres JM, Tober ES, Shah KP, Edwards TL, Stahl EA, et al. Exploring the
+  Torres JM, Torstenson ES, Shah KP, Garcia T, Edwards TL, Stahl EA, et al. Exploring the
   phenotypic consequences of tissue specific gene expression variation
   inferred from GWAS summary statistics. Nature Communications, 9(1):1825,
   2018.
@@ -158,7 +158,7 @@
   specific genetic regulation of gene expression across human tissues.
   Science, 369(6509):eaaz8528, 2020.
 - **DOI:** [10.1126/science.aaz8528](https://doi.org/10.1126/science.aaz8528)
-- **PMID:** 32913075 | **PMC:** PMC7668455
+- **PMID:** 32913075 | **PMC:** PMC8051643
 - **Citations:** ~800
 - **Key findings:** Used computational deconvolution of GTEx v8 bulk RNA-seq
   to estimate cell type proportions per sample, then identified cell-type-
@@ -177,11 +177,11 @@
 
 ### Eraslan et al. 2022 — Single-cell GTEx: cell-type resolution across human tissues
 
-- **Citation:** Eraslan G, Drokhlyansky E, Anber S, Regev A, et al. Single-
+- **Citation:** Eraslan G, Drokhlyansky E, Anand S, Fiskin E, Subramanian A, et al. Single-
   nucleus cross-tissue molecular reference maps toward understanding disease
   gene function. Science, 376(6594):eabl4290, 2022.
 - **DOI:** [10.1126/science.abl4290](https://doi.org/10.1126/science.abl4290)
-- **PMID:** 35549429 | **PMC:** PMC9744718
+- **PMID:** 35549429 | **PMC:** PMC9383269
 - **Citations:** ~600
 - **Key findings:** Generated single-nucleus RNA-seq profiles from ~200,000
   nuclei across 8 tissue types from GTEx donors with matched genotype data,

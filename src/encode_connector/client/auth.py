@@ -24,6 +24,20 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
+def read_env_credentials() -> tuple[str | None, str | None]:
+    """ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY, or (None, None) when they do not hold a key pair.
+
+    The plugin passes its two credential options this way. An option left empty arrives as "",
+    and a client that does not fill plugin options passes the "${...}" placeholder itself;
+    neither is a key.
+    """
+    access_key = os.environ.get("ENCODE_ACCESS_KEY", "")
+    secret_key = os.environ.get("ENCODE_SECRET_KEY", "")
+    if not access_key or not secret_key or access_key.startswith("${") or secret_key.startswith("${"):
+        return None, None
+    return access_key, secret_key
+
+
 def _get_machine_key(salt_path: Path | None = None) -> bytes:
     """Derive a machine-specific encryption key for fallback file storage.
 
@@ -169,17 +183,8 @@ class CredentialManager:
             return False
 
     def _read_from_env(self) -> tuple[str | None, str | None]:
-        """Read credentials from environment variables.
-
-        The plugin passes its two credential options this way. An option left empty arrives as "",
-        and a client that does not fill plugin options passes the "${...}" placeholder itself;
-        neither is a key.
-        """
-        access_key = os.environ.get("ENCODE_ACCESS_KEY", "")
-        secret_key = os.environ.get("ENCODE_SECRET_KEY", "")
-        if not access_key or not secret_key or access_key.startswith("${") or secret_key.startswith("${"):
-            return None, None
-        return access_key, secret_key
+        """Read credentials from environment variables (see read_env_credentials)."""
+        return read_env_credentials()
 
     def get_credentials(self) -> tuple[str | None, str | None]:
         """Get ENCODE API credentials from the most secure available source.

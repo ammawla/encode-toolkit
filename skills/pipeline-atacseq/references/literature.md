@@ -1,6 +1,6 @@
 # ATAC-seq Pipeline — Literature References
 
-**Last updated:** 2026-09-22
+**Last updated:** 2026-12-22
 **Purpose:** Reference catalog for the pipeline-atacseq skill — papers defining ENCODE ATAC-seq processing standards, the original ATAC-seq method, and the tools used at each pipeline stage.
 
 ---
@@ -27,7 +27,7 @@ These papers establish the ATAC-seq assay and its key methodological improvement
 - **DOI:** [10.1038/nmeth.4396](https://doi.org/10.1038/nmeth.4396)
 - **PMID:** 28846090 | **PMC:** PMC5623106
 - **Citations:** ~1,925
-- **Key findings:** Introduced the Omni-ATAC protocol with three key improvements over the original method: (1) use of digitonin-based lysis with NP-40 and Tween-20 detergents to reduce mitochondrial DNA contamination, (2) ability to process archival frozen tissue samples including 50-micron sections, and (3) substantial improvement in signal-to-background ratio. The reduced mitochondrial contamination directly decreases sequencing cost by redirecting reads to informative nuclear DNA. Omni-ATAC enabled the first chromatin accessibility maps from distinct human brain structures, revealing activities of disease-associated DNA elements. This protocol is now the basis for most ENCODE ATAC-seq experiments and informs the aggressive mitochondrial filtering in this pipeline.
+- **Key findings:** Introduced the Omni-ATAC protocol with three key improvements over the original method: (1) use of digitonin-based lysis with NP-40 and Tween-20 detergents to reduce mitochondrial DNA contamination, (2) ability to process archival frozen tissue samples including 50-micron sections, and (3) substantial improvement in signal-to-background ratio. The reduced mitochondrial contamination directly decreases sequencing cost by redirecting reads to informative nuclear DNA. Omni-ATAC enabled the first chromatin accessibility maps from distinct human brain structures, revealing activities of disease-associated DNA elements.
 
 ---
 
@@ -35,7 +35,7 @@ These papers establish the ATAC-seq assay and its key methodological improvement
 
 - **Citation:** Grandi F, Modi H, Kampman L, Corces MR. Chromatin accessibility profiling by ATAC-seq. Nature Protocols, 17(6):1518-1552, 2022.
 - **DOI:** [10.1038/s41596-022-00692-9](https://doi.org/10.1038/s41596-022-00692-9)
-- **PMID:** 35478247
+- **PMID:** 35478247 | **PMC:** PMC9189070
 - **Citations:** ~287
 - **Key findings:** Comprehensive step-by-step protocol for the Omni-ATAC workflow covering sample preparation, transposition, library preparation, sequencing, and data analysis. Documents that ATAC-seq libraries for 12 samples can be generated in approximately 10 hours, with downstream computational analysis implementable using benchmarked pipelines. Provides detailed recommendations for troubleshooting common issues including high mitochondrial fraction, low library complexity, and poor TSS enrichment. Serves as the current definitive experimental protocol reference for ATAC-seq.
 
@@ -51,7 +51,7 @@ These papers establish the ATAC-seq assay and its key methodological improvement
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500
-- **Key findings:** ENCODE Phase 3 paper establishing the uniform processing framework for all ENCODE assays including ATAC-seq. Defined the Registry of candidate cis-Regulatory Elements (cCREs) using integrated ATAC-seq and histone ChIP-seq data. ATAC-seq is a primary input for identifying open chromatin elements in the cCRE classification system, alongside DNase-seq and H3K4me3/H3K27ac ChIP-seq. Established assembly standards (GRCh38/mm10), IDR-based replicate consistency assessment, and preferred_default file selection criteria.
+- **Key findings:** ENCODE Phase 3 paper establishing the uniform processing framework for all ENCODE assays including ATAC-seq. Defined the Registry of candidate cis-Regulatory Elements (cCREs), anchored on DNase-seq hypersensitive sites and classified with H3K4me3, H3K27ac and CTCF ChIP-seq signal; ATAC-seq is not an input to the cCRE classification. Data were processed on GRCh38 and mm10 with uniform pipelines.
 
 ---
 
@@ -61,7 +61,7 @@ These papers establish the ATAC-seq assay and its key methodological improvement
 - **DOI:** [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623)
 - **PMID:** 37066421 | **PMC:** PMC10104020
 - **Citations:** ~84
-- **Key findings:** Documents the official ENCODE ATAC-seq pipeline specification including Bowtie2 alignment (vs BWA-MEM for ChIP-seq), Tn5 offset correction (+4/-5 bp), mitochondrial read removal, nucleosome-free fragment selection (<150 bp), MACS2 peak calling without input control, and IDR-based replicate consistency. Specifies the pipeline infrastructure using Docker containers and WDL workflow language, enabling execution on local machines, HPC clusters, or cloud environments. This paper describes the ENCODE pipeline that this skill's Nextflow workflow follows in simplified form: there are no pooled-replicate or pseudoreplicate peak calls here.
+- **Key findings:** Documents the official ENCODE ATAC-seq pipeline specification including Bowtie2 alignment, Tn5 offset correction (+4/-5 bp), mitochondrial read removal, MACS2 peak calling on all fragments without input control, and IDR-based replicate consistency. Nucleosome-free fragment selection before peak calling is this workflow's choice, not part of the ENCODE pipeline. Specifies the pipeline infrastructure using Docker containers and WDL workflow language, enabling execution on local machines, HPC clusters, or cloud environments. This paper describes the ENCODE pipeline that this skill's Nextflow workflow follows in simplified form: there are no pooled-replicate or pseudoreplicate peak calls here.
 
 ---
 
@@ -99,7 +99,7 @@ These papers establish the ATAC-seq assay and its key methodological improvement
 - **DOI:** [10.1038/nmeth.1923](https://doi.org/10.1038/nmeth.1923)
 - **PMID:** 22388286 | **PMC:** PMC3322381
 - **Citations:** ~47,300
-- **Key findings:** Introduced Bowtie 2, which combines a full-text minute index with hardware-accelerated dynamic programming for fast, sensitive, and accurate gapped alignment. Unlike BWA-MEM (used for ChIP-seq), Bowtie 2 is particularly well-suited for ATAC-seq because of its superior handling of short fragments and the very short reads produced by nucleosome-free regions. The ENCODE ATAC-seq pipeline uses Bowtie 2 with --very-sensitive mode and maximum fragment length set to accommodate the nucleosomal ladder (typically --maxins 2000). Bowtie 2 is used in this pipeline's alignment stage.
+- **Key findings:** Introduced Bowtie 2, which combines a full-text minute index with hardware-accelerated dynamic programming for fast, sensitive, and accurate gapped alignment. Bowtie 2 is well suited to ATAC-seq because it handles the short inserts of nucleosome-free fragments well (this toolkit's ChIP-seq pipeline uses BWA-MEM instead). The ENCODE ATAC-seq pipeline runs Bowtie 2 in its default end-to-end mode (optionally --local) with -X 2000 to accommodate the nucleosomal ladder; this workflow adds --very-sensitive. Bowtie 2 is used in this pipeline's alignment stage.
 
 ---
 
@@ -109,7 +109,7 @@ These papers establish the ATAC-seq assay and its key methodological improvement
 - **DOI:** [10.1186/gb-2008-9-9-r137](https://doi.org/10.1186/gb-2008-9-9-r137)
 - **PMID:** 18798982 | **PMC:** PMC2592715
 - **Citations:** ~7,000
-- **Key findings:** MACS2 is the ENCODE-standard peak caller for both ChIP-seq and ATAC-seq. For ATAC-seq, MACS2 is run differently than for ChIP-seq: no input control is used (peaks are called against the local background model), the --nomodel flag is set because the Tn5 insertion creates a distinct fragment distribution, and ENCODE's pipeline sets --shift and --extsize for the Tn5 offset on tagAlign input. This workflow instead runs MACS2 with -f BAMPE --nomodel --keep-dup all --call-summits on the NFR BAM (<150 bp, selected by alignmentSieve), where --shift and --extsize do not apply. The narrow peak mode is always used for ATAC-seq (unlike ChIP-seq which uses broad mode for some histone marks).
+- **Key findings:** MACS2 is the peak caller of ENCODE's ATAC-seq and histone ChIP-seq pipelines (ENCODE's TF ChIP-seq pipeline uses SPP). For ATAC-seq, MACS2 is run differently than for ChIP-seq: no input control is used (peaks are called against the local background model), the --nomodel flag is set because the Tn5 insertion creates a distinct fragment distribution, and ENCODE's pipeline calls peaks on Tn5-shifted tagAlign (BED) input with --shift -75 --extsize 150, a 150-bp smoothing window centred on each insertion. This workflow instead runs MACS2 with -f BAMPE --nomodel --keep-dup all --call-summits on the NFR BAM (<150 bp, selected by alignmentSieve), where --shift and --extsize do not apply. Only narrow peaks are called for ATAC-seq.
 
 ---
 

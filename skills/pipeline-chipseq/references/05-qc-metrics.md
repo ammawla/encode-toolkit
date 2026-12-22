@@ -59,10 +59,10 @@ written.
 ## MultiQC Aggregated Report (workflow)
 
 ```bash
-multiqc . -o . -f
+multiqc --title "ENCODE Toolkit ChIP-seq pipeline" --filename multiqc_report -o . -f .
 ```
 
-Published as `qc/multiqc/multiqc_report.html` with `qc/multiqc/multiqc_data/`. The workflow
+Published as `qc/multiqc/multiqc_report.html` with `qc/multiqc/multiqc_report_data/`. The workflow
 feeds it exactly these inputs:
 
 - FastQC reports for raw reads

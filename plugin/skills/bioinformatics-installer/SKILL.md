@@ -298,7 +298,7 @@ comparisons.
 ## R/Bioconductor Packages
 
 Install all R packages needed for ENCODE downstream analysis. The install script at
-`scripts/install-r-packages.R` handles BiocManager setup, version locking, and
+`scripts/install-r-packages.R` handles BiocManager setup, installs from the Bioconductor release that BiocManager selects for the installed R, and handles
 category-based installation.
 
 ### Core Genomic Infrastructure
@@ -585,8 +585,8 @@ HOMER serves `configureHomer.pl` and its genome packages over plain HTTP with no
 ### MEME Suite Installation
 
 ```bash
-# Via conda (recommended)
-conda install -c bioconda meme
+# Via conda (recommended; meme 5.5.5 is built for linux-64 and osx-64 only: on Apple Silicon set CONDA_SUBDIR=osx-64)
+conda install -c conda-forge -c bioconda meme==5.5.5
 
 # Or from source
 wget https://meme-suite.org/meme/meme-software/5.5.5/meme-5.5.5.tar.gz
@@ -616,7 +616,7 @@ Expected output:
 }
 ```
 
-**Interpretation**: Histone ChIP-seq requires: BWA-MEM (alignment), SAMtools (BAM processing), MACS2 (peak calling), IDR (reproducibility; the pipeline-chipseq workflow runs it for narrow marks such as H3K4me3, while ENCODE's own histone peak files are "replicated peaks", not IDR thresholded peaks), bedtools (interval operations), deepTools (signal visualization).
+**Interpretation**: Histone ChIP-seq requires: BWA-MEM (alignment), SAMtools (BAM processing), MACS2 (peak calling), IDR (reproducibility; the pipeline-chipseq workflow runs it for narrow marks such as H3K4me3, while ENCODE's own histone peak sets are "replicated peaks" or "pseudoreplicated peaks", not IDR thresholded peaks), bedtools (interval operations), deepTools (signal visualization).
 
 ### Step 2: Install the ChIP-seq Conda environment
 
@@ -636,8 +636,9 @@ QC/trimming (FastQC, Trim Galore, MultiQC). See the ChIP-seq table above for the
 
 For peak annotation and motif analysis:
 ```bash
+# homer 4.11 has no osx-arm64 build: on Apple Silicon run this with CONDA_SUBDIR=osx-64
 conda create -n encode-annotation -c conda-forge -c bioconda \
-  homer bedtools bioconductor-chipseeker bioconductor-clusterprofiler bioconductor-rgreat
+  homer==4.11 bedtools bioconductor-chipseeker bioconductor-clusterprofiler bioconductor-rgreat
 conda activate encode-annotation
 # Includes: HOMER, bedtools, R/Bioconductor (ChIPseeker, clusterProfiler, rGREAT for GREAT queries)
 ```

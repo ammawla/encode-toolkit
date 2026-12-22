@@ -13,14 +13,13 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import os
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
 
-from encode_connector.client.auth import CredentialManager
+from encode_connector.client.auth import CredentialManager, read_env_credentials
 from encode_connector.client.constants import (
     ANALYSIS_FILE_SOFTWARE_FIELDS,
     ASSAY_TITLES,
@@ -89,7 +88,7 @@ _WRITE_LOCAL_API = ToolAnnotations(
 # Tools that download files to disk (network + disk writes)
 _DOWNLOAD = ToolAnnotations(
     readOnlyHint=False,
-    destructiveHint=False,
+    destructiveHint=True,
     idempotentHint=True,
     openWorldHint=True,
 )
@@ -209,7 +208,8 @@ def _paging(total: int, offset: int, limit: int) -> dict[str, Any]:
     ENCODE refuses searches that skip results, so the client reads a page from the top and
     offsets stop at MAX_RESULT_WINDOW; no next_offset points past it.
     """
-    end = offset + limit
+    # the client reads no further than MAX_RESULT_WINDOW, so a page crossing it comes back short
+    end = min(offset + limit, MAX_RESULT_WINDOW)
     has_more = total > end
     paging: dict[str, Any] = {
         "has_more": has_more,
@@ -944,6 +944,12 @@ async def encode_manage_credentials(
                 "message": f"Credentials stored securely in: {location}",
                 "note": "The OS keyring encrypts them; they are not written to a file.",
             }
+        if read_env_credentials() != (None, None):
+            stored["environment_note"] = (
+                "ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY are set. The stored credentials are used for the "
+                "rest of this session, but from the next start the environment variables take priority: "
+                "unset them to use the stored credentials."
+            )
         return json.dumps(stored, indent=2)
 
     elif action == "check":
@@ -986,7 +992,7 @@ async def encode_manage_credentials(
             "success": True,
             "message": "All stored credentials have been removed.",
         }
-        if os.environ.get("ENCODE_ACCESS_KEY") and os.environ.get("ENCODE_SECRET_KEY"):
+        if read_env_credentials() != (None, None):
             cleared["note"] = (
                 "ENCODE_ACCESS_KEY and ENCODE_SECRET_KEY are still set. They are ignored until the "
                 "server restarts; then they supply credentials again, unless you unset them."

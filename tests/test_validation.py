@@ -214,6 +214,22 @@ class TestValidateRedirectUrl:
         with pytest.raises(ValueError, match="Redirect bucket not allowed"):
             validate_redirect_url(f"https://s3.amazonaws.com{path}")
 
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/encode-public/../someone-elses-bucket/file.bed",
+            "/encode-public/%2e%2e/someone-elses-bucket/file.bed",
+            "/encode-public/%2E%2E%2Fsomeone-elses-bucket/file.bed",
+            "/encode-public%2F..%2Fsomeone-elses-bucket/file.bed",
+            "/./someone-elses-bucket/file.bed",
+            "//someone-elses-bucket/encode-public/file.bed",
+        ],
+    )
+    def test_path_style_s3_redirect_cannot_step_out_of_the_bucket(self, path):
+        """The HTTP client resolves dot segments before sending, so they must not get past the check."""
+        with pytest.raises(ValueError, match="Redirect bucket not allowed"):
+            validate_redirect_url(f"https://s3.amazonaws.com{path}")
+
     def test_reject_non_https_redirect(self):
         """Cover lines 184-185: HTTP scheme is rejected."""
         with pytest.raises(ValueError, match="Only HTTPS"):

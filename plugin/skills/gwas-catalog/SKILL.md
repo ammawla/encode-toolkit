@@ -283,13 +283,14 @@ encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K4me3", orga
 encode_search_experiments(assay_title="TF ChIP-seq", organ="pancreas")
 
 # Get peak files (GRCh38). The peak output_type differs by assay:
-#   ATAC-seq, TF ChIP-seq -> "IDR thresholded peaks"
+#   TF ChIP-seq           -> "IDR thresholded peaks"
+#   ATAC-seq              -> "pseudoreplicated peaks" or "replicated peaks" are preferred_default (IDR thresholded peaks exist but are never the default)
 #   Histone ChIP-seq      -> "replicated peaks" or "pseudoreplicated peaks" (ENCODE4 runs default to pseudoreplicated)
 #   DNase-seq             -> "peaks"
-# Histone ChIP-seq and DNase-seq have (almost) no "IDR thresholded peaks" files.
-encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38", preferred_default=True)    # ATAC-seq, TF ChIP-seq
-encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="pseudoreplicated peaks", assembly="GRCh38", preferred_default=True)   # Histone ChIP-seq
-encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="replicated peaks", assembly="GRCh38", preferred_default=True)         # Histone ChIP-seq, if the call above returns nothing
+# DNase-seq has no "IDR thresholded peaks" files and Histone ChIP-seq almost none.
+encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38", preferred_default=True)    # TF ChIP-seq
+encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="pseudoreplicated peaks", assembly="GRCh38", preferred_default=True)   # Histone ChIP-seq, ATAC-seq
+encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="replicated peaks", assembly="GRCh38", preferred_default=True)         # Histone ChIP-seq, ATAC-seq, if the call above returns nothing
 encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="peaks", assembly="GRCh38", preferred_default=True)                    # DNase-seq
 ```
 
@@ -390,7 +391,7 @@ encode_log_derived_file(
     description="Intersection of T2D GWAS variants (Mahajan 2018, LD r2>0.8 EUR) with ENCODE H3K27ac and ATAC-seq peaks in pancreas",
     file_type="variant_annotation",
     tool_used="bedtools intersect + GWAS Catalog REST API v2 + LDlink",
-    parameters="GRCh38, genome-wide significant (p<5e-8), ATAC-seq IDR thresholded peaks, H3K27ac replicated peaks, EUR LD r2>0.8"
+    parameters="GRCh38, genome-wide significant (p<5e-8), ATAC-seq pseudoreplicated peaks, H3K27ac pseudoreplicated peaks, EUR LD r2>0.8"
 )
 
 encode_link_reference(
@@ -575,8 +576,8 @@ Expected output (`notes` is stored, not echoed — read it back with `encode_lis
   "publications": [],
   "pipelines_found": 2,
   "pipelines": [
-    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.2.4"}], "status": "revoked"},
-    {"title": "ENCODE4 v1.9.1 GRCh38", "version": "1.9.1", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"}
+    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.1.1"}], "status": "revoked"},
+    {"title": "ENCODE4 v1.9.1 GRCh38", "version": "1.9.1", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.1.1"}], "status": "released"}
   ]
 }
 ```

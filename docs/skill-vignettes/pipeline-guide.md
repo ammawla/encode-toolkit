@@ -1,4 +1,4 @@
-# Pipeline Guide -- Choosing and Running ENCODE Pipelines
+# Pipeline Guide -- Choosing and Running the ENCODE Toolkit Pipelines
 
 > **Category:** Workflow | **Tools Used:** `encode_get_experiment`, `encode_list_files`, `encode_get_facets`
 
@@ -92,7 +92,7 @@ After the run completes, the key output files are:
 
 IDR runs once for every pair of samples at threshold 0.05 -- two samples give one comparison, three give three -- and only in narrow runs. Its inputs are relaxed p < 0.01 peak calls made for IDR, not the published q < 0.05 peaks. This is not the full ENCODE IDR protocol: there is no pooled or pseudoreplicate analysis and no rescue or self-consistency ratio. NSC, RSC, NRF and PBC are not computed either; the **quality-assessment** skill covers those manual steps.
 
-To compare these peaks with ENCODE's own histone data, fetch ENCODE's `replicated peaks` (or `pseudoreplicated peaks` for single-replicate experiments): ENCODE runs IDR only for TF ChIP-seq, ATAC-seq and DNase-seq, so its histone ChIP-seq experiments have no `IDR thresholded peaks` files.
+To compare these peaks with ENCODE's own histone data, fetch ENCODE's `replicated peaks` or `pseudoreplicated peaks` (the only set for a single-replicate experiment, and it can be the preferred default for a replicated one too): ENCODE runs IDR only for TF ChIP-seq and ATAC-seq, so its histone ChIP-seq experiments have no `IDR thresholded peaks` files.
 
 ## Child Pipeline Skills
 

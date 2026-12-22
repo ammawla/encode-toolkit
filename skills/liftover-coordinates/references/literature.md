@@ -45,7 +45,7 @@
 
 ### Schneider et al. 2017 — GRCh38: Genome Reference Consortium human build 38
 
-- **Citation:** Schneider VA, Graves-Lindsay T, Howe K, Bouk N, Chen HC, Kitts PA, Murphy TD, Pruitt KD, Tello-Ruiz MK, Erber J, Phan L, Robbertse B, Schoch CL, Vnencak-Jones CL, Renfree MB, Havlak P, Seidl CJ, Church DM. Evaluation of GRCh38 and de novo haploid genome assemblies demonstrates the enduring quality of the reference assembly. Genome Research, 27(5):849-864, 2017.
+- **Citation:** Schneider VA, Graves-Lindsay T, Howe K, Bouk N, Chen HC, Kitts PA, Murphy TD, Pruitt KD, Thibaud-Nissen F, Albracht D, et al. Evaluation of GRCh38 and de novo haploid genome assemblies demonstrates the enduring quality of the reference assembly. Genome Research, 27(5):849-864, 2017.
 - **DOI:** [10.1101/gr.213611.116](https://doi.org/10.1101/gr.213611.116)
 - **PMID:** 28396521 | **PMC:** PMC5411779
 - **Citations:** ~1,300

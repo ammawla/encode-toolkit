@@ -211,7 +211,7 @@ Not all biochemically-defined regulatory elements are functionally validated. Th
 - **CRISPR deletion/mutagenesis**: Complete removal or specific mutation of the element
 - **Limitation**: Limited to cell lines amenable to CRISPR delivery; cannot test in primary tissue
 
-ENCODE stores CRISPR screens, MPRA, and STARR-seq as `FunctionalCharacterizationExperiment` objects, not `Experiment` objects. `encode_search_experiments` searches that object type when `assay_title` is one of these assay titles. `encode_get_facets` accepts only `search_type="Experiment"` or `"File"` (any other value returns an error), so it cannot count them.
+ENCODE stores CRISPR screens, MPRA, and STARR-seq as `FunctionalCharacterizationExperiment` objects, not `Experiment` objects. `encode_search_experiments` and `encode_get_facets` search that object type when `assay_title` is one of these assay titles, and `encode_get_facets(search_type="FunctionalCharacterizationExperiment")` counts them all.
 
 Check for ENCODE CRISPR screen data, one call per screen type:
 ```
@@ -371,7 +371,7 @@ For the final regulatory element catalog, report:
 
 ## Histone Mark Interpretation Reference
 
-For detailed biology of each histone mark (writers, erasers, readers, contradictions, cancer-specific states) and ChromHMM combinatorial state definitions, consult `skills/histone-aggregation/references/histone-marks-reference.md` (1,442 lines, 21 marks, 37 key papers).
+For detailed biology of each histone mark (writers, erasers, readers, contradictions, cancer-specific states) and ChromHMM combinatorial state definitions, consult `skills/histone-aggregation/references/histone-marks-reference.md` (1,442 lines, 21 marks, 74 references).
 
 ## Walkthrough: Classifying ENCODE Regulatory Elements by Chromatin Signature
 
@@ -478,7 +478,7 @@ Expected output (software list abridged):
   "publications": [],
   "pipelines_found": 1,
   "pipelines": [
-    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}, {"name": "Irreproducible Discovery Rate (IDR)", "version": "2.0.4.2"}], "status": "released"}
+    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [{"name": "MACS", "version": "2.2.4"}, {"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "Irreproducible Discovery Rate (IDR)", "version": "2.0.4.2"}], "status": "released"}
   ]
 }
 ```

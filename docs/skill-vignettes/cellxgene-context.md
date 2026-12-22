@@ -65,7 +65,7 @@ with cellxgene_census.open_soma() as census:
     ).sort_values("mean_cp10k", ascending=False)
 ```
 
-Results across 76,543 pancreas cells from 8 datasets:
+Illustrative results (example values, not the output of a Census query; run the query for real counts):
 
 | Cell Type | N Cells | Mean CP10K | % Expressing |
 |-----------|---------|------------|--------------|

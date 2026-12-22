@@ -1,7 +1,8 @@
-# Running ENCODE-Standard Pipelines
+# Running the ENCODE Toolkit Pipelines
 
 > This vignette demonstrates how the ENCODE Toolkit plugin guides you through setting up
-> and running the toolkit's Nextflow pipelines for processing raw sequencing data.
+> and running the ENCODE Toolkit pipelines, independent Nextflow workflows that follow ENCODE
+> standards, for processing raw sequencing data.
 
 **Prerequisites:** You have downloaded raw FASTQ files from ENCODE, and Nextflow plus Docker
 (or Singularity on a cluster) installed. See [Download & Track](02-download-and-track.md) if needed.
@@ -14,8 +15,8 @@
 ## Scenario
 
 You have raw FASTQ files from three ENCODE assays -- ChIP-seq, ATAC-seq, and RNA-seq --
-on human pancreas tissue. You need to process them through ENCODE-standard pipelines to
-generate peak calls, signal tracks, and QC metrics comparable to ENCODE portal outputs.
+on human pancreas tissue. You need to process them through the ENCODE Toolkit pipelines, which follow
+ENCODE standards, to generate peak calls, signal tracks, and QC metrics comparable to ENCODE portal outputs.
 
 ---
 
@@ -28,16 +29,16 @@ generate peak calls, signal tracks, and QC metrics comparable to ENCODE portal o
 
 - The **official ENCODE uniform pipelines** are WDL workflows, run with Caper/Cromwell.
   They are not Nextflow projects, so `nextflow run ENCODE-DCC/<repo>` cannot work.
-- The **toolkit's `pipeline-*` skills** are independent Nextflow DSL2 implementations written
+- The **ENCODE Toolkit pipelines** (the `pipeline-*` skills) are independent Nextflow DSL2 implementations written
   by the ENCODE Toolkit author, following the same standards. Each ships `scripts/main.nf`,
   `scripts/nextflow.config` and `scripts/Dockerfile`, and each builds its own image.
 
-| Assay | Official ENCODE pipeline (WDL) | Toolkit skill (Nextflow) |
+| Assay | Official ENCODE pipeline (WDL) | ENCODE Toolkit pipeline (Nextflow) |
 |-------|-------------------------------|--------------------------|
 | ChIP-seq | [ENCODE-DCC/chip-seq-pipeline2](https://github.com/ENCODE-DCC/chip-seq-pipeline2) | `pipeline-chipseq` |
 | ATAC-seq | [ENCODE-DCC/atac-seq-pipeline](https://github.com/ENCODE-DCC/atac-seq-pipeline) | `pipeline-atacseq` |
 | RNA-seq | [ENCODE-DCC/rna-seq-pipeline](https://github.com/ENCODE-DCC/rna-seq-pipeline) | `pipeline-rnaseq` |
-| WGBS | [ENCODE-DCC/dna-me-pipeline](https://github.com/ENCODE-DCC/dna-me-pipeline) | `pipeline-wgbs` |
+| WGBS | [ENCODE-DCC/wgbs-pipeline](https://github.com/ENCODE-DCC/wgbs-pipeline) | `pipeline-wgbs` |
 | Hi-C | [ENCODE-DCC/hic-pipeline](https://github.com/ENCODE-DCC/hic-pipeline) | `pipeline-hic` |
 | DNase-seq | [ENCODE-DCC/dnase-seq-pipeline](https://github.com/ENCODE-DCC/dnase-seq-pipeline) | `pipeline-dnaseseq` |
 | CUT&RUN | none published by ENCODE | `pipeline-cutandrun` |
@@ -48,7 +49,7 @@ others: `local` (Docker), `slurm` (Singularity), `gcp` (Google Batch), `aws` (AW
 
 ---
 
-## Step 2: ChIP-seq Pipeline Setup
+## Step 2: ENCODE Toolkit ChIP-seq Pipeline Setup
 
 **You ask Claude:** "Walk me through setting up the ChIP-seq pipeline for H3K27me3"
 
@@ -125,7 +126,7 @@ profiles {
 
 ---
 
-## Step 3: ATAC-seq Pipeline
+## Step 3: ENCODE Toolkit ATAC-seq Pipeline
 
 **You ask Claude:** "I also have ATAC-seq data. How is that pipeline different?"
 
@@ -160,7 +161,7 @@ least two replicates if you want IDR to run.
 
 ---
 
-## Step 4: RNA-seq Pipeline
+## Step 4: ENCODE Toolkit RNA-seq Pipeline
 
 **You ask Claude:** "And for RNA-seq quantification?"
 

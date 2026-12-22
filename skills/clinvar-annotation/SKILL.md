@@ -111,7 +111,7 @@ encode_list_files(
 )
 ```
 
-The ENCODE histone pipeline does not run IDR, so Histone ChIP-seq experiments have "replicated peaks" (or "pseudoreplicated peaks" when there is only one replicate), never "IDR thresholded peaks". "IDR thresholded peaks" exist only for TF ChIP-seq, ATAC-seq and DNase-seq. Most ENCODE pancreas tissue H3K27ac experiments have a single biological replicate and therefore only "pseudoreplicated peaks"; ask for that output type when "replicated peaks" returns no files.
+The ENCODE histone pipeline does not run IDR, so Histone ChIP-seq experiments have "replicated peaks" or "pseudoreplicated peaks" (only "pseudoreplicated peaks" when there is one replicate), never "IDR thresholded peaks". "IDR thresholded peaks" exist only for TF ChIP-seq and ATAC-seq. Most ENCODE pancreas tissue H3K27ac experiments have a single biological replicate and therefore only "pseudoreplicated peaks"; ask for that output type when "replicated peaks" returns no files.
 
 ### Reverse: ClinVar Variants to ENCODE Context
 
@@ -315,20 +315,20 @@ encode_link_reference(
 ### Step 1: Find regulatory element experiments
 
 ```
-encode_search_experiments(assay_title="ATAC-seq", organ="heart", organism="Homo sapiens")
+encode_search_experiments(assay_title="ATAC-seq", organ="heart", organism="Homo sapiens", limit=50)
 ```
 
-Expected output (`results` abridged to one of the 25 returned; result fields abridged):
+Expected output (`results` abridged to one of the 45 returned; result fields abridged):
 ```json
 {
   "results": [
     {"accession": "ENCSR399OSE", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens heart left ventricle tissue female adult (47 years)", "status": "released"}
   ],
   "total": 45,
-  "limit": 25,
+  "limit": 50,
   "offset": 0,
-  "has_more": true,
-  "next_offset": 25
+  "has_more": false,
+  "next_offset": null
 }
 ```
 
@@ -361,7 +361,7 @@ Expected response (abridged; counts change with each ClinVar release):
 ```json
 {
   "esearchresult": {
-    "count": "34",
+    "count": "35",
     "idlist": ["3753583", "2500774", "2100789"],
     "querytranslation": "1[chr] AND 000201359000[CHRPOS] : 000201380000[CHRPOS] AND clinsig_pathogenic[prop]"
   }
@@ -426,10 +426,11 @@ Expected output (fields abridged):
 encode_track_experiment(accession="ENCSR399OSE", notes="Heart ATAC-seq for ClinVar regulatory variant annotation")
 ```
 
-Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`; each `software` list abridged to its first entry):
+Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`; each `software` list abridged to one of its 10 entries). The experiment's GEO dbxref is linked automatically:
 ```json
 {
   "tracking": {"accession": "ENCSR399OSE", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE170791"}],
   "publications_found": 0,
   "publications": [],
   "pipelines_found": 2,

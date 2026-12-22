@@ -117,7 +117,7 @@ Notes on the shape:
 - `assembly` is a list of the assemblies seen on the experiment's files.
 - `organ` is a comma-joined string when a biosample maps to several organ slims.
 - The `life_stage` field holds ENCODE's `life_stage_age` text (`"child 16 years"`); it is not a `life_stage` filter value. Records of CRISPR screens, MPRA and STARR-seq leave it empty.
-- `next_offset` is `null` once the result set is exhausted; the key is always present. ENCODE refuses searches that skip results, so the tool reads each page from the top and can page through the first 1000 results only: when more match, `next_offset` is `null` there and a `paging_note` string says to add filters. An `offset` of 1000 or more is refused.
+- `next_offset` is `null` once the result set is exhausted; the key is always present. ENCODE refuses searches that skip results, so the tool reads each page from the top and can page through the first 1000 results only: when more match, `next_offset` is `null` there and a `paging_note` string says to add filters. A page that reaches past result 1000 stops there: it holds fewer results than `limit`, with `has_more: true`, `next_offset: null` and the `paging_note`. An `offset` of 1000 or more is refused.
 - `filter_warnings` (array of strings) is added when `assay_title`, `organ`, or `biosample_type` is not one of the known ENCODE values.
 - `suggestion` (string) is added when `results` is empty.
 
@@ -154,7 +154,7 @@ Get live counts showing how many experiments or files exist for each filter valu
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `search_type` | string | `"Experiment"` | Object type: `"Experiment"` or `"File"` |
+| `search_type` | string | `"Experiment"` | Object type: `"Experiment"`, `"FunctionalCharacterizationExperiment"` or `"File"`. With `"Experiment"` and one of the 12 functional characterization assay titles (see [Assay Types](#assay-types)), the facets of `FunctionalCharacterizationExperiment` are read, as `encode_search_experiments` does |
 | `assay_title` | string \| null | null | Pre-filter by assay type |
 | `organism` | string \| null | null | Pre-filter by organism |
 | `organ` | string \| null | null | Pre-filter by organ |
@@ -190,7 +190,7 @@ Notes on the shape:
 - `truncated_facets` is added when a facet had more than 50 terms: it maps each cut facet to `{"shown": 50, "total_terms": N}`.
 - `filter_warnings` (array of strings) is added when a pre-filter value is not a known ENCODE value.
 - The counts cover every status the portal shows (released, archived, revoked); the search tools default to `status="released"`, so their totals can be smaller.
-- A `search_type` other than `"Experiment"` or `"File"`, or `organism` together with `search_type="File"` (File objects have no organism field), returns `{"error": ...}` (the latter with a `suggestion`) instead of facets.
+- A `search_type` other than `"Experiment"`, `"FunctionalCharacterizationExperiment"` or `"File"` returns `{"error": "Unknown search_type 'X'. Use 'Experiment', 'FunctionalCharacterizationExperiment' or 'File'."}`, and `organism` together with `search_type="File"` (File objects have no organism field) returns `{"error": ..., "suggestion": ...}`, instead of facets.
 
 #### Examples
 
@@ -230,7 +230,7 @@ List all valid values for a given filter parameter. Useful for discovering the c
     "total RNA-seq",
     "..."
   ],
-  "count": 74
+  "count": 80
 }
 ```
 
@@ -238,7 +238,7 @@ List all valid values for a given filter parameter. Useful for discovering the c
 
 | metadata_type | Values |
 |---------------|--------|
-| assays | 74 |
+| assays | 80 |
 | organisms | 5 |
 | organs | 66 |
 | biosample_types | 8 |
@@ -482,8 +482,8 @@ Notes on the shape:
 file_format="bed", assay_title="Histone ChIP-seq", organ="pancreas"
 
 # Replicated peaks for H3K27me3 in GRCh38. Histone ChIP-seq has no IDR thresholded peaks
-# (those exist for TF ChIP-seq, ATAC-seq and DNase-seq); single-replicate histone
-# experiments have "pseudoreplicated peaks" instead.
+# (those exist for TF ChIP-seq and ATAC-seq only); a histone experiment's peak set is
+# "replicated peaks" or "pseudoreplicated peaks".
 output_type="replicated peaks", target="H3K27me3", assembly="GRCh38"
 
 # BigWig signal tracks from brain ATAC-seq
@@ -543,7 +543,7 @@ Download specific files by accession to a local directory. Supports MD5 verifica
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `file_accessions` | list[string] | *required* | File accessions to download |
-| `download_dir` | string | *required* | Local directory path |
+| `download_dir` | string | *required* | Local directory path. `~` is expanded; a relative path starts at the project folder the client names in `CLAUDE_PROJECT_DIR`, otherwise at the server's working directory |
 | `organize_by` | string | `"flat"` | Directory structure (see below) |
 | `verify_md5` | bool | `true` | Verify file integrity after download |
 
@@ -587,7 +587,7 @@ Download specific files by accession to a local directory. Supports MD5 verifica
 }
 ```
 
-`errors` holds only accessions whose metadata could not be fetched. A download that fails stays in `downloaded` with `"success": false` and a non-empty `error`. `summary.failed` counts both.
+Each file is written to `<name>.part` beside the target and moved over the target only once the download has finished and, with `verify_md5` (the default) and an MD5 listed by ENCODE, passed the MD5 check, so a failed download leaves an existing file as it was. `errors` holds only accessions whose metadata could not be fetched. A download that fails stays in `downloaded` with `"success": false` and a non-empty `error`. `summary.failed` counts both.
 
 ---
 
@@ -599,7 +599,7 @@ Search for files and download them all in one step. Defaults to **dry-run mode**
 
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
-| `download_dir` | string | *required* | Local directory path |
+| `download_dir` | string | *required* | Local directory path, resolved as in `encode_download_files` |
 | `file_format` | string \| null | null | File format filter |
 | `output_type` | string \| null | null | Output type filter |
 | `output_category` | string \| null | null | Output category |
@@ -735,9 +735,9 @@ Add an experiment to your local library. Automatically fetches and stores associ
       "title": "ENCODE4 v1.9.0 GRCh38",
       "version": "1.9.0",
       "software": [
-        {"name": "BWA", "version": "0.7.17"},
-        {"name": "Samtools", "version": "1.9"},
-        {"name": "Sambamba", "version": "0.6.6"},
+        {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"},
+        {"name": "bedToBigBed", "version": "377"},
+        {"name": "MACS", "version": "2.2.4"},
         "..."
       ],
       "status": "released"
@@ -746,13 +746,13 @@ Add an experiment to your local library. Automatically fetches and stores associ
 }
 ```
 
-ENCSR425FUS is a Histone ChIP-seq (H3K27ac) experiment whose ENCODE record cites a publication; `authors`, `abstract` and the 13 `software` entries are shortened here. Many experiments cite none: tracking ENCSR133RZO gives `"publications_found": 0` and one pipeline, `"ENCODE4 v1.8.0 GRCh38"`.
+ENCSR425FUS is a Histone ChIP-seq (H3K27ac) experiment whose ENCODE record cites a publication; `authors`, `abstract` and the 10 `software` entries are shortened here; the other seven are BEDTools 2.29.0, overlap_peaks.py ATAC v1.3.0, Bowtie 2 2.3.4.3, Samtools 1.9, Sambamba 0.6.6, Picard 2.20.7 and cutadapt 2.5. Many experiments cite none: tracking ENCSR133RZO gives `"publications_found": 0` and one pipeline, `"ENCODE4 v1.8.0 GRCh38"`.
 
 Notes on the shape:
 
 - `tracking.action` is `"tracked"` for a new row or `"updated"` when the experiment was already in the library.
 - `publications` come from the experiment's `references` on the ENCODE portal; `authors` is the portal's author list as one comma-separated string.
-- `pipelines` has one entry per ENCODE analysis of the experiment: `title` and `version` are the analysis's, `software` lists the tools and versions of its pipeline.
+- `pipelines` has one entry per ENCODE analysis of the experiment: `title` and `version` are the analysis's, `software` lists the tools and versions recorded on the analysis's files (the step versions that ran), in the order the files list them.
 - `auto_linked_references` appears only when a `GEO:` or `PMID:` cross-reference was newly linked from the experiment's `dbxrefs`.
 - `publications_found` / `publications` are present only with `fetch_publications=true`, `pipelines_found` / `pipelines` only with `fetch_pipelines=true`.
 - `notes` is stored but not echoed back; read it with `encode_list_tracked`.
@@ -866,13 +866,13 @@ Analyze whether two tracked experiments are compatible for combined analysis. Ch
   "issues": [],
   "warnings": [
     "Different assay types: Histone ChIP-seq vs ATAC-seq. Multi-omic integration may be needed.",
-    "Different organs/tissues: pancreas vs liver, endocrine gland, exocrine gland.",
+    "Different organs/tissues: pancreas vs endocrine gland, exocrine gland, liver.",
     "Different labs: Bradley Bernstein, Broad vs Michael Snyder, Stanford. Batch effects possible."
   ]
 }
 ```
 
-`compatible_aspects`, `issues`, and `warnings` are plain prose strings, not field maps. If either accession is not tracked, the whole response is `{"error": "Experiment ENCSR124NNL not tracked. Track it first."}`.
+`compatible_aspects`, `issues`, and `warnings` are plain prose strings, not field maps. Organs are compared as sets and printed sorted, so two experiments listing the same organs in a different order get `"Same organ: ..."`, not a warning. If either accession is not tracked, the whole response is `{"error": "Experiment ENCSR124NNL not tracked. Track it first."}`.
 
 #### Verdicts
 
@@ -1019,7 +1019,7 @@ These are stored database rows, so they carry `id` and `experiment_accession` in
 
 #### Returns (bibtex)
 
-Raw BibTeX text (or the plain string `No publications found.`). The citation key is the PMID, falling back to the DOI and then to `encode_<experiment accession>`, with `.` and `/` replaced by `_` and a `_2`, `_3` suffix added when two entries would share a key:
+Raw BibTeX text (or the plain string `No publications found.`). The citation key is the PMID, falling back to the DOI and then to `encode_<experiment accession>`, with `.` and `/` replaced by `_` and a `_2`, `_3` suffix added when two entries would share a key. `&` and `%` in the title, author and journal fields are written as `\&` and `\%`:
 
 ```bibtex
 @article{32728046,
@@ -1035,7 +1035,7 @@ Raw BibTeX text (or the plain string `No publications found.`). The citation key
 
 #### Returns (ris)
 
-Raw RIS text (or `No publications found.`), one `AU` line per author and an `AB` line with the abstract when there is one:
+Raw RIS text (or `No publications found.`), one `AU` line per author (author lists are split at commas, ", and" and "&") and an `AB` line with the abstract when there is one:
 
 ```
 TY  - JOUR
@@ -1235,7 +1235,7 @@ A source that is not in your tracker appears as `{"accession": ..., "tracked": f
 
 Manage ENCODE API credentials for accessing restricted or unreleased data. Most ENCODE data is public and needs no authentication.
 
-Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker) and encrypted at rest. Never stored in plaintext.
+`ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` (set by the plugin's two credential options) take priority over stored keys; they stay in memory and are never stored. Keys saved with `action="store"` go to your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker), or, without one, to `~/.encode_connector/credentials.enc`, a file only your user account can read whose key is derived from the machine and user name (see Returns (store)).
 
 #### Parameters
 
@@ -1266,6 +1266,8 @@ Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service,
 
 Without an OS keyring the message names the fallback file instead, and the note says what protects it: only your user account can read it, and its key is derived from the machine and user name, which does not protect the keys from someone who can read your files. When neither can be written, the keys are kept in memory for the session.
 
+When `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` hold a key pair (not empty and not an unfilled `${...}` placeholder), the reply also has an `environment_note`: the stored credentials are used for the rest of the session, but from the next start the environment variables take priority, so unset them to use the stored credentials.
+
 Calling `"store"` without both keys returns `{"error": ..., "help": ...}` instead.
 
 #### Returns (clear)
@@ -1279,7 +1281,7 @@ Calling `"store"` without both keys returns `{"error": ..., "help": ...}` instea
 
 If the keyring or the fallback file could not be emptied, the reply is `{"success": false, "message": ...}` and says what to delete by hand; the leftover keys are not used again in that session.
 
-When `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` are set in the server's environment, a `note` is added: the server ignores them until it restarts, and then they supply (and store) the credentials again unless you unset them.
+When `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` hold a key pair in the server's environment (not empty and not an unfilled `${...}` placeholder), a `note` is added: the server ignores them until it restarts, and then they supply the credentials again (in memory, not stored) unless you unset them.
 
 ---
 
@@ -1287,7 +1289,7 @@ When `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` are set in the server's environ
 
 ### Assay Types
 
-The most commonly used assay types (`encode_get_metadata("assays")` returns all 74):
+The most commonly used assay types (`encode_get_metadata("assays")` returns all 80):
 
 | Category | Assay Titles |
 |----------|-------------|
@@ -1296,13 +1298,13 @@ The most commonly used assay types (`encode_get_metadata("assays")` returns all 
 | **3D Genome** | `"intact Hi-C"`, `"in situ Hi-C"`, `"dilution Hi-C"`, `"Hi-C"`, `"capture Hi-C"`, `"ChIA-PET"`, `"5C"` |
 | **DNA Methylation** | `"WGBS"`, `"RRBS"`, `"MeDIP-seq"`, `"MRE-seq"` |
 | **RNA binding** | `"eCLIP"`, `"iCLIP"` |
-| **Functional characterization** | `"STARR-seq"`, `"MPRA"`, `"CRISPR screen"`, `"proliferation CRISPR screen"`, `"Flow-FISH CRISPR screen"`, `"FACS CRISPR screen"` |
+| **Functional characterization** | `"STARR-seq"`, `"MPRA"`, `"CRISPR screen"`, `"proliferation CRISPR screen"`, `"Flow-FISH CRISPR screen"`, `"FACS CRISPR screen"`, `"Control STARR-seq"`, `"Control MPRA"`, `"Control CRISPR screen"`, `"perturbation followed by scRNA-seq"`, `"perturbation followed by snATAC-seq"`, `"pooled clone sequencing"` |
 | **Single Cell** | `"scRNA-seq"`, `"snATAC-seq"`, `"snRNA-seq"`, `"long read scRNA-seq"` |
 | **Perturbation** | `"CRISPRi RNA-seq"`, `"shRNA RNA-seq"`, `"siRNA RNA-seq"`, `"CRISPR RNA-seq"` |
 
 `"RNA-seq"` on its own is not an ENCODE assay title — use `"total RNA-seq"` or `"polyA plus RNA-seq"`.
 
-ENCODE's Hi-C experiments are mostly `"intact Hi-C"` (366 released) and `"in situ Hi-C"` (129); only 6 carry the bare title `"Hi-C"`, so search the specific title. The functional characterization assays are ENCODE `FunctionalCharacterizationExperiment` objects, not `Experiment` objects; `encode_search_experiments` searches that object type when `assay_title` is one of them. ENCODE has no released experiments titled CUT&RUN, CUT&Tag, GRO-seq, HiChIP, Micro-C or PLAC-seq; the `pipeline-cutandrun` skill processes your own CUT&RUN/CUT&Tag FASTQs.
+ENCODE's Hi-C experiments are mostly `"intact Hi-C"` (366 released) and `"in situ Hi-C"` (129); only 6 carry the bare title `"Hi-C"`, so search the specific title. The 12 functional characterization assays in that row are ENCODE `FunctionalCharacterizationExperiment` objects, not `Experiment` objects; `encode_search_experiments` and `encode_get_facets` search that object type when `assay_title` is one of them. ENCODE has no released experiments titled CUT&RUN, CUT&Tag, GRO-seq, HiChIP, Micro-C or PLAC-seq; the `pipeline-cutandrun` skill processes your own CUT&RUN/CUT&Tag FASTQs.
 
 ### Organs
 
@@ -1345,7 +1347,7 @@ The most commonly used output types (`encode_get_metadata("output_types")` retur
 
 Chromatin loops are `"loops"` and TADs are `"contact domains"` — ENCODE has no `"chromatin interactions"` or `"topologically associated domains"` output type.
 
-Which peak type an experiment has depends on its assay: TF ChIP-seq, ATAC-seq and DNase-seq have `"IDR thresholded peaks"`; Histone ChIP-seq has `"replicated peaks"`, or `"pseudoreplicated peaks"` when the experiment has a single replicate, and no IDR peaks at all.
+Which peak type an experiment has depends on its assay: only TF ChIP-seq and ATAC-seq have `"IDR thresholded peaks"`. Histone ChIP-seq has `"replicated peaks"` or `"pseudoreplicated peaks"` (the pseudoreplicated set can be the preferred default even for a replicated experiment) and no IDR peaks at all. DNase-seq BED files are `"peaks"`, `"hotspots"`, `"footprints"`, `"FDR cut rate"` or `"DHS peaks"`.
 
 ### Genome Assemblies
 
@@ -1387,7 +1389,7 @@ Which peak type an experiment has depends on its assay: TF ChIP-seq, ATAC-seq an
 - **SSRF prevention**: All API paths validated before requests
 - **Path traversal prevention**: Download paths sanitized and resolved
 - **Input validation**: Accessions, dates, URLs validated before use
-- **Auth header stripping**: Credentials not sent to redirect destinations (S3/CDN)
+- **Auth header stripping**: Credentials not sent to redirect destinations (S3/CDN); redirects are followed only to encodeproject.org and ENCODE's S3 buckets
 - **Rate limiting**: Respects ENCODE's 10 req/sec policy
 - **Credential storage**: OS keyring; without one, a 0600 file encrypted with a machine-derived key (PBKDF2 + Fernet), which is not protection against someone who can read your files
 - **Certificate verification**: Always enforced (no `verify=False`)

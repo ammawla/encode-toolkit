@@ -167,11 +167,11 @@ Key values to extract:
 The workflow runs:
 
 ```bash
-multiqc --title "ENCODE WGBS Pipeline" --filename multiqc_report --force .
+multiqc --title "ENCODE Toolkit WGBS pipeline" --filename multiqc_report --force .
 ```
 
 `--filename` is required: without it MultiQC 1.21 derives the file name from `--title`
-and writes `ENCODE-WGBS-Pipeline_multiqc_report.html`, which would not match the declared
+and writes `ENCODE-Toolkit-WGBS-pipeline_multiqc_report.html`, which would not match the declared
 output.
 
 The inputs collected are the raw-read FastQC reports, the Trim Galore trimming reports,

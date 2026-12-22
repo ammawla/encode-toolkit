@@ -45,7 +45,7 @@
 
 ### Zhao & Boyle 2021 — F-Seq2: improved peak calling for accessibility data
 
-- **Citation:** Zhao Z, Boyle AP. F-Seq2: improving the feature density based peak caller with dynamic statistics. NAR Genomics and Bioinformatics, 3(1):lqab012, 2021.
+- **Citation:** Zhao N, Boyle AP. F-Seq2: improving the feature density based peak caller with dynamic statistics. NAR Genomics and Bioinformatics, 3(1):lqab012, 2021.
 - **DOI:** [10.1093/nargab/lqab012](https://doi.org/10.1093/nargab/lqab012)
 - **PMID:** 33655209 | **PMC:** PMC7902237
 - **Citations:** ~30

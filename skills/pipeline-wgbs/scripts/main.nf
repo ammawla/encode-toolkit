@@ -2,7 +2,7 @@
 nextflow.enable.dsl=2
 
 // ============================================================================
-// ENCODE WGBS Pipeline — FASTQ to bedMethyl
+// ENCODE Toolkit WGBS pipeline — FASTQ to bedMethyl
 // Tools: Trim Galore, Bismark (Bowtie2), MethylDackel
 // ============================================================================
 
@@ -280,7 +280,7 @@ process MULTIQC {
 
     script:
     """
-    multiqc --title "ENCODE WGBS Pipeline" --filename multiqc_report --force .
+    multiqc --title "ENCODE Toolkit WGBS pipeline" --filename multiqc_report --force .
     """
 }
 

@@ -2,7 +2,7 @@
 nextflow.enable.dsl=2
 
 // ============================================================================
-// ENCODE DNase-seq Pipeline — FASTQ to Hotspots and Footprints
+// ENCODE Toolkit DNase-seq pipeline — FASTQ to Hotspots and Footprints
 // Tools: BWA-MEM, Hotspot2, HINT (RGT)
 // ============================================================================
 
@@ -308,7 +308,7 @@ process MULTIQC {
 
     script:
     """
-    multiqc --title "ENCODE DNase-seq Pipeline" --filename multiqc_report --force .
+    multiqc --title "ENCODE Toolkit DNase-seq pipeline" --filename multiqc_report --force .
     """
 }
 

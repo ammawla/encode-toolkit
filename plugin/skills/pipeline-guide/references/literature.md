@@ -29,7 +29,7 @@
 
 ### Vivian et al. 2017 — Toil workflow engine
 
-- **Citation:** Vivian J, Rao AA, Nothaft FA, Ketchum C, Armstrong J, Novak A, Pfeil J, Narkizian J, Deran AD, Musselman-Brown A, Schmidt H, Amstutz P, Craft B, Goldman M, Rober K, Zhu J, Haussler D, Paten B. Toil enables reproducible, open source, big biomedical data analyses. *Nature Biotechnology*, 35(4), 314-316, 2017.
+- **Citation:** Vivian J, Rao AA, Nothaft FA, Ketchum C, Armstrong J, Novak A, Pfeil J, Narkizian J, Deran AD, Musselman-Brown A, Schmidt H, Amstutz P, Craft B, Goldman M, Rosenbloom K, Cline M, O'Connor B, Hanna M, Birger C, Kent WJ, Patterson DA, Joseph AD, Zhu J, Zaranek S, Getz G, Haussler D, Paten B. Toil enables reproducible, open source, big biomedical data analyses. *Nature Biotechnology*, 35(4), 314-316, 2017.
 - **DOI:** [10.1038/nbt.3772](https://doi.org/10.1038/nbt.3772)
 - **PMID:** 28398314
 - **Citations:** ~400
@@ -61,11 +61,11 @@
 
 ### Grüning et al. 2018 — Bioconda package management
 
-- **Citation:** Grüning B, Dale R, Sjodin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Koester J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
+- **Citation:** Grüning B, Dale R, Sjödin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Köster J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
 - **DOI:** [10.1038/s41592-018-0046-7](https://doi.org/10.1038/s41592-018-0046-7)
 - **PMID:** 29967506
 - **Citations:** ~1,200
-- **Key findings:** Introduced Bioconda, a channel for the Conda package manager providing over 3,000 bioinformatics packages with automatic container generation (BioContainers). Bioconda ensures reproducible installation of specific tool versions across platforms. ENCODE pipeline tools (BWA, MACS2, STAR, Bowtie2, Bismark, pairtools, SEACR, etc.) are distributed through Bioconda, and the bioinformatics-installer skill's Conda environments install them. The toolkit's Nextflow configurations have no Conda profile: the workflows run from the Docker or Singularity image each skill builds.
+- **Key findings:** Introduced Bioconda, a channel for the Conda package manager providing over 3,000 bioinformatics packages with automatic container generation (BioContainers). Bioconda ensures reproducible installation of specific tool versions across platforms. The tools the ENCODE Toolkit pipelines run (BWA, MACS2, STAR, Bowtie2, Bismark, pairtools, SEACR, etc.) are distributed through Bioconda, and the bioinformatics-installer skill's Conda environments install them. The toolkit's Nextflow configurations have no Conda profile: the workflows run from the Docker or Singularity image each skill builds.
 
 ---
 

@@ -17,7 +17,7 @@ These papers define the official ENCODE consortium standards that this pipeline 
 - **DOI:** [10.1101/gr.136184.111](https://doi.org/10.1101/gr.136184.111)
 - **PMID:** 22955991 | **PMC:** PMC3431496
 - **Citations:** ~4,000
-- **Key findings:** Foundational ENCODE standards paper establishing quality metrics and experimental guidelines for ChIP-seq. Defined minimum sequencing depth requirements (20M uniquely mapped reads for TF, 45M for histone modifications), antibody validation criteria (immunoprecipitation followed by western blot, mass spectrometry, or immunofluorescence), and replicate concordance requirements (at least 2 biological replicates). Introduced the FRiP (Fraction of Reads in Peaks) metric with a minimum threshold of 1% and the cross-correlation analysis framework (NSC > 1.05, RSC > 0.8) for assessing enrichment quality. Established the traffic-light QC system where no single metric is sufficient — quality must be interpreted collectively. These standards remain the basis for all ENCODE ChIP-seq data production. This workflow computes FRiP, the mapping rate and the duplication rate; NSC/RSC and NRF/PBC are manual steps (references/05-qc-metrics.md).
+- **Key findings:** Foundational ENCODE standards paper establishing quality metrics and experimental guidelines for ChIP-seq. Set sequencing depth targets for mammalian cells (at least 10M uniquely mapped reads per replicate for point-source factors, 20M per factor, and a provisional 20M for broad-source histone marks, each at NRF >= 0.8), antibody validation criteria (immunoprecipitation followed by western blot, mass spectrometry, or immunofluorescence), and replicate concordance requirements (at least 2 biological replicates). The current ENCODE standards ask instead for 20M usable fragments per replicate for TF and narrow histone marks and 45M for broad histone marks. Introduced the FRiP (Fraction of Reads in Peaks) metric with a minimum threshold of 1% and the cross-correlation analysis framework (NSC > 1.05, RSC > 0.8) for assessing enrichment quality. Stressed that no single metric is sufficient and that quality must be interpreted collectively. ENCODE's current ChIP-seq standards build on these guidelines but replace several values (NRF > 0.9, PBC1 > 0.9, PBC2 > 10, no FRiP threshold). This workflow computes FRiP, the mapping rate and the duplication rate; NSC/RSC and NRF/PBC are manual steps (references/05-qc-metrics.md).
 
 ---
 
@@ -27,7 +27,7 @@ These papers define the official ENCODE consortium standards that this pipeline 
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500
-- **Key findings:** Phase 3 ENCODE paper describing the expanded encyclopedia of regulatory elements. Introduced the Registry of candidate cis-Regulatory Elements (cCREs), which classified 926,535 human and 339,815 mouse cCREs into promoter-like, enhancer-like, and CTCF-only categories using integrated ChIP-seq and chromatin accessibility data. Established the uniform processing pipeline framework where all ENCODE data are processed through standardized pipelines to ensure cross-experiment comparability. Defined updated quality standards including the use of IDR (Irreproducible Discovery Rate) for replicate consistency assessment, preferred_default file selection criteria, and assembly standards (GRCh38 for human, mm10 for mouse). This paper provides the scientific basis for the pipeline's parameter choices and output format standards.
+- **Key findings:** Phase 3 ENCODE paper describing the expanded encyclopedia of regulatory elements. Introduced the Registry of candidate cis-Regulatory Elements (cCREs), which classified 926,535 human and 339,815 mouse cCREs into promoter-like, enhancer-like, and CTCF-only categories using integrated ChIP-seq and chromatin accessibility data. Established the uniform processing pipeline framework where all ENCODE data are processed through standardized pipelines to ensure cross-experiment comparability. Describes the uniform processing pipelines and their quality metrics, including IDR (Irreproducible Discovery Rate) for replicate consistency in TF ChIP-seq. This paper provides the scientific basis for the pipeline's parameter choices and output format standards.
 
 ---
 
@@ -42,7 +42,7 @@ These papers define the official ENCODE consortium standards that this pipeline 
 
 ## Core Pipeline Tools
 
-Papers for the primary algorithms used at each pipeline stage. These tools are selected to match ENCODE uniform pipeline specifications.
+Papers for the primary algorithms used at each pipeline stage. MACS2 and IDR are also used by ENCODE's own ChIP-seq pipeline; the aligner is not (this workflow uses BWA-MEM, ENCODE4 uses Bowtie 2).
 
 ---
 
@@ -70,7 +70,7 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 - **Citation:** Li H. Aligning sequence reads, clone sequences and assembly contigs with BWA-MEM. arXiv:1303.3997, 2013.
 - **DOI:** [10.48550/arXiv.1303.3997](https://doi.org/10.48550/arXiv.1303.3997)
 - **Citations:** ~11,600
-- **Key findings:** Introduced BWA-MEM, an alignment algorithm for mapping sequence reads against large reference genomes. BWA-MEM automatically chooses between local and end-to-end alignments, supports paired-end reads, and performs chimeric alignment. The algorithm is robust to sequencing errors and applicable to a wide range of sequence lengths from 70bp to several megabases. For mapping 100bp sequences typical of ChIP-seq, BWA-MEM outperforms other contemporary aligners in both speed and accuracy. BWA-MEM is the ENCODE-standard aligner for ChIP-seq data and is used in this pipeline's alignment stage with default parameters plus -M; reads with MAPQ < 30 are removed in the filtering stage.
+- **Key findings:** Introduced BWA-MEM, an alignment algorithm for mapping sequence reads against large reference genomes. BWA-MEM automatically chooses between local and end-to-end alignments, supports paired-end reads, and performs chimeric alignment. The algorithm is robust to sequencing errors and applicable to a wide range of sequence lengths from 70bp to several megabases. For mapping 100bp sequences typical of ChIP-seq, BWA-MEM outperforms other contemporary aligners in both speed and accuracy. ENCODE's own ChIP-seq pipeline does not use it (ENCODE4 histone and TF ChIP-seq analyses list Bowtie 2); this workflow uses BWA-MEM in its alignment stage with default parameters plus -M; reads with MAPQ < 30 are removed in the filtering stage.
 
 ---
 
@@ -108,11 +108,11 @@ Papers for the primary algorithms used at each pipeline stage. These tools are s
 
 ---
 
-### Ramachandran et al. 2013 — phantompeakqualtools
+### Kharchenko et al. 2008 — strand cross-correlation (phantompeakqualtools)
 
 - **Citation:** Kharchenko PV, Tolstorukov MY, Park PJ. Design and analysis of ChIP-seq experiments for DNA-binding proteins. Nature Biotechnology, 26(12):1351-1359, 2008. (Algorithm basis); Landt et al. 2012 (ENCODE implementation); phantompeakqualtools software by Anshul Kundaje.
 - **DOI:** [10.1038/nbt.1508](https://doi.org/10.1038/nbt.1508) (Kharchenko et al.)
-- **PMID:** 19029915
+- **PMID:** 19029915 | **PMC:** PMC2597701
 - **Citations:** ~2,500 (Kharchenko et al.)
 - **Key findings:** phantompeakqualtools computes strand cross-correlation metrics that quantify ChIP enrichment independent of peak calling. The Normalized Strand Coefficient (NSC) measures the ratio of the cross-correlation peak to the background minimum — values > 1.05 indicate acceptable enrichment. The Relative Strand Correlation (RSC) measures the ratio of the fragment-length cross-correlation to the read-length peak — values > 0.8 indicate the ChIP signal exceeds the phantom peak artifact. These metrics were adopted by ENCODE as mandatory QC measures (Landt et al. 2012). They are not computed by this workflow (phantompeakqualtools is not in the pipeline image); run run_spp.R manually from bioinformatics-installer/environments/chipseq-env.yml as described in references/05-qc-metrics.md.
 

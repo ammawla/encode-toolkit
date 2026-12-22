@@ -11,7 +11,7 @@
 
 ### Lieberman-Aiden et al. 2009 — Comprehensive mapping of long-range interactions
 
-- **Citation:** Lieberman-Aiden E, van Berkum NL, Williams L, Imakaev M, Raber T, Lajoie BR, Dekker J, Bhatt DM, Nussbaum MC, Anton IM, Ahmed K, Gnirke A, Lander ES. Comprehensive mapping of long-range interactions reveals folding principles of the human genome. Science, 326(5950):289-293, 2009.
+- **Citation:** Lieberman-Aiden E, van Berkum NL, Williams L, Imakaev M, Ragoczy T, Telling A, Amit I, Lajoie BR, Sabo PJ, Dorschner MO, Sandstrom R, Bernstein B, Bender MA, Groudine M, Gnirke A, Stamatoyannopoulos J, Mirny LA, Lander ES, Dekker J. Comprehensive mapping of long-range interactions reveals folding principles of the human genome. Science, 326(5950):289-293, 2009.
 - **DOI:** [10.1126/science.1181369](https://doi.org/10.1126/science.1181369)
 - **PMID:** 19815776 | **PMC:** PMC2858594
 - **Citations:** ~6,000
@@ -39,16 +39,16 @@
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500
-- **Key findings:** ENCODE Phase 3 paper establishing Hi-C as a core 3D genome assay. Hi-C contact matrices are used to identify topologically associating domains (TADs), chromatin loops, and A/B compartments that organize gene regulation. Established quality standards: cis/trans ratio >1.5, long-range cis contacts (>20kb) >40%, and sufficient depth for the target resolution. Assembly standard: GRCh38/mm10.
+- **Key findings:** ENCODE Phase 3 paper. It lists Hi-C among the consortium's assays and reports Hi-C chromatin conformation maps for 33 human tissue and cell types, used to place chromosome compartments and topologically associating domains. It sets no Hi-C QC thresholds: the cis/trans and long-range cis values in this skill's QC table are the skill's own working thresholds. Assembly standard: GRCh38/mm10.
 
 ---
 
 ### Hitz et al. 2023 — The ENCODE Uniform Analysis Pipelines
 
-- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. bioRxiv (preprint), 2023.
+- **Citation:** Hitz BC, Lee J, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. bioRxiv (preprint), 2023.
 - **DOI:** [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623)
 - **Citations:** ~109
-- **Key findings:** Describes the ENCODE DCC's uniform processing pipelines, written in WDL with Docker images and run with Cromwell on local machines, HPC clusters or the cloud; the software versions, reference files and parameters of every processed file are recorded on the ENCODE Portal. ENCODE's own Hi-C pipeline (`ENCODE-DCC/hic-pipeline`) follows Juicer: BWA alignment, Juicer-style chimeric handling and deduplication, `.hic` files at MAPQ 1 and MAPQ 30, HiCCUPS loops, Arrowhead domains and DELTA. It does not use pairtools or cooler; those are this skill's own reimplementation choices.
+- **Key findings:** Describes the ENCODE DCC's uniform processing pipelines, written in WDL with Docker images and run with Cromwell on local machines, HPC clusters or the cloud; the software versions, reference files and parameters of every processed file are recorded on the ENCODE Portal. ENCODE's own Hi-C pipeline (`ENCODE-DCC/hic-pipeline`) follows Juicer: BWA alignment, Juicer-style chimeric handling and deduplication, `.hic` files at MAPQ 1 and MAPQ 30, HiCCUPS loops, Arrowhead domains and DELTA. It does not use pairtools or cooler; those are this skill's own choices.
 
 ---
 
@@ -58,7 +58,7 @@
 - **DOI:** [10.1186/s13059-019-1658-7](https://doi.org/10.1186/s13059-019-1658-7)
 - **PMID:** 30890172 | **PMC:** PMC6423771
 - **Citations:** ~250
-- **Key findings:** Systematic evaluation of Hi-C data quality metrics and reproducibility. Established that cis/trans ratio, long-range cis fraction, and stratum-adjusted correlation coefficient (SCC) are the most informative quality metrics. Demonstrated that loop calling requires substantially deeper sequencing than compartment or TAD analysis. Recommended minimum depths for different analyses: 10M contacts for compartments, 50M for TADs, 500M+ for loops at 5-10kb resolution. These thresholds inform the QC standards in this pipeline.
+- **Key findings:** Benchmarked four reproducibility measures for Hi-C (HiCRep, GenomeDISCO, HiC-Spector and QuASAR-Rep) and the QuASAR-QC quality score on real and simulated data. HiCRep, GenomeDISCO and HiC-Spector separated biological replicates from non-replicates with as few as 5 million interactions, which Pearson correlation could not do at any coverage. It does not set the cis/trans or depth thresholds used in this skill.
 
 ---
 
@@ -80,7 +80,7 @@
 
 - **Citation:** Abdennur N, Mirny LA. Cooler: scalable storage for Hi-C data and other genomically labeled arrays. Bioinformatics, 36(1):311-316, 2020.
 - **DOI:** [10.1093/bioinformatics/btz540](https://doi.org/10.1093/bioinformatics/btz540)
-- **PMID:** 31290943
+- **PMID:** 31290943 | **PMC:** PMC8205516
 - **Citations:** ~300
 - **Key findings:** Introduced the cooler format (.cool/.mcool), an HDF5-based storage format for Hi-C contact matrices that supports arbitrary genomic resolution and out-of-core operations on matrices too large for memory. The .mcool format stores multiple resolutions in a single file. Cooler integrates with cooltools for compartment analysis, insulation score calculation, and other downstream analyses. Used in this pipeline alongside Juicer to generate .mcool files as an alternative to .hic, with broader support in the Python scientific computing ecosystem.
 
@@ -88,7 +88,7 @@
 
 ### Open2C — pairtools: pair-level Hi-C data processing
 
-- **Citation:** Open2C, Abdennur N, Abraham S, Fudenberg G, Flyamer IM, Galitsyna AA, Goloborodko A, Imakaev M, Oksuz BA, Venev SV. Pairtools: From sequencing data to chromosome contacts. PLoS Computational Biology, 20(5):e1012164, 2024.
+- **Citation:** Open2C, Abdennur N, Fudenberg G, Flyamer IM, Galitsyna AA, Goloborodko A, Imakaev M, Venev SV. Pairtools: From sequencing data to chromosome contacts. PLoS Computational Biology, 20(5):e1012164, 2024.
 - **DOI:** [10.1371/journal.pcbi.1012164](https://doi.org/10.1371/journal.pcbi.1012164)
 - **PMID:** 38809952 | **PMC:** PMC11164360
 - **Citations:** ~50

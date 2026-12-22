@@ -9,12 +9,12 @@ globs: "**/*.{py,R,r,sh,nf,wdl}"
 ## Peak Files
 - **narrowPeak** (BED6+4): Point-source peaks (TF ChIP-seq, ATAC-seq, DNase-seq)
 - **broadPeak** (BED6+3): Broad domains (H3K27me3, H3K36me3, H3K9me3)
-- **gappedPeak**: Broad regions with narrow sub-peaks (H3K4me1 enhancers)
+- **gappedPeak**: Broad regions with narrow sub-peaks
 
 ### Narrow vs Broad Mark Classification
 | Narrow (point-source) | Broad (domain) |
 |----------------------|----------------|
-| H3K4me3, H3K27ac, H3K4me1 | H3K27me3, H3K36me3, H3K9me3 |
+| H3K4me3, H3K27ac, H3K4me2, H3K9ac | H3K27me3, H3K36me3, H3K9me3, H3K4me1 |
 | TF binding sites | H3K9me2, H3K79me2 |
 | CTCF, cohesin | H4K20me1 |
 

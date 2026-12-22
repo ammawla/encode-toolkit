@@ -1,9 +1,9 @@
 ---
 name: pipeline-dnaseseq
-description: "Execute ENCODE DNase-seq pipeline from FASTQ to hotspots and footprints. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing DNase-seq data, calling DNase hypersensitive sites, performing footprinting analysis. Trigger on: DNase-seq pipeline, DNase hypersensitive, DHS, Hotspot2, footprinting, DNase I, chromatin accessibility DNase."
+description: "Run the ENCODE Toolkit DNase-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to hotspots and footprints. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing DNase-seq data, calling DNase hypersensitive sites, performing footprinting analysis. Trigger on: DNase-seq pipeline, DNase hypersensitive, DHS, Hotspot2, footprinting, DNase I, chromatin accessibility DNase."
 ---
 
-# ENCODE DNase-seq Pipeline: FASTQ to Hotspots and Footprints
+# ENCODE Toolkit DNase-seq Pipeline: FASTQ to Hotspots and Footprints
 
 ## When to Use
 
@@ -12,8 +12,8 @@ description: "Execute ENCODE DNase-seq pipeline from FASTQ to hotspots and footp
 - User needs to process DNase-seq data for chromatin accessibility and TF footprint analysis
 - Example queries: "process my DNase-seq FASTQs", "call DNase hypersensitive sites", "run footprinting analysis on DNase-seq"
 
-Execute the ENCODE DNase-seq pipeline for chromatin accessibility profiling,
-producing DNase hypersensitive sites (DHSs) via Hotspot2 and transcription
+Run the ENCODE Toolkit DNase-seq pipeline, an independent Nextflow workflow that
+follows ENCODE standards, for chromatin accessibility profiling, producing DNase hypersensitive sites (DHSs) via Hotspot2 and transcription
 factor footprints.
 
 ## Pipeline Overview
@@ -235,13 +235,14 @@ The `.bed`, `.narrowPeak` and `.SPOT.txt` files under `hotspots/` are the
 the Nextflow work directory. `{sample}.density.bw` is the bedtools RPM fragment
 coverage track, not the per-base cut-count bigWig Hotspot2 writes internally.
 
-## QC Thresholds (ENCODE Standards)
+## QC Thresholds
 
 | Metric | Pass | Warning | Fail |
 |--------|------|---------|------|
-| SPOT score (Signal Portion of Tags) | >0.4 | 0.2-0.4 | <0.2 |
+| SPOT score (Signal Portion of Tags) | >=0.4 | 0.25-0.4 | <0.25 |
+| Uniquely mapped reads | >=50M | 20M-50M | <20M |
 | Hotspot count | >50,000 | 20,000-50,000 | <20,000 |
-| Mapping rate | >80% | 60-80% | <60% |
+| Mapping rate (excluding chrM) | >75% | 65-75% | <65% |
 | Duplication rate | <30% | 30-50% | >50% |
 | NRF (Non-Redundant Fraction) | >0.8 | 0.7-0.8 | <0.7 |
 | PBC1 (PCR Bottleneck Coefficient 1) | >0.9 | 0.7-0.9 | <0.7 |
@@ -257,6 +258,14 @@ keeps only mapped, properly paired reads, so it always reports about 100%.
 NRF, PBC1 and PBC2 are **not** computed;
 derive them manually from the alignment BAM as shown in
 `references/03-filtering.md`.
+
+The SPOT, read-depth and mapping-rate rows follow ENCODE's DNase-seq data standards: a
+SPOT score of 0.4 or higher is high quality, 0.25 is the minimum ENCODE accepts and only
+for rare primary tissues, a profile needs at least 20 million uniquely mapped reads
+(50 million recommended, 100 million for footprints), and mappability without the
+mitochondrial fraction should be above 75% (65-75% acceptable). ENCODE sets no NRF,
+PBC, hotspot-count or insert-size threshold for DNase-seq; those rows are general
+guidance.
 
 ### SPOT Score
 
@@ -396,7 +405,7 @@ After pipeline completion, log all outputs:
 encode_log_derived_file(
     file_path="/results/hotspots/sample1.hotspots.fdr0.05.bed",
     source_accessions=["ENCSR...", "ENCFF..."],
-    description="DNase hypersensitive sites from ENCODE DNase-seq pipeline",
+    description="DNase hypersensitive sites from the ENCODE Toolkit DNase-seq pipeline",
     file_type="DHS_peaks",
     tool_used="BWA 0.7.18 + Hotspot2 2.1.2",
     parameters="FDR 0.05, blacklist filtered, ENCODE hg38 mappability index"
@@ -415,26 +424,26 @@ Detailed step-by-step documentation is provided in the `references/` directory:
 
 ## Walkthrough: Processing ENCODE DNase-seq from FASTQ to Hypersensitive Sites
 
-**Goal**: Process raw DNase-seq FASTQ files through the ENCODE pipeline to generate DNase I hypersensitive site (DHS) peak calls.
+**Goal**: Process raw DNase-seq FASTQ files through the ENCODE Toolkit DNase-seq pipeline to generate DNase I hypersensitive site (DHS) peak calls.
 **Context**: DNase-seq identifies open chromatin via DNase I enzyme digestion. The pipeline uses BWA alignment and Hotspot2 for DHS identification.
 
 ### Step 1: Find DNase-seq experiment
 
 ```
-encode_search_experiments(assay_title="DNase-seq", biosample_term_name="K562", organism="Homo sapiens")
+encode_search_experiments(assay_title="DNase-seq", biosample_term_name="K562", organism="Homo sapiens", limit=50)
 ```
 
-Expected output:
+Expected output (abridged to the experiment used below, which is on this page but not in the first 25):
 ```json
 {
   "results": [
     {"accession": "ENCSR429XWK", "assay_title": "DNase-seq", "biosample_summary": "Homo sapiens K562", "status": "released"}
   ],
   "total": 62,
-  "limit": 25,
+  "limit": 50,
   "offset": 0,
   "has_more": true,
-  "next_offset": 25
+  "next_offset": 50
 }
 ```
 
@@ -504,7 +513,7 @@ Key pipeline steps:
 
 | Metric | Threshold | Purpose |
 |---|---|---|
-| SPOT score | > 0.4 | Signal portion of tags |
+| SPOT score | >= 0.4 (ENCODE; 0.25 minimum) | Signal portion of tags |
 | Hotspot count | > 50,000 | Sensitivity |
 | Duplicate rate | < 30% | Library complexity |
 
@@ -577,7 +586,7 @@ Expected output (the `notes` you pass are stored, not echoed back; read them wit
   "publications": [],
   "pipelines_found": 1,
   "pipelines": [
-    {"title": "Lab custom GRCh38", "version": "", "software": [{"name": "hotspot3", "version": "1.0.1"}, {"name": "footprint-tools", "version": "1.3.7"}], "status": "released"}
+    {"title": "Lab custom GRCh38", "version": "", "software": [{"name": "hotspot3", "version": "1.0.1"}], "status": "released"}
   ]
 }
 ```
@@ -615,9 +624,9 @@ different peak caller than this workflow's output.
 When reporting DNase-seq pipeline results:
 
 - **Hotspot counts**: Report total Hotspot2 DHS calls at the specified FDR threshold and the number remaining after blacklist filtering
-- **Signal-to-noise (SPOT score)**: Report the SPOT score prominently (>0.4 pass, 0.2-0.4 warning, <0.2 fail). This is the DNase-seq equivalent of FRiP
+- **Signal-to-noise (SPOT score)**: Report the SPOT score prominently (>=0.4 pass, 0.25-0.4 warning, <0.25 fail; ENCODE accepts 0.25 only for rare primary tissues). This is the DNase-seq equivalent of FRiP
 - **Footprint depth**: If footprinting was performed, report the number of lines in `footprints/{sample}.footprints.bed` and note the sequencing depth (>100M reads recommended for reliable footprints)
-- **Key QC metrics**: Present mapping rate (>80%) from `alignment/{sample}.raw.flagstat.txt` and duplication rate (<30%) from `alignment/{sample}.dup_metrics.txt`, and the insert size peak from the `IS` block of `qc/{sample}.insert_sizes.txt`. NRF (>0.8) and PBC1 (>0.9) are not produced by the workflow -- state that they were computed manually (`references/03-filtering.md`) or that they are unavailable
+- **Key QC metrics**: Present mapping rate (>75%, excluding chrM, per ENCODE) from `alignment/{sample}.raw.flagstat.txt` and duplication rate (<30%) from `alignment/{sample}.dup_metrics.txt`, and the insert size peak from the `IS` block of `qc/{sample}.insert_sizes.txt`. NRF (>0.8) and PBC1 (>0.9) are not produced by the workflow -- state that they were computed manually (`references/03-filtering.md`) or that they are unavailable
 - **Output paths**: Provide paths to hotspot BED files, narrowPeak files, signal bigWig tracks, and footprint results
 - **Mappability note**: Confirm which Hotspot2 mappability index was used and that it matches the read length
 - **Next steps**: Suggest `motif-analysis` for TF motif enrichment in DHS peaks, or `accessibility-aggregation` for merging DHS data across samples

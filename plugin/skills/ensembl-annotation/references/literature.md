@@ -65,7 +65,7 @@
   Amode MR, Armean IM, Azov AG, Bennett R, Bhai J, et al. Ensembl 2021.
   Nucleic Acids Research, 49(D1):D884-D891, 2021.
 - **DOI:** [10.1093/nar/gkaa942](https://doi.org/10.1093/nar/gkaa942)
-- **PMID:** 33137190 | **PMC:** PMC7778937
+- **PMID:** 33137190 | **PMC:** PMC7778975
 - **Citations:** ~800
 - **Key findings:** Ensembl 2021 annotated 238 vertebrate genomes with
   production-quality gene models and launched Ensembl Rapid Release covering
@@ -85,7 +85,7 @@
 
 ### Martin et al. 2023 — Ensembl 2023: T2T integration and pangenome support
 
-- **Citation:** Martin FJ, Amode MR, Anber A, Apweiler R, Arkinson RG, et al.
+- **Citation:** Martin FJ, Amode MR, Aneja A, Austine-Orimoloye O, Azov AG, et al.
   Ensembl 2023. Nucleic Acids Research, 51(D1):D933-D941, 2023.
 - **DOI:** [10.1093/nar/gkac958](https://doi.org/10.1093/nar/gkac958)
 - **PMID:** 36318249 | **PMC:** PMC9825606
@@ -180,7 +180,7 @@
   Sheppard D, Parton A, Armean IM, Trevanion SJ, Flicek P, Cunningham F.
   Ensembl variation resources. Database, 2018:bay119, 2018.
 - **DOI:** [10.1093/database/bay119](https://doi.org/10.1093/database/bay119)
-- **PMID:** 30576484 | **PMC:** PMC6305438
+- **PMID:** 30576484 | **PMC:** PMC6310513
 - **Citations:** ~300
 - **Key findings:** Documented the Ensembl REST API (rest.ensembl.org)
   endpoints for variant annotation, coordinate conversion, sequence retrieval,

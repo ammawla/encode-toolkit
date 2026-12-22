@@ -1,18 +1,18 @@
 ---
 name: pipeline-rnaseq
-description: "Execute ENCODE RNA-seq pipeline from FASTQ to gene quantification and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing RNA-seq data with STAR alignment, RSEM/Kallisto quantification, or generating expression matrices. Trigger on: RNA-seq pipeline, gene expression, STAR alignment, RSEM quantification, transcript quantification, TPM, FPKM, RNA processing, run RNA-seq."
+description: "Run the ENCODE Toolkit RNA-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to gene quantification and signal tracks. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing RNA-seq data with STAR alignment, RSEM/Kallisto quantification, or generating expression matrices. Trigger on: RNA-seq pipeline, gene expression, STAR alignment, RSEM quantification, transcript quantification, TPM, FPKM, RNA processing, run RNA-seq."
 ---
 
-# ENCODE RNA-seq Pipeline
+# ENCODE Toolkit RNA-seq Pipeline
 
 ## When to Use
 
 - User wants to run an RNA-seq processing pipeline from FASTQ to gene quantification
 - User asks about "RNA-seq pipeline", "STAR alignment", "RSEM", "gene expression quantification", or "Kallisto"
-- User needs to process bulk RNA-seq data with ENCODE-standard 2-pass STAR alignment
+- User needs to process bulk RNA-seq data with STAR 2-pass alignment and RSEM quantification following ENCODE standards
 - Example queries: "process my RNA-seq FASTQs", "quantify gene expression from RNA-seq", "run STAR and RSEM on my data"
 
-Execute the ENCODE RNA-seq processing pipeline from raw FASTQ files through splice-aware
+Run the ENCODE Toolkit RNA-seq pipeline, an independent Nextflow workflow, from raw FASTQ files through splice-aware
 alignment, gene/transcript quantification, and strand-specific signal track generation.
 This skill provides a complete Nextflow DSL2 implementation following ENCODE uniform
 analysis standards.
@@ -20,14 +20,15 @@ analysis standards.
 ## Overview
 
 RNA-seq measures transcriptome-wide gene expression by sequencing cDNA derived from
-cellular RNA. The ENCODE pipeline processes RNA-seq data through quality control,
+cellular RNA. This workflow processes RNA-seq data through quality control,
 splice-aware alignment with STAR (2-pass mode), gene and transcript quantification
 with RSEM, optional fast pseudoalignment with Kallisto, and generation of strand-specific
 signal tracks as bigWig files.
 
-Key design decisions: STAR 2-pass mode for maximum splice junction sensitivity, RSEM
+Key design decisions: STAR 2-pass mode for maximum splice junction sensitivity (ENCODE's
+own pipeline runs STAR in a single pass with `--outFilterType BySJout`), RSEM
 for accurate gene/transcript/isoform quantification including multi-mapped reads,
-stranded library protocol (dUTP/rf-stranded) as the ENCODE standard, and paired-end
+stranded library protocol (dUTP/rf-stranded), the protocol most ENCODE RNA-seq uses, and paired-end
 sequencing with 30 million aligned reads or read pairs per replicate (the ENCODE
 standard; older ENCODE projects aimed for 20 million).
 
@@ -35,10 +36,10 @@ standard; older ENCODE projects aimed for 20 million).
 
 | Reference | Journal | Year | DOI | Relevance |
 |-----------|---------|------|-----|-----------|
-| Dobin et al. "STAR: ultrafast universal RNA-seq aligner" | Bioinformatics | 2013 | 10.1093/bioinformatics/bts635 | Splice-aware aligner (~12,000 citations) |
-| Li & Dewey "RSEM: accurate transcript quantification from RNA-Seq data" | BMC Bioinformatics | 2011 | 10.1186/1471-2105-12-323 | Gene/transcript quantification (~6,000 citations) |
-| Bray et al. "Near-optimal probabilistic RNA-seq quantification" | Nature Biotechnology | 2016 | 10.1038/nbt.3519 | Fast pseudoalignment (~4,000 citations) |
-| Wang et al. "RSeQC: quality control of RNA-seq experiments" | Bioinformatics | 2012 | 10.1093/bioinformatics/bts356 | RNA-seq QC suite (~3,500 citations) |
+| Dobin et al. "STAR: ultrafast universal RNA-seq aligner" | Bioinformatics | 2013 | 10.1093/bioinformatics/bts635 | Splice-aware aligner (~52,000 citations) |
+| Li & Dewey "RSEM: accurate transcript quantification from RNA-Seq data" | BMC Bioinformatics | 2011 | 10.1186/1471-2105-12-323 | Gene/transcript quantification (~22,600 citations) |
+| Bray et al. "Near-optimal probabilistic RNA-seq quantification" | Nature Biotechnology | 2016 | 10.1038/nbt.3519 | Fast pseudoalignment (~10,000 citations) |
+| Wang et al. "RSeQC: quality control of RNA-seq experiments" | Bioinformatics | 2012 | 10.1093/bioinformatics/bts356 | RNA-seq QC suite (~2,800 citations) |
 | ENCODE Project Consortium "Expanded encyclopaedias" | Nature | 2020 | 10.1038/s41586-020-2493-4 | ENCODE Phase 3 standards |
 | Frankish et al. "GENCODE 2021" | Nucleic Acids Research | 2021 | 10.1093/nar/gkaa1087 | Gene annotation reference |
 
@@ -77,7 +78,7 @@ published but are not part of the MultiQC report; read those files directly.
 
 ### Required Files
 
-- **RNA-seq FASTQ**: paired-end reads matched by the `--reads` glob (ENCODE standard;
+- **RNA-seq FASTQ**: paired-end reads matched by the `--reads` glob (ENCODE's usual layout;
   single-end with `--single_end`)
 - **STAR genome index directory** (`--star_index`)
 - **RSEM reference prefix** (`--rsem_index`) produced by `rsem-prepare-reference`
@@ -100,7 +101,7 @@ signal track.
 
 | Protocol | `--strandedness` | RSEM receives | Kallisto receives | Signal tracks |
 |----------|------------------|---------------|-------------------|---------------|
-| dUTP (ENCODE standard), Illumina TruSeq Stranded | `reverse` | `--strandedness reverse` | `--rf-stranded` | `<sample>_plus.bw`, `<sample>_minus.bw` |
+| dUTP (most ENCODE libraries), Illumina TruSeq Stranded | `reverse` | `--strandedness reverse` | `--rf-stranded` | `<sample>_plus.bw`, `<sample>_minus.bw` |
 | Directional ligation (some legacy protocols) | `forward` | `--strandedness forward` | `--fr-stranded` | `<sample>_plus.bw`, `<sample>_minus.bw` |
 | SMARTer / SMART-Seq2 and other unstranded kits | `none` | `--strandedness none` | no strand flag | `<sample>_unstranded.bw` |
 
@@ -295,7 +296,7 @@ results/
       <sample>.inner_distance.*                  # paired-end only
     multiqc/
       multiqc_report.html
-      multiqc_data/
+      multiqc_report_data/
   pipeline_info/
     timeline.html, report.html, trace.txt        # Nextflow execution reports
 ```
@@ -329,9 +330,10 @@ references/05-qc-metrics.md against `star/<sample>.Aligned.sortedByCoord.out.bam
 trusting the quantifications.
 
 ### 6. Not Using 2-Pass Mode for Novel Junctions
-STAR 1-pass mode only uses annotated splice junctions. 2-pass mode first discovers novel
-junctions then re-maps, critical for non-model organisms or samples with extensive
-alternative splicing. This workflow always runs `--twopassMode Basic`.
+STAR 1-pass mode detects novel splice junctions de novo, but only annotated junctions
+are in the index, so reads that cross a novel junction with a short overhang are often soft-clipped or left unmapped. 2-pass mode inserts the junctions found
+in the first pass and re-maps, which matters for poorly annotated genomes or samples with
+extensive alternative splicing. This workflow always runs `--twopassMode Basic`.
 
 ## Pipeline Scripts
 
@@ -383,17 +385,17 @@ encode_search_files(
   should have <5%, poly-A selection libraries <1%. The workflow does not measure it; see
   references/05-qc-metrics.md for a manual count, or run Picard CollectRnaSeqMetrics
   outside the container.
-- **STAR 2-pass mode is required**: The first pass discovers novel splice junctions; the
-  second pass uses them. Single-pass STAR misses tissue-specific or rare splicing events,
-  reducing sensitivity for differential exon usage.
+- **STAR 2-pass mode is built in**: The first pass discovers novel splice junctions; the
+  second pass re-maps with them inserted. Single-pass STAR still reports novel junctions
+  but aligns fewer reads across them, reducing sensitivity for differential exon usage.
 - **Gene-level vs transcript-level quantification**: RSEM provides transcript-level estimates but gene-level aggregation is more robust for differential expression. Transcript-level analysis requires many more replicates (≥6).
 - **TPM is not a substitute for DE normalization**: TPM is fine for within-sample and descriptive cross-sample comparison, but differential expression across conditions must use RSEM `expected_count` with DESeq2 size factors or edgeR TMM normalization.
 - **Batch effects in multi-lab data**: RNA-seq is highly sensitive to library prep method, sequencer, and lab. Always check for batch effects with PCA before combining datasets from different sources.
 
 ## Walkthrough: Processing ENCODE RNA-seq from FASTQ to Gene Quantification
 
-**Goal**: Process raw RNA-seq FASTQ files through the ENCODE pipeline to generate gene expression quantifications (TPM/FPKM) and signal tracks.
-**Context**: The ENCODE RNA-seq pipeline uses STAR 2-pass alignment and RSEM quantification, producing both gene-level and transcript-level expression estimates.
+**Goal**: Process raw RNA-seq FASTQ files through the ENCODE Toolkit RNA-seq pipeline to generate gene expression quantifications (TPM/FPKM) and signal tracks.
+**Context**: This workflow uses STAR 2-pass alignment and RSEM quantification, producing both gene-level and transcript-level expression estimates.
 
 ### Step 1: Find RNA-seq experiment
 

@@ -47,7 +47,7 @@ Track all six experiments, then check compatibility between the peak layers:
 encode_compare_experiments(accession1="ENCSR779ISJ", accession2="ENCSR516CPW")
 ```
 
-The verdict is `COMPATIBLE_WITH_CAVEATS`: same organism, assembly (GRCh38) and biosample type, with warnings for the different assay types, the organs and the different labs (Bernstein vs. Snyder). The organ warning comes from the comparison, not the samples: both experiments list the same three organ terms (liver, endocrine gland, exocrine gland), but in different orders, and the tool compares the lists in order.
+The verdict is `COMPATIBLE_WITH_CAVEATS`: same organism, assembly (GRCh38), biosample type and organ, with warnings for the different assay types and the different labs (Bernstein vs. Snyder).
 
 Pick the peak files. ENCODE's histone pipeline makes no "IDR thresholded peaks". These histone experiments are single-replicate, so ask for their pseudoreplicated peaks together with `preferred_default=True`; take the ATAC-seq pseudoreplicated peaks the same way:
 

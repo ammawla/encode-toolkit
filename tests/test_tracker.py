@@ -1350,6 +1350,41 @@ class TestCitationAuthorsEndingInAnd:
         ]
 
 
+class TestCitationAuthorsJoinedWithAmpersand:
+    # 22 of 3742 live ENCODE publications put " & " before the last author
+    AUTHORS = "A. One, B. Two & C. Three"
+
+    def _store(self, tracker, sample_experiment, title="T"):
+        tracker.track_experiment(sample_experiment)
+        tracker.store_publications("ENCSR133RZO", [{"pmid": "35045337", "title": title, "authors": self.AUTHORS}])
+
+    def test_bibtex_separates_every_author(self, tracker, sample_experiment):
+        self._store(tracker, sample_experiment)
+
+        bibtex = tracker.export_citations_bibtex(["ENCSR133RZO"])
+
+        assert "author = {A. One and B. Two and C. Three}," in bibtex
+
+    def test_ris_has_one_line_per_author(self, tracker, sample_experiment):
+        self._store(tracker, sample_experiment)
+
+        ris = tracker.export_citations_ris(["ENCSR133RZO"])
+
+        assert [line for line in ris.splitlines() if line.startswith("AU  - ")] == [
+            "AU  - A. One",
+            "AU  - B. Two",
+            "AU  - C. Three",
+        ]
+
+    def test_bibtex_escapes_an_ampersand_in_a_title(self, tracker, sample_experiment):
+        # LaTeX rejects a bare "&" outside a table
+        self._store(tracker, sample_experiment, title="Enhancers & promoters at 100% coverage")
+
+        bibtex = tracker.export_citations_bibtex(["ENCSR133RZO"])
+
+        assert r"title = {Enhancers \& promoters at 100\% coverage}," in bibtex
+
+
 class TestLinkReferenceLeavesNoOpenTransaction:
     def test_a_duplicate_link_does_not_break_the_next_write(self, tracker, sample_experiment):
         tracker.track_experiment(sample_experiment)

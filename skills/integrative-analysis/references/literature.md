@@ -79,7 +79,7 @@ are enriched in a set of genomic regions.
 - **Citation:** Sheffield NC, Bock C. LOLA: enrichment analysis for genomic region sets and
   regulatory elements in R and Bioconductor. *Bioinformatics*, 32(4), 587-589, 2016.
 - **DOI:** [10.1093/bioinformatics/btv612](https://doi.org/10.1093/bioinformatics/btv612)
-- **PMID:** 26508757 | **PMC:** PMC4743626
+- **PMID:** 26508757 | **PMC:** PMC4743627
 - **Citations:** ~600
 - **Key findings:** LOLA (Locus Overlap Analysis) performs Fisher's exact test enrichment
   analysis of genomic region sets against curated databases of regulatory annotations including
@@ -177,7 +177,7 @@ direct linking of regulatory elements to gene expression at cellular resolution.
 
 ### Corces et al. 2018 — Single-cell chromatin accessibility across cancers
 
-- **Citation:** Corces MR, Granja JM, Shams S, Louber BH, Banber CE, et al. The chromatin
+- **Citation:** Corces MR, Granja JM, Shams S, Louie BH, Seoane JA, et al. The chromatin
   accessibility landscape of primary human cancers. *Science*, 362(6413), eaav1898, 2018.
 - **DOI:** [10.1126/science.aav1898](https://doi.org/10.1126/science.aav1898)
 - **PMID:** 30361341 | **PMC:** PMC6408149
@@ -213,7 +213,7 @@ direct linking of regulatory elements to gene expression at cellular resolution.
   single-cell atlas of in vivo mammalian chromatin accessibility. *Cell*, 174(5),
   1309-1324, 2018.
 - **DOI:** [10.1016/j.cell.2018.06.052](https://doi.org/10.1016/j.cell.2018.06.052)
-- **PMID:** 30078704 | **PMC:** PMC6104449
+- **PMID:** 30078704 | **PMC:** PMC6158300
 - **Citations:** ~1,800
 - **Key findings:** Generated scATAC-seq profiles from >100,000 cells across 13 mouse tissues,
   creating the first comprehensive single-cell accessibility atlas. Demonstrated that

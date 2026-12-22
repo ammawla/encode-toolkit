@@ -380,7 +380,7 @@ Expected output (the `notes` you pass are stored, not echoed back; read them wit
   "pipelines_found": 2,
   "pipelines": [
     {"title": "ENCODE4 v1.9.1 GRCh38", "version": "1.9.1", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.1.1"}, {"name": "Irreproducible Discovery Rate (IDR)", "version": "2.0.4.2"}], "status": "released"},
-    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [{"name": "Bowtie 2", "version": "2.2.9"}], "status": "deleted"}
+    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [], "status": "deleted"}
   ]
 }
 ```

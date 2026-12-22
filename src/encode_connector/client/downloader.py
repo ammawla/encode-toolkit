@@ -281,20 +281,26 @@ class FileDownloader:
     ) -> list[DownloadResult]:
         """Download multiple files concurrently.
 
+        A file listed more than once is downloaded once: copies would share one ``.part`` file.
         Returns list of DownloadResult for each file.
         """
-        tasks = [self.download_file(f, download_dir, organize_by, verify_md5) for f in files]
+        first_of: dict[tuple[str, str | None], int] = {}
+        for i, f in enumerate(files):
+            first_of.setdefault((f.accession, f.download_url), i)
+        unique = sorted(set(first_of.values()))
+        tasks = [self.download_file(files[i], download_dir, organize_by, verify_md5) for i in unique]
         # Use return_exceptions=True so one failed download doesn't cancel the rest
-        results = await asyncio.gather(*tasks, return_exceptions=True)
+        results = dict(zip(unique, await asyncio.gather(*tasks, return_exceptions=True)))
         # Convert any unexpected exceptions into failed DownloadResult objects
         final: list[DownloadResult] = []
-        for i, result in enumerate(results):
+        for i, f in enumerate(files):
+            result = results[first_of[(f.accession, f.download_url)]]
             if isinstance(result, BaseException):
-                dr = DownloadResult(accession=files[i].accession)
+                dr = DownloadResult(accession=f.accession)
                 dr.error = f"Unexpected error: {result}"
                 final.append(dr)
             else:
-                final.append(result)
+                final.append(result.model_copy())
         return final
 
     def preview_downloads(

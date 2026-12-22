@@ -229,6 +229,8 @@ ENCODE Toolkit integrates 14 databases through live API tools and guided skills.
 | **ClinicalTrials.gov** | MCP server | Clinical trial cross-reference |
 | **Open Targets** | MCP server | Drug target identification |
 
+The `publication-trust` skill can also use the [Consensus](https://consensus.app) MCP server when you have it installed. It is an optional companion and not one of the 14 databases counted here.
+
 ---
 
 ## What You Can Ask Claude
@@ -541,7 +543,7 @@ Get external references linked to tracked experiments for cross-server workflows
 
 For restricted/unreleased data, ask Claude: *"Store my ENCODE credentials"*
 
-Credentials are encrypted using your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker) and never stored in plaintext. Get your access keys from your [ENCODE profile](https://www.encodeproject.org/).
+Keys set in the plugin's two credential options (the `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` environment variables) take priority; they stay in memory and are never stored. Keys you store with `encode_manage_credentials` go to your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker). Without a keyring they go to `~/.encode_connector/credentials.enc`, a file only your account can read, encrypted with a key derived from the machine and user name, so it does not protect against someone who can read your files. `action="clear"` checks that the keys are gone and reports `success: false` if anything is left. Get your access keys from your [ENCODE profile](https://www.encodeproject.org/).
 
 ---
 
@@ -618,7 +620,7 @@ When installed as a Claude Code plugin, ENCODE Toolkit includes 47 literature-ba
 | `pipeline-guide` | Understand ENCODE uniform analysis pipelines and output types — pipeline specifications, Nextflow integration |
 | `single-cell-encode` | Work with scRNA-seq and scATAC-seq data — platform comparison, cross-study integration, WNN multimodal analysis. Backed by Hao 2021, Stuart 2019 |
 | `disease-research` | Disease-focused workflows — GWAS variant interpretation, disease-tissue mapping, heritability enrichment, drug target identification via Open Targets. Backed by Buniello 2019, Finucane 2015 |
-| `publication-trust` | Publication integrity assessment — 5-level trust scoring, retraction/erratum detection, citation analysis. Integrates with PubMed, bioRxiv, and Consensus |
+| `publication-trust` | Publication integrity assessment — 5-level trust scoring, retraction/erratum detection, citation analysis. Integrates with PubMed and bioRxiv, and with Consensus when that optional MCP server is installed |
 | `bioinformatics-installer` | Install all bioinformatics tools for ENCODE analyses — 7 conda environment YAMLs (one per assay: ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C, DNase-seq, CUT&RUN) and 3 install scripts (Nextflow, Python packages, R/Bioconductor packages) |
 | `scientific-writing` | Generate publication-ready methods sections, figure legends, supplementary tables, and data availability statements with full tool citations |
 | `liftover-coordinates` | Convert genomic coordinates between assembly versions (hg19/hg38, mm9/mm10) using UCSC liftOver, CrossMap, Ensembl REST API, and rtracklayer |
@@ -689,7 +691,7 @@ Most genomics tools give you one thing. ENCODE Toolkit gives you the full resear
 ## Supported Assay Types
 
 <details>
-<summary><strong>74 ENCODE assay titles; the main ones by category</strong></summary>
+<summary><strong>80 ENCODE assay titles; the main ones by category</strong></summary>
 
 | Category | Assays |
 |----------|--------|
@@ -702,7 +704,7 @@ Most genomics tools give you one thing. ENCODE Toolkit gives you the full resear
 | **Single Cell** | scRNA-seq, snATAC-seq, snRNA-seq, long read scRNA-seq |
 | **Perturbation** | CRISPRi RNA-seq, shRNA RNA-seq, siRNA RNA-seq, CRISPR RNA-seq |
 
-`encode_get_metadata("assays")` lists all 74. ENCODE has no CUT&RUN or CUT&Tag experiments; the `pipeline-cutandrun` skill processes your own FASTQs.
+`encode_get_metadata("assays")` lists all 80. ENCODE has no CUT&RUN or CUT&Tag experiments; the `pipeline-cutandrun` skill processes your own FASTQs.
 
 **Supported file formats**: `fastq` `bam` `bed` `bigWig` `bigBed` `tsv` `csv` `hic` `tagAlign` `bedpe` `pairs` `fasta` `vcf` `tar`
 

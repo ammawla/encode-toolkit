@@ -39,7 +39,7 @@ encode_download_files(
 )
 ```
 
-### Step 2: Build the deepTools Signal Matrix at H3K27ac Peak Summits
+### Step 2: Build the deepTools Signal Matrix at H3K27ac Peak Centers
 
 ```bash
 computeMatrix reference-point \

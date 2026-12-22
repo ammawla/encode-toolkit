@@ -1,6 +1,6 @@
 ---
 name: cutandrun-pipeline
-description: Execute CUT&RUN pipeline from FASTQ to peaks with Bowtie2, SEACR, and spike-in normalization
+description: Run the ENCODE Toolkit CUT&RUN pipeline, an independent Nextflow workflow, from FASTQ to peaks with Bowtie2, SEACR, and spike-in normalization
 ---
 
 # CUT&RUN Pipeline Agent

@@ -98,7 +98,9 @@ samtools index sample_final.bam
 
 ## NRF and PBC Metrics
 
-ENCODE reports library complexity metrics:
+ENCODE's DNase-seq standards set no NRF or PBC threshold (they use the SPOT score and
+read depth), and the workflow does not compute these metrics. To check library
+complexity anyway:
 
 ```bash
 # NRF = Non-Redundant Fraction = unique / total
@@ -121,6 +123,8 @@ samtools view -F 1804 -f 2 sample_sorted.bam | \
 | NRF | >0.8 | 0.7-0.8 | <0.7 |
 | PBC1 | >0.9 | 0.7-0.9 | <0.7 |
 | PBC2 | >3.0 | 1.0-3.0 | <1.0 |
+
+These bands are general guidance, not an ENCODE DNase-seq standard.
 
 ## Final BAM Statistics
 

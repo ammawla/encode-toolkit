@@ -29,8 +29,8 @@
   (manually extracted from publications; the Catalog includes associations
   with p < 1e-5) from deposited summary statistics (genome-wide results for
   all tested variants). The paper introduced the Catalog's REST API
-  (ebi.ac.uk/gwas/rest/api, now the deprecated v1; current queries use
-  /gwas/rest/api/v2) for programmatic queries by trait, variant, gene, or
+  (ebi.ac.uk/gwas/rest/api, the v1 API, now retired and answering HTTP 410;
+  current queries use /gwas/rest/api/v2) for programmatic queries by trait, variant, gene, or
   study accession — essential for cross-referencing ENCODE regulatory
   annotations with disease-associated loci at scale.
 

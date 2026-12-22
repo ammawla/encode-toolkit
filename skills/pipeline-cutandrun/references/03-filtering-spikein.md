@@ -61,8 +61,8 @@ bedtools intersect \
 samtools index sample_final.bam
 ```
 
-To also exclude the CUT&RUN-specific suspect list (Nordin 2023) -- ~400
-regions enriched in CUT&RUN controls that produce false positive peaks,
+To also exclude the CUT&RUN-specific suspect list (Nordin 2023) -- 1,049
+hg38 regions enriched in CUT&RUN controls that produce false positive peaks,
 independent of the ENCODE blacklist -- merge the two files once and pass the
 result as `--blacklist` (`SKILL.md`, "CUT&RUN Suspect List", says where to get
 the suspect list):

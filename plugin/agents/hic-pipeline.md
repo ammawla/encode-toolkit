@@ -1,6 +1,6 @@
 ---
 name: hic-pipeline
-description: Run an ENCODE-standard Hi-C workflow (an independent Nextflow implementation, not the ENCODE DCC pipeline) from FASTQ to contact matrices and loop calls using BWA, pairtools, Juicer, and HiCCUPS
+description: Run the ENCODE Toolkit Hi-C pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to contact matrices and loop calls using BWA, pairtools, Juicer, and HiCCUPS
 ---
 
 # Hi-C Pipeline Agent

@@ -36,19 +36,15 @@ compatible for combined analysis, and share the metadata table with your collabo
       "title": "ENCODE4 v1.8.0 GRCh38",
       "version": "1.8.0",
       "software": [
-        {"name": "BWA", "version": "0.7.17"},
+        {"name": "MACS", "version": "2.2.4"},
+        {"name": "BEDTools", "version": "2.29.0"},
+        {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"},
+        {"name": "bedToBigBed", "version": "377"},
+        {"name": "Bowtie 2", "version": "2.3.4.3"},
         {"name": "Samtools", "version": "1.9"},
         {"name": "Sambamba", "version": "0.6.6"},
         {"name": "Picard", "version": "2.20.7"},
-        {"name": "cutadapt", "version": "2.5"},
-        {"name": "ptools_bin", "version": "0.0.4"},
-        {"name": "MACS", "version": "2.2.4"},
-        {"name": "BEDTools", "version": "2.29.0"},
-        {"name": "Irreproducible Discovery Rate (IDR)", "version": "2.0.4.2"},
-        {"name": "Phantompeakqualtools", "version": "1.2.1"},
-        {"name": "bedToBigBed", "version": "377"},
-        {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"},
-        {"name": "overlap_peaks.py", "version": "ATAC v1.3.0"}
+        {"name": "cutadapt", "version": "2.5"}
       ],
       "status": "released"
     }
@@ -56,8 +52,8 @@ compatible for combined analysis, and share the metadata table with your collabo
 }
 ```
 
-The pipeline `title` is the ENCODE analysis title, and `software` lists every tool of the
-pipelines that analysis ran, as the portal records them. The GEO series in the experiment's
+The pipeline `title` is the ENCODE analysis title, and `software` lists the software versions
+recorded on that analysis's files, the steps that actually ran. The GEO series in the experiment's
 cross-references is linked automatically. The experiment is now in your local SQLite
 library -- `action` is `"tracked"` on the first insert and `"updated"` if you track it again. The response confirms what was fetched, not
 what was stored: your `notes` and the experiment metadata go straight into the database.
@@ -76,14 +72,11 @@ invaluable when revisiting the collection weeks later.
  "publications_found": 0, "publications": [],
  "pipelines_found": 1,
  "pipelines": [{"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0",
-   "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "Samtools", "version": "1.9"},
+   "software": [{"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "Samtools", "version": "1.9"},
      {"name": "Sambamba", "version": "0.6.6"}, {"name": "Picard", "version": "2.20.7"},
-     {"name": "cutadapt", "version": "2.5"}, {"name": "ptools_bin", "version": "0.0.4"},
-     {"name": "MACS", "version": "2.2.4"}, {"name": "BEDTools", "version": "2.29.0"},
-     {"name": "Irreproducible Discovery Rate (IDR)", "version": "2.0.4.2"},
-     {"name": "Phantompeakqualtools", "version": "1.2.1"}, {"name": "bedToBigBed", "version": "377"},
-     {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"},
-     {"name": "overlap_peaks.py", "version": "ATAC v1.3.0"}],
+     {"name": "cutadapt", "version": "2.5"}, {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"},
+     {"name": "bedToBigBed", "version": "377"}, {"name": "MACS", "version": "2.2.4"},
+     {"name": "BEDTools", "version": "2.29.0"}],
    "status": "released"}]}
 ```
 

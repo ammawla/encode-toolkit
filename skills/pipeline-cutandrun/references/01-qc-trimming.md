@@ -77,7 +77,7 @@ After alignment, verify the fragment size distribution:
 
 ```bash
 samtools view -f 2 -F 1804 sample.bam | \
-    awk '{if($9 > 0) print $9}' | \
+    awk '{if($9 > 0 && $9 < 1000) print $9}' | \
     sort -n | uniq -c | \
     awk '{print $2, $1}' > fragment_sizes.txt
 ```

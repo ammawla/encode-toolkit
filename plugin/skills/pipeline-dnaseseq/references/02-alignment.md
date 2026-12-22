@@ -68,7 +68,7 @@ The workflow runs this on every sample and publishes it as
 file, not from `<sample>.flagstat.txt`, which describes the filtered BAM.
 
 Expected metrics:
-- **Mapping rate**: >80% (typically 85-95%)
+- **Mapping rate**: >75% excluding chrM (ENCODE DNase-seq standard; 65-75% acceptable)
 - **Properly paired**: >90% of mapped reads
 - **Supplementary**: <5%
 - **Secondary**: <5%

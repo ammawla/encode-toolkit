@@ -12,7 +12,7 @@
 ### Castro-Mondragon et al. 2022 — JASPAR 2022: the 9th release
 
 - **Citation:** Castro-Mondragon JA, Riudavets-Puig R, Rauluseviciute I, Lemma
-  RB, Turber L, Blanc-Mathieu R, Lucas J, Boddie P, Khan A, Manosalva Perez N,
+  RB, Turchi L, Blanc-Mathieu R, Lucas J, Boddie P, Khan A, Manosalva Perez N,
   et al. JASPAR 2022: the 9th release of the open-access database of
   transcription factor binding profiles. Nucleic Acids Research,
   50(D1):D165-D173, 2022.
@@ -62,7 +62,7 @@
 
 ### Mathelier et al. 2016 — JASPAR 2016: major expansion with ChIP-seq profiles
 
-- **Citation:** Mathelier A, Fornes O, Arenillas DJ, Chen CY, Denber G, Lee J,
+- **Citation:** Mathelier A, Fornes O, Arenillas DJ, Chen CY, Denay G, Lee J,
   Shi W, Shyr C, Tan G, Worsley-Hunt R, et al. JASPAR 2016: a major expansion
   and update of the open-access database of transcription factor binding
   profiles. Nucleic Acids Research, 44(D1):D110-D115, 2016.
@@ -88,7 +88,7 @@
 ### Khan et al. 2018 — JASPAR 2018: TF flexible models and expanded API
 
 - **Citation:** Khan A, Fornes O, Stigliani A, Gheorghe M, Castro-Mondragon
-  JA, van der Lee R, Besber A, Cheneby J, Kulkarni SR, Tan G, et al. JASPAR
+  JA, van der Lee R, Bessy A, Cheneby J, Kulkarni SR, Tan G, et al. JASPAR
   2018: update of the open-access database of transcription factor binding
   profiles and its web framework. Nucleic Acids Research, 46(D1):D260-D266,
   2018.

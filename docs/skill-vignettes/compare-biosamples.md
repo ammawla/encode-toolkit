@@ -62,7 +62,7 @@ The compatibility report returns verdict `COMPATIBLE_WITH_CAVEATS`: organism, as
 
 ### Step 4: Select Files, Download, and Compare
 
-Histone ChIP-seq has no IDR thresholded peaks; its peak files are replicated peaks, or pseudoreplicated peaks when an experiment has a single replicate. Both experiments here are unreplicated, so use pseudoreplicated peaks (narrowPeak) for both -- never mix replicated peaks from one tissue with pseudoreplicated peaks from another, as the stringency difference confounds biology.
+Histone ChIP-seq has no IDR thresholded peaks; its peak files are replicated peaks or pseudoreplicated peaks, and an experiment with a single replicate has only pseudoreplicated peaks. Both experiments here are unreplicated, so use pseudoreplicated peaks (narrowPeak) for both -- never mix replicated peaks from one tissue with pseudoreplicated peaks from another, as the stringency difference confounds biology.
 
 ```
 encode_list_files(

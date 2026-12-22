@@ -27,7 +27,7 @@ The MCP server needs [uv](https://docs.astral.sh/uv/) and Python 3.10 or later o
 | MCP server, 20 tools | Search ENCODE experiments and files, explore what data exists, download files with MD5 verification, track experiments locally with their publications, export citations (BibTeX, RIS), compare experiments, and record the provenance of files you derive |
 | 47 skills | How to search and download well, judge data quality against ENCODE's standards, aggregate peaks across experiments, annotate variants, cite ENCODE, and query other public databases (Ensembl, UCSC Genome Browser, ClinVar, GEO, GTEx, GWAS Catalog, gnomAD, JASPAR, CELLxGENE) |
 | 7 pipelines | Nextflow workflows with Dockerfiles for ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C, DNase-seq and CUT&RUN, each with an agent that runs it on your own FASTQ files |
-| 10 commands | Shortcuts such as `/encode-toolkit:search-encode` and `/encode-toolkit:download-encode` |
+| 5 commands | Shortcuts such as `/encode-toolkit:browse-files` and `/encode-toolkit:quality-check` |
 
 ## What the plugin runs and where it connects
 
@@ -37,7 +37,7 @@ The MCP server needs [uv](https://docs.astral.sh/uv/) and Python 3.10 or later o
 
 **Credentials are optional.** They are needed only for restricted or unreleased ENCODE data. Enter them in the plugin's configuration, where Claude Code keeps them in its credential store, or store them with the `encode_manage_credentials` tool, which uses your operating system's keyring (or, when no keyring is available, a file in `~/.encode_connector/` that only your account can read). They are sent to `encodeproject.org` and nowhere else.
 
-**Skills are instructions for Claude.** Some tell Claude how to query other public scientific REST APIs with `curl` when your question calls for it. Those requests carry the gene, variant or region you asked about and no credential.
+**Skills are instructions for Claude.** Some tell Claude how to query other public scientific REST APIs with `curl` when your question calls for it. Those requests carry the gene, variant or region you asked about and no ENCODE credential. Two skills go further, and say so before they do: `peak-annotation` can send a peak set (a BED file of regions) to the GREAT server at `great.stanford.edu`, and the LDlink API that `gwas-catalog` describes needs your own free LDlink token.
 
 **Pipelines and installers run only when you ask.** The pipeline skills need Docker and Nextflow, which you install yourself. Their Dockerfiles build images on your machine from Ubuntu packages, PyPI, GitHub releases, and downloads from the Babraham Institute and UCSC. The `bioinformatics-installer` skill has conda environment files and scripts that install bioinformatics tools with conda, pip and R, and Nextflow from its GitHub release.
 

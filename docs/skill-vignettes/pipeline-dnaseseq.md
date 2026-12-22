@@ -1,10 +1,10 @@
-# Pipeline DNase-seq -- ENCODE DNase-seq Processing with Hotspot2
+# Pipeline DNase-seq -- ENCODE-Standard DNase-seq Processing with Hotspot2
 
 > **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_list_files`, `encode_download_files`, `encode_log_derived_file`
 
 ## What This Skill Does
 
-Runs the ENCODE DNase-seq pipeline end-to-end: BWA-MEM alignment, Hotspot2 peak calling for DNase hypersensitive sites (DHSs), and optional HINT (RGT) footprinting in DNase-seq mode. Implemented as a Nextflow DSL2 workflow with Docker, SLURM, GCP, and AWS profiles. Hotspot2 is the ENCODE-standard peak caller for DNase-seq -- it is not MACS2.
+Runs the ENCODE Toolkit DNase-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, end-to-end: BWA-MEM alignment, Hotspot2 peak calling for DNase hypersensitive sites (DHSs), and optional HINT (RGT) footprinting in DNase-seq mode. Implemented as a Nextflow DSL2 workflow with Docker, SLURM, GCP, and AWS profiles. Hotspot2 is the ENCODE-standard peak caller for DNase-seq -- it is not MACS2.
 
 ## When to Use This
 
@@ -14,7 +14,7 @@ Runs the ENCODE DNase-seq pipeline end-to-end: BWA-MEM alignment, Hotspot2 peak 
 
 ## Example Session
 
-> "Run the ENCODE DNase-seq pipeline on human pancreas tissue DNase-seq, call DHSs, and perform footprinting."
+> "Run the ENCODE Toolkit DNase-seq pipeline on human pancreas tissue DNase-seq, call DHSs, and perform footprinting."
 
 ### Step 1: Find and Download DNase-seq Data
 
@@ -82,7 +82,7 @@ nextflow run skills/pipeline-dnaseseq/scripts/main.nf -profile local \
     --skip_footprint --outdir results_noftp/ -resume
 ```
 
-Single-end reads also cannot resolve the TF protection patterns that footprinting needs (Vierstra et al. 2020), so paired-end data is strongly preferred whenever footprinting is planned.
+Footprinting also needs deep sequencing: ENCODE's DNase-seq standards ask for 100 million uniquely mapped reads for reliable footprints.
 
 ### Step 3: Check QC -- SPOT Score and DHS Counts
 
@@ -93,9 +93,9 @@ Illustrative values:
 | Sample | SPOT | DHS Count | Mapping Rate | Dup Rate | Verdict |
 |---|---|---|---|---|---|
 | ENCSR102GJU | 0.52 | 112,340 | 91% | 18% | Pass |
-| ENCSR866MJM | 0.38 | 87,210 | 88% | 22% | Pass |
+| ENCSR866MJM | 0.38 | 87,210 | 88% | 22% | Warning (SPOT below 0.4) |
 
-SPOT > 0.4 is ideal; 0.2-0.4 is acceptable with documentation. The workflow writes the score to `hotspots/<sample>.SPOT.txt`, the duplication rate to `alignment/<sample>.dup_metrics.txt`, and the mapping rate to `alignment/<sample>.raw.flagstat.txt` (flagstat on the alignment before filtering). Do not take the mapping rate from `alignment/<sample>.flagstat.txt`: it describes the filtered BAM, which keeps only mapped, properly paired reads, so it reports about 100%. Older single-end libraries typically show higher duplication and fewer DHSs.
+By ENCODE's DNase-seq standards a SPOT score of 0.4 or higher is high quality, and 0.25 is the minimum, accepted only for rare primary tissues. The workflow writes the score to `hotspots/<sample>.SPOT.txt`, the duplication rate to `alignment/<sample>.dup_metrics.txt`, and the mapping rate to `alignment/<sample>.raw.flagstat.txt` (flagstat on the alignment before filtering). Do not take the mapping rate from `alignment/<sample>.flagstat.txt`: it describes the filtered BAM, which keeps only mapped, properly paired reads, so it reports about 100%. Older single-end libraries typically show higher duplication and fewer DHSs.
 
 ### Step 4: DNase-seq vs ATAC-seq -- Why Hotspot2 Matters
 
@@ -115,7 +115,7 @@ Footprints are depressions in the DNase signal where a bound TF shields DNA from
 encode_log_derived_file(
     file_path="/data/pancreas_dnase/results_pe/hotspots/ENCSR102GJU.hotspots.fdr0.05.bed",
     source_accessions=["ENCSR102GJU", "ENCFF529KRG", "ENCFF186WPY"],
-    description="DNase hypersensitive sites from ENCODE DNase-seq pipeline, human pancreas",
+    description="DNase hypersensitive sites from the ENCODE Toolkit DNase-seq pipeline, human pancreas",
     file_type="DHS_peaks",
     tool_used="BWA 0.7.18 + Hotspot2 2.1.2 + RGT-HINT 1.0.2",
     parameters="FDR 0.05, hg38 center sites (n100), blacklist v2"
@@ -126,14 +126,14 @@ encode_log_derived_file(
 
 - **Hotspot2, not MACS2.** ENCODE uses Hotspot2 for DNase-seq because it models mappability. Running MACS2 on DNase-seq data will produce peaks, but they will not match ENCODE standards and will miss regions in low-mappability accessible chromatin.
 - **Match your mappability index to read length.** A mismatched index silently corrupts peak calls. Check that the center sites passed to `--hotspot_center_sites` were built for your FASTQ read length before running.
-- **Paired-end only.** This workflow does not process single-end libraries, and single-end data cannot support footprinting anyway. For single-end ENCODE experiments, use the portal's processed peaks and merge at the peak level.
+- **Paired-end only.** This workflow does not process single-end libraries. For single-end ENCODE experiments, use the portal's processed peaks and merge at the peak level.
 - **Always apply the ENCODE Blacklist.** Amemiya et al. 2019 is non-negotiable for accessibility data. Blacklist regions produce artifactual signal that inflates DHS counts and SPOT scores.
 
 ## Related Skills
 
 - **pipeline-atacseq** -- The ATAC-seq counterpart using Bowtie2 and MACS2 instead of BWA and Hotspot2.
 - **accessibility-aggregation** -- Merge DHS peaks across samples into a union catalog, combining DNase-seq and ATAC-seq.
-- **quality-assessment** -- Evaluate SPOT, NRF, and PBC metrics against ENCODE thresholds before downstream analysis.
+- **quality-assessment** -- Evaluate the SPOT score and read depth against ENCODE's DNase-seq standards (NRF and PBC have no ENCODE DNase-seq threshold) before downstream analysis.
 - **pipeline-guide** -- Parent skill for compute resource planning and cloud deployment configuration.
 
 ---

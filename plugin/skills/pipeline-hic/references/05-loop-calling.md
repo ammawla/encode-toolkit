@@ -59,11 +59,14 @@ workflow runs `-r 10000 -f 0.1 -p 2 -i 5 -d 20000`.
 
 ### Resolution Selection
 
-| Resolution | Detects | Minimum Contacts |
-|------------|---------|------------------|
-| 5 kb | Fine-scale loops | >1 billion |
-| 10 kb | Standard loops | >500 million |
-| 25 kb | Large-scale loops | >100 million |
+The minimum contact counts per resolution are in the depth table in `SKILL.md`
+(5 kb >500 million, 10 kb >200 million, 25 kb >50 million).
+
+| Resolution | Detects |
+|------------|---------|
+| 5 kb | Fine-scale loops |
+| 10 kb | Standard loops |
+| 25 kb | Large-scale loops |
 
 ## HiCCUPS Output Format
 
@@ -130,7 +133,7 @@ takes names, not a chrom.sizes file.
 | Speed | Faster with GPU | Moderate |
 | Sensitivity | Standard | Higher (more loops) |
 | ENCODE standard | Yes | Alternative |
-| Concordance | ~50% overlap between callers (Wolff 2022) |
+| Concordance | Loop callers agree on at most ~50% of calls (Wolff et al. 2022, GigaScience) | |
 
 ## Loop QC Metrics
 

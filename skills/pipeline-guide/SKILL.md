@@ -1,6 +1,6 @@
 ---
 name: pipeline-guide
-description: Access ENCODE uniform analysis pipelines, generate user-specific Nextflow pipelines, manage compute resources, and integrate with cloud platforms. Use when the user wants to understand ENCODE pipelines, run pipelines on their own data, generate custom Nextflow workflows from ENCODE pipeline code, check compute requirements (CPU/GPU/memory), run pipelines in background, or integrate with Google Cloud, AWS, or other cloud platforms. Also use when the user asks about ENCODE pipeline outputs, processing standards, software versions, or wants to replicate ENCODE processing. Covers local execution, HPC, and cloud deployment with resource-aware scheduling. Use this skill for ANY pipeline execution, workflow generation, or compute resource management task involving ENCODE data.
+description: Access ENCODE uniform analysis pipelines, generate user-specific Nextflow pipelines, manage compute resources, and integrate with cloud platforms. Use when the user wants to understand ENCODE pipelines, run pipelines on their own data, generate custom Nextflow workflows that follow ENCODE standards, check compute requirements (CPU/GPU/memory), run pipelines in background, or integrate with Google Cloud, AWS, or other cloud platforms. Also use when the user asks about ENCODE pipeline outputs, processing standards, software versions, or wants to process data to ENCODE standards. Covers local execution, HPC, and cloud deployment with resource-aware scheduling. Use this skill for ANY pipeline execution, workflow generation, or compute resource management task involving ENCODE data.
 ---
 
 # ENCODE Pipeline Guide and Custom Workflow Generation
@@ -32,7 +32,7 @@ its own image from the `scripts/Dockerfile` it ships with.
 
 | Assay | Official ENCODE pipeline (WDL) | Primary Tools | Toolkit skill (Nextflow) |
 |-------|-------------------------------|---------------|--------------------------|
-| ChIP-seq | `ENCODE-DCC/chip-seq-pipeline2` | BWA, MACS2, IDR | `pipeline-chipseq` |
+| ChIP-seq | `ENCODE-DCC/chip-seq-pipeline2` | Bowtie 2 (ENCODE4; ENCODE3 used BWA), MACS2, IDR | `pipeline-chipseq` |
 | ATAC-seq | `ENCODE-DCC/atac-seq-pipeline` | Bowtie2, MACS2, IDR | `pipeline-atacseq` |
 | RNA-seq | `ENCODE-DCC/rna-seq-pipeline` | STAR, RSEM | `pipeline-rnaseq` |
 | DNase-seq | `ENCODE-DCC/dnase-seq-pipeline` | BWA, Hotspot2 | `pipeline-dnaseseq` |
@@ -233,7 +233,7 @@ params {
     // Auto-detected from the user's system
     max_cpus   = ${detected_cpus}
     max_memory = '${detected_memory}.GB'
-    max_time   = '72.h'
+    max_time   = '24.h'
 
     // Image built from the skill's scripts/Dockerfile. Override with a registry image for
     // gcp/aws, or a .sif file for slurm.
@@ -254,6 +254,8 @@ params {
 
 process {
     container      = params.container
+    // pipefail: a command that fails inside a pipe (bwa mem | samtools sort) fails the task
+    shell          = ['/bin/bash', '-euo', 'pipefail']
     // Retry only when a task was killed for exceeding its memory or time (exit codes
     // 130-145 and 104); every process requests memory per attempt, so the retry gets more.
     // Any other failure is a real error: stop and report it.
@@ -284,6 +286,7 @@ profiles {
         google.project    = params.gcp_project
         google.location   = params.gcp_location
         google.batch.spot = true
+        google.batch.maxSpotAttempts = 3   // rerun a task whose spot VM was reclaimed
         workDir           = params.gcp_workdir
     }
 
@@ -379,7 +382,7 @@ nextflow run pipeline-chipseq/scripts/main.nf -profile local \
 # Reattach later: screen -r encode_pipeline / tmux attach -t encode_pipeline
 ```
 
-## Step 5: Extract ENCODE Pipeline Code Snippets
+## Step 5: Extract Pipeline Code Snippets
 
 When the user needs specific processing steps (not full pipelines), extract the relevant code:
 
@@ -591,7 +594,7 @@ Every pipeline run should produce a provenance entry that enables methods writin
 - ENCODE has used multiple pipeline versions over the years
 - Files from different pipeline versions may not be directly comparable
 - Check the `analysis` field in file metadata for pipeline version
-- When reprocessing, use the same pipeline version as ENCODE for comparability
+- When reprocessing for a direct comparison, use ENCODE's own pipeline at the same version; the toolkit's Nextflow workflows follow ENCODE standards but are not version-matched to ENCODE's pipelines
 
 ### Container Requirements
 - Docker requires root access (or rootless Docker)
@@ -633,8 +636,8 @@ Each child includes: SKILL.md overview, 5 stage reference files, Nextflow DSL2 p
 
 ## Walkthrough: Selecting and Configuring the Right Pipeline for Your ENCODE Data
 
-**Goal**: Guide a researcher from raw ENCODE FASTQ files through pipeline selection, configuration, and execution using the appropriate ENCODE uniform processing pipeline.
-**Context**: ENCODE provides standardized pipelines for each assay type. This skill helps users select the right pipeline and configure it for their specific experiment.
+**Goal**: Guide a researcher from raw ENCODE FASTQ files through pipeline selection, configuration, and execution with the matching ENCODE Toolkit pipeline.
+**Context**: ENCODE processes each assay type with its own standardized pipeline. The ENCODE Toolkit ships an independent Nextflow workflow per assay that follows those standards; this skill helps users select the right one and configure it for their specific experiment.
 
 ### Step 1: Identify the experiment and assay type
 
@@ -728,15 +731,14 @@ encodeproject.org (`paired_end` 1 or 2, and `paired_with` naming the other acces
 
 ### Step 5: Quality check the output
 
-Use → **quality-assessment** skill to evaluate pipeline output against ENCODE standards:
-- FRiP >= 1%
-- NSC > 1.05
-- RSC > 0.8
+Use → **quality-assessment** skill to evaluate pipeline output:
+- Current ENCODE standards: NRF > 0.9, PBC1 > 0.9, PBC2 > 10, and 20M (TF) or 45M (broad histone) usable fragments; they set no FRiP threshold
+- Landt et al. 2012 guidelines: FRiP >= 1%, NSC > 1.05, RSC > 0.8
 
 `pipeline-chipseq` computes FRiP for every treatment sample and publishes it as
 `qc/<sample>.frip_mqc.tsv` (also a MultiQC table). NSC and RSC are not computed:
 phantompeakqualtools is not in the pipeline image, so those stay manual steps on the filtered
-BAM. The MultiQC report covers FastQC, trimming, flagstat, duplication metrics and FRiP.
+BAM. NRF and PBC are not computed either. The MultiQC report covers FastQC, trimming, flagstat, duplication metrics and FRiP.
 
 ### Integration with downstream skills
 - Raw data from → **download-encode** provides FASTQ input for all pipelines

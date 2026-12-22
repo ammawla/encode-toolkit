@@ -129,16 +129,19 @@ supplementary metadata.
     "in situ Hi-C", "STARR-seq", "MPRA", "CRISPR screen", "eCLIP",
     "..."
   ],
-  "count": 74
+  "count": 80
 }
 ```
+
+Thirteen of the 80 titles are shown, picked from the list.
 
 **What this tells you:** The metadata tool returns canonical assay names that the search
 tools expect, preventing typos. This is especially useful where naming varies across the
 literature: ENCODE's Hi-C data is mostly `"intact Hi-C"` (366 experiments) and
 `"in situ Hi-C"` (129), and only 6 experiments carry the bare title `"Hi-C"`. CRISPR
 screens, MPRA and STARR-seq are ENCODE FunctionalCharacterizationExperiment objects rather
-than Experiments; the search tool looks them up under that type.
+than Experiments (12 titles, with their controls); `encode_search_experiments` and
+`encode_get_facets` look them up under that type.
 
 **You follow up:**
 > "Find CUT&RUN experiments on pancreas."
@@ -201,9 +204,9 @@ Key considerations:
   (ENCFF635JIA is "bed narrowPeak"). Merge nearby peaks, or call broad domains from the
   alignments yourself, when you need domains.
 - **File selection.** Filter for preferred default files. Histone ChIP-seq has no
-  IDR thresholded peaks (those are for TF ChIP-seq, ATAC-seq and DNase-seq): its peak
-  files are "replicated peaks", or "pseudoreplicated peaks" for a single-replicate
-  experiment like this one (ENCFF635JIA).
+  IDR thresholded peaks (those are for TF ChIP-seq and ATAC-seq only): its peak
+  files are "replicated peaks" or "pseudoreplicated peaks"; this single-replicate
+  experiment has pseudoreplicated peaks (ENCFF635JIA).
 
 ## Skills Demonstrated
 

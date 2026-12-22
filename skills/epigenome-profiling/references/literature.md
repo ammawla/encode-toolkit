@@ -140,8 +140,8 @@ structures. These papers defined the vocabulary of epigenomic marks that profili
 
 ### Creyghton et al. 2010 — H3K27ac distinguishes active from poised enhancers
 
-- **Citation:** Creyghton MP, Cheng AW, Welstead GG, et al. Histone H3K27ac distinguishes
-  active enhancers from poised enhancers and predicts developmental state. *PNAS*, 107(50),
+- **Citation:** Creyghton MP, Cheng AW, Welstead GG, et al. Histone H3K27ac separates
+  active from poised enhancers and predicts developmental state. *PNAS*, 107(50),
   21931-21936, 2010.
 - **DOI:** [10.1073/pnas.1016071107](https://doi.org/10.1073/pnas.1016071107)
 - **PMID:** 21106759 | **PMC:** PMC3003124

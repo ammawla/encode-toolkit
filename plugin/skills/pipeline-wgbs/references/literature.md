@@ -11,11 +11,11 @@
 
 ### Lister et al. 2009 — Human DNA methylomes at base resolution
 
-- **Citation:** Lister R, Pelizzola M, Dowen RH, Hawkins RD, Hon G, Tonti-Filippini J, Nott JR, Lee L, Ye Z, Ngo QM, Edsall L, Antosiewicz-Bourget J, Stewart R, Ruotti V, Millar AH, Thomson JA, Ren B, Ecker JR. Human DNA methylomes at base resolution show widespread epigenomic differences. Nature, 462(7271):315-322, 2009.
+- **Citation:** Lister R, Pelizzola M, Dowen RH, Hawkins RD, Hon G, Tonti-Filippini J, Nery JR, Lee L, Ye Z, Ngo QM, Edsall L, Antosiewicz-Bourget J, Stewart R, Ruotti V, Millar AH, Thomson JA, Ren B, Ecker JR. Human DNA methylomes at base resolution show widespread epigenomic differences. Nature, 462(7271):315-322, 2009.
 - **DOI:** [10.1038/nature08514](https://doi.org/10.1038/nature08514)
 - **PMID:** 19829295 | **PMC:** PMC2857523
 - **Citations:** ~5,000
-- **Key findings:** First base-resolution whole-genome DNA methylation maps for human (H1 ESCs and IMR90 fibroblasts). Demonstrated that ~25% of all methylated cytosines in embryonic stem cells are in non-CpG context (CHG, CHH), a phenomenon largely absent in differentiated cells. Identified widespread methylation differences between cell types, including large partially methylated domains (PMDs) covering ~40% of the genome in fibroblasts that correlate with gene repression and late-replicating chromatin. Established WGBS as the gold standard for comprehensive methylation profiling at single-nucleotide resolution, requiring ~30x genome coverage for reliable quantification.
+- **Key findings:** First base-resolution whole-genome DNA methylation maps for human (H1 ESCs and IMR90 fibroblasts). Demonstrated that ~25% of all methylated cytosines in embryonic stem cells are in non-CpG context (CHG, CHH), a phenomenon largely absent in differentiated cells. Identified widespread methylation differences between cell types, including large partially methylated domains (PMDs) covering ~40% of the genome in fibroblasts that correlate with gene repression and late-replicating chromatin. Established WGBS as the reference method for comprehensive methylation profiling at single-nucleotide resolution.
 
 ---
 
@@ -25,7 +25,7 @@
 - **DOI:** [10.1038/nature14465](https://doi.org/10.1038/nature14465)
 - **PMID:** 26030523 | **PMC:** PMC4499021
 - **Citations:** ~1,500
-- **Key findings:** Generated WGBS methylomes for 18 human tissues as part of the Roadmap Epigenomics Project. Identified tissue-specific differentially methylated regions (DMRs) and described three classes of genomic methylation: highly methylated regions (HMRs, >80%), partially methylated domains (PMDs, 50-80%), and unmethylated regions (UMRs, <20%). PMDs are associated with late-replicating heterochromatin and expand during aging and in cancer. UMRs at CpG islands mark active promoters, while tissue-specific UMRs often mark active enhancers. Established the analytical framework for WGBS data interpretation that the downstream methylation-aggregation skill uses; this pipeline stops at per-CpG calls.
+- **Key findings:** Generated high-coverage WGBS methylomes for 18 human tissue types from four individuals as part of the Roadmap Epigenomics Project, integrated with matched transcriptomes and each individual's phased genome. Identified widespread tissue-specific differential CG methylation, partially methylated domains, allele-specific methylation and transcription, and non-CG methylation (mCH) in almost all human tissues; mCH correlated with tissue-specific functions and was used to predict genes that escape X-chromosome inactivation. Established the analytical framework for WGBS data interpretation that the downstream methylation-aggregation skill uses; this pipeline stops at per-CpG calls.
 
 ---
 
@@ -35,7 +35,7 @@
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500
-- **Key findings:** ENCODE Phase 3 paper establishing DNA methylation as a core epigenomic layer alongside histone modifications and chromatin accessibility. WGBS data is used to identify methylation valleys (large UMRs) at key developmental genes and to classify candidate cis-Regulatory Elements (cCREs) by their methylation status. Established the ENCODE WGBS pipeline standards: bisulfite conversion rate ≥98%, minimum 30x CpG coverage for reliable DMR calling, and GRCh38/mm10 as reference assemblies.
+- **Key findings:** ENCODE phase III summary: 5,992 new experimental datasets covering RNA transcription, chromatin structure and modification, DNA methylation, chromatin looping and protein occupancy, and a registry of 926,535 human and 339,815 mouse candidate cis-Regulatory Elements (cCREs). ENCODE's WGBS standards are not set in this paper but on the portal (https://www.encodeproject.org/data-standards/wgbs/): two or more biological replicates, 30x coverage per replicate, a C-to-T conversion rate of at least 98%, and a replicate Pearson correlation of at least 0.8 for CpGs with at least 10x coverage, with alignment to GRCh38 or mm10.
 
 ---
 
@@ -48,13 +48,12 @@
 
 ---
 
-### Foox et al. 2021 — Performance assessment of DNA sequencing platforms
+### Foox et al. 2021 — The SEQC2 epigenomics quality control (EpiQC) study
 
-- **Citation:** Foox J, Nordlund J, Lalonde E, Lim S, Deschamps-Francoeur G, Trognitz F, Holmes M, Close MC, et al. Performance assessment of DNA sequencing platforms in the ABRF Next-Generation Sequencing Study. Nature Biotechnology, 39(9):1129-1140, 2021.
-- **DOI:** [10.1038/s41587-021-01049-5](https://doi.org/10.1038/s41587-021-01049-5)
-- **PMID:** 34504351 | **PMC:** PMC8985210
-- **Citations:** ~200
-- **Key findings:** Multi-site benchmarking of sequencing platforms for WGBS applications. Demonstrated that bisulfite conversion rate is the most critical QC parameter, with rates below 99% introducing thousands of false-positive methylation calls across the genome. Platform-specific biases in GC-rich regions affect CpG island coverage. Supports the ENCODE requirement for ≥98% conversion rate and provides the evidence base for this pipeline's QC thresholds.
+- **Citation:** Foox J, Nordlund J, Lalancette C, Gong T, Lacey M, Lent S, Langhorst BW, Ponnaluri VKC, et al. The SEQC2 epigenomics quality control (EpiQC) study. Genome Biology, 22(1):332, 2021.
+- **DOI:** [10.1186/s13059-021-02529-2](https://doi.org/10.1186/s13059-021-02529-2)
+- **PMID:** 34872606 | **PMC:** PMC8650396
+- **Key findings:** Multi-site benchmark from the FDA's Epigenomics Quality Control Group. Seven human reference cell lines were profiled in replicate with three WGBS library protocols (TruSeq DNA Methylation, Accel-NGS MethylSeq, SPLAT), oxidative bisulfite sequencing, enzymatic methyl-seq (EM-seq), targeted capture, nanopore sequencing and EPIC arrays, and analysed with several aligners including Bismark and bwa-meth. Assays agreed well overall but differed in read-mapping efficiency, CpG capture and coverage. Useful as a reference for choosing a protocol and aligner; this pipeline's QC bands are not taken from it.
 
 ---
 
@@ -77,7 +76,7 @@
 - **Citation:** Pedersen BS, Eyring K, De S, Yang IV, Schwartz DA. Fast and accurate alignment of long bisulfite-seq reads. arXiv:1401.1129, 2014.
 - **DOI:** [10.48550/arXiv.1401.1129](https://doi.org/10.48550/arXiv.1401.1129)
 - **Citations:** ~200
-- **Key findings:** Introduced bwa-meth, an alternative bisulfite-aware aligner that wraps BWA-MEM for bisulfite-converted reads. Rather than creating four converted reference copies (like Bismark), bwa-meth converts only the C-to-T strand and the G-to-A strand, achieving faster alignment while maintaining accuracy. Particularly advantageous for longer reads (>100 bp) where BWA-MEM's local alignment outperforms Bowtie2's end-to-end mode. Not an option of this pipeline and not in its container image: references/02-bismark-alignment.md gives the commands for running it by hand as an alternative to Bismark.
+- **Key findings:** Introduced bwa-meth, an alternative bisulfite-aware aligner that wraps BWA-MEM for bisulfite-converted reads. Like Bismark it aligns in-silico converted reads to C-to-T and G-to-A converted copies of the reference, but with BWA-MEM, a general-purpose mapper that supports insertions, deletions and clipped alignments. Particularly advantageous for longer reads (>100 bp) where BWA-MEM's local alignment outperforms Bowtie2's end-to-end mode. Not an option of this pipeline and not in its container image: references/02-bismark-alignment.md gives the commands for running it by hand as an alternative to Bismark.
 
 ---
 
@@ -161,6 +160,6 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 
 - **Citation:** Peters TJ, Buckley MJ, Statham AL, Pidsley R, Samaras K, Lord RV, Clark SJ, Molloy PL. De novo identification of differentially methylated regions in the human genome. Epigenetics & Chromatin, 8:6, 2015.
 - **DOI:** [10.1186/1756-8935-8-6](https://doi.org/10.1186/1756-8935-8-6)
-- **PMID:** 25972926 | **PMC:** PMC4429357
+- **PMID:** 25972926 | **PMC:** PMC4429355
 - **Citations:** ~900
-- **Key findings:** Introduced DMRcate, a method for de novo identification of differentially methylated regions using kernel smoothing and bump-hunting. Works with both array (450K/EPIC) and WGBS data, providing a unified framework for DMR detection. Relevant for downstream analysis of bedMethyl output from this pipeline, particularly when comparing methylation across conditions or tissues.
+- **Key findings:** Introduced DMRcate, which identifies and ranks differentially methylated regions by Gaussian-kernel smoothing of the differential methylation signal from replicated Illumina 450K array measurements, with significance assigned against a null model. It outperformed Bumphunter and Probe Lasso on simulated and real data. Its array-derived DMRs were validated against DMRs from whole-genome bisulfite sequencing of the same DNA samples. Relevant as a downstream DMR method; this pipeline stops at per-CpG calls.

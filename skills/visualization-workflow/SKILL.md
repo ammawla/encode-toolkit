@@ -37,7 +37,7 @@ deepTools (Ramirez et al. 2014, 2016) is the standard toolkit for visualizing Ch
 **reference-point mode** -- centers the signal on a single anchor point (e.g., TSS, peak summit):
 
 ```bash
-# Signal centered on peak summits, +/- 3kb
+# Signal centered on peak centers, +/- 3kb
 computeMatrix reference-point \
     -S H3K27ac_fc.bigWig H3K4me3_fc.bigWig ATAC_fc.bigWig \
     -R peaks.bed \

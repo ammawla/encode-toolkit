@@ -56,18 +56,18 @@ the same commands against `results/filtered/nfr/sample.nfr.bam`.
 ## MultiQC Aggregated Report (workflow)
 
 ```bash
-multiqc . -o . -f
+multiqc --title "ENCODE Toolkit ATAC-seq pipeline" --filename multiqc_report -o . -f .
 ```
 
-Published as `qc/multiqc/multiqc_report.html` with `qc/multiqc/multiqc_data/`. The workflow
+Published as `qc/multiqc/multiqc_report.html` with `qc/multiqc/multiqc_report_data/`. The workflow
 feeds it exactly these inputs:
 
 - FastQC reports for raw reads
 - FastQC reports for trimmed reads (from `trim_galore --fastqc`)
 - Trim Galore trimming reports
 - The Bowtie2 alignment log
-- `qc/<sample>.idxstats.txt`, read by MultiQC's samtools module, which reports the
-  mitochondrial fraction from it
+- `qc/<sample>.idxstats.txt`, read by MultiQC's samtools module, which plots mapped reads
+  per contig (its normalised view shows the chrM share)
 - Picard MarkDuplicates metrics
 - `samtools flagstat` from the blacklist-filtered BAM
 - `qc/<sample>.frip_mqc.tsv` from the FRiP step, shown as "Fraction of reads in peaks"
@@ -149,4 +149,7 @@ mkarv my_ataqv_report/ sample.ataqv.json
 ```
 
 ataqv reports TSS enrichment, fragment length distribution, peak metrics,
-mitochondrial fraction, and duplicate rate in a single interactive report.
+mitochondrial fraction, and duplicate rate in a single interactive report. On
+`filtered/<sample>.final.bam` the mitochondrial and duplicate figures are near zero, because
+those reads were already removed; take them from `qc/<sample>.idxstats.txt` and the Picard
+`dup_metrics.txt` instead.

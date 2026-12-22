@@ -112,9 +112,11 @@ samtools view -b combined.bam $(cut -f1 ecoli_K12.fa.fai) > spikein.bam
 ## Spike-in Read Counts
 
 ```bash
-# Count spike-in reads
+# Count spike-in reads; the genome count comes from the filtered BAM, so run
+# this after the filtering in 03-filtering-spikein.md (as in the QC table in
+# SKILL.md and in 05-qc-metrics.md)
 spikein_count=$(samtools view -c -F 1804 -f 2 sample_spikein.bam)
-genome_count=$(samtools view -c -F 1804 -f 2 sample_sorted.bam)
+genome_count=$(samtools view -c -F 1804 -f 2 sample_final.bam)  # filtered BAM from 03-filtering-spikein.md (the workflow publishes it as alignment/<sample>.filtered.bam)
 echo "Spike-in reads: ${spikein_count}"
 echo "Genome reads: ${genome_count}"
 echo "Spike-in fraction: $(echo "scale=4; $spikein_count / ($spikein_count + $genome_count)" | bc)"

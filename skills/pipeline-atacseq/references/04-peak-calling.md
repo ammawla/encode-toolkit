@@ -114,7 +114,7 @@ Consequently:
 ## Notes
 
 - ATAC-seq FRiP is typically much higher than ChIP-seq (0.3-0.6 vs 0.01-0.1)
-  because open chromatin is a large fraction of the genome. The workflow computes it after
+  because Tn5 inserts preferentially into accessible chromatin, so a large share of fragments fall in peaks. The workflow computes it after
   peak calling, counting the peaks called here against the blacklist-filtered all-fragment
   BAM; see `references/05-qc-metrics.md`.
 - The workflow always calls peaks on NFR fragments for accessibility analysis.

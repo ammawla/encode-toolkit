@@ -4,17 +4,17 @@
 
 ## What This Skill Does
 
-Runs the ENCODE ATAC-seq pipeline end-to-end: Bowtie2 alignment, Tn5 transposase offset correction (+4/-5 bp), mitochondrial read removal, nucleosome-free fragment selection, MACS2 peak calling without input control, an IDR comparison for every pair of replicates, and FRiP calculation. Delivered as a Nextflow DSL2 pipeline with Docker containers and cloud deployment profiles. TSS enrichment is a manual post-processing step -- the workflow does not compute it.
+Runs the ENCODE Toolkit ATAC-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, end-to-end: Bowtie2 alignment, Tn5 transposase offset correction (+4/-5 bp), mitochondrial read removal, nucleosome-free fragment selection, MACS2 peak calling without input control, an IDR comparison for every pair of replicates, and FRiP calculation. Delivered as a Nextflow DSL2 pipeline with Docker containers and cloud deployment profiles. TSS enrichment is a manual post-processing step -- the workflow does not compute it.
 
 ## When to Use This
 
-- You have raw ATAC-seq FASTQ files and need ENCODE-compliant peaks and signal tracks.
-- You want to compare your ATAC-seq data against ENCODE reference experiments on equal footing.
+- You have raw ATAC-seq FASTQ files and need peaks and signal tracks processed to ENCODE standards.
+- You want to compare your ATAC-seq data against ENCODE reference experiments (peak calling differs from ENCODE's: see Common Pitfalls).
 - You need publication-ready processing with full provenance (tool versions, parameters, QC metrics).
 
 ## Example Session
 
-> "Process paired-end ATAC-seq from human pancreatic islets through the ENCODE pipeline."
+> "Process paired-end ATAC-seq from human pancreatic islets through the ENCODE Toolkit ATAC-seq pipeline."
 
 ### Step 1: Run the Pipeline
 
@@ -120,7 +120,7 @@ ENCODE data, so log that one and describe the local inputs in the description:
 encode_log_derived_file(
     file_path="results/comparison/islet_idr_vs_ENCFF883WHT.overlap.tsv",
     source_accessions=["ENCFF883WHT"],
-    description="Overlap of IDR thresholded ATAC-seq peaks from local islet FASTQs (2 bio reps, Bowtie2 2.5.4 / MACS2 2.2.9.1 / IDR 2.0.4.2) with the ENCODE pancreas ATAC-seq IDR thresholded peaks (ENCSR765MXG)",
+    description="Overlap of IDR thresholded ATAC-seq peaks from the ENCODE Toolkit ATAC-seq pipeline, run on local islet FASTQs (2 bio reps, Bowtie2 2.5.4 / MACS2 2.2.9.1 / IDR 2.0.4.2) with the ENCODE pancreas ATAC-seq IDR thresholded peaks (ENCSR765MXG)",
     file_type="peak_overlap",
     tool_used="bedtools intersect (bedtools 2.31.0)",
     parameters="bedtools intersect -u -a islet_rep1_vs_islet_rep2.idr_peaks.txt -b ENCFF883WHT.bed.gz")
@@ -130,7 +130,7 @@ encode_log_derived_file(
 
 - **Using BWA instead of Bowtie2.** Bowtie2 handles short NFR fragments (<150 bp) better than BWA-MEM. The pipeline uses `--very-sensitive` mode by default.
 - **Skipping Tn5 shift.** Peak calling is minimally affected, but motif enrichment and footprinting analyses will be degraded. Always apply the shift.
-- **Calling peaks on all fragments.** Size-select NFR (<150 bp) first. Full-fragment peak calling mixes open chromatin signal with nucleosome positions.
+- **Peak calling on NFR fragments only.** The workflow calls peaks on nucleosome-free fragments (<150 bp); ENCODE's own ATAC-seq pipeline calls peaks on all fragments, so expect some differences from ENCODE peak sets. Calling on `filtered/<sample>.final.bam` is a reasonable manual variant (see `references/04-peak-calling.md`).
 - **No input control needed.** Unlike ChIP-seq, ATAC-seq uses MACS2's local background model. Do not provide an input BAM.
 
 ## Related Skills

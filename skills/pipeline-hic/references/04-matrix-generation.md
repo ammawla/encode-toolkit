@@ -57,7 +57,11 @@ java -Xmx54g -XX:OnOutOfMemoryError='kill -9 %p' -jar juicer_tools.jar pre \
 | VC | Vanilla Coverage | Simple, transparent |
 | VC_SQRT | Square root VC | Reduces extreme values |
 
-ENCODE standard: KR normalization for primary analysis.
+This workflow builds KR, VC and VC_SQRT and runs HiCCUPS on KR. ENCODE's own
+Hi-C pipeline (`ENCODE-DCC/hic-pipeline`) uses SCALE normalization for its
+intact Hi-C loop calls (HiCCUPS2 and the localizer), DELTA and eigenvectors,
+and calls in situ Hi-C loops with HiCCUPS at juicer_tools' default
+normalization. This workflow does not build SCALE.
 
 ## Cooler: Generate .mcool File
 

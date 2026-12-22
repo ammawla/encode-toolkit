@@ -751,7 +751,7 @@ yielding 30,318 peaks (99.5% of filtered set) for downstream analysis.
 
 6. **Missing blacklist filtering mention**: Peaks or signal tracks without blacklist filtering contain artifact regions. Always report: "ENCODE Blacklist v2 regions (Amemiya et al. 2019) were excluded."
 
-7. **Not reporting how replicate peaks were combined**: ENCODE TF ChIP-seq uses IDR; report "IDR threshold of 0.05" or whichever threshold was used. ENCODE Histone ChIP-seq has no IDR step: its peak sets are replicated peaks (overlap of two replicates) or pseudoreplicated peaks (single-replicate experiments). State which one you used.
+7. **Not reporting how replicate peaks were combined**: ENCODE TF ChIP-seq uses IDR; report "IDR threshold of 0.05" or whichever threshold was used. ENCODE Histone ChIP-seq has no IDR step: its peak sets are replicated peaks (overlap of two replicates) or pseudoreplicated peaks (overlap of pseudoreplicates; ENCODE can mark these as the preferred default even for replicated experiments). State which one you used.
 
 8. **Omitting spike-in normalization details for CUT&RUN**: CUT&RUN relies on spike-in normalization. Report the spike-in organism, calibration method, and scaling factor.
 

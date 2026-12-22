@@ -239,7 +239,7 @@ encode_track_experiment(accession="ENCSR137ZID", notes="H3K27ac pancreas, F/41y,
 encode_track_experiment(accession="ENCSR432DPY", notes="H3K27ac body of pancreas, F/51y, Bernstein lab")
 ```
 
-Each call returns its own tracking record; the first one (13 `software` entries shortened to two):
+Each call returns its own tracking record; the first one (its 9 `software` entries shortened to two):
 
 ```json
 {
@@ -258,7 +258,8 @@ Each call returns its own tracking record; the first one (13 `software` entries 
       "title": "ENCODE4 v1.5.0 GRCh38",
       "version": "1.5.0",
       "software": [
-        { "name": "BWA", "version": "0.7.17" },
+        "...",
+        { "name": "Bowtie 2", "version": "2.3.4.3" },
         { "name": "Samtools", "version": "1.9" },
         "..."
       ],
@@ -456,7 +457,8 @@ from the same five donors as the H3K27ac data (ENCSR852BLA, ENCSR113COJ, ENCSR25
 ENCSR774PGN and ENCSR585KBH share donors with ENCSR029SIG, ENCSR868ZOR, ENCSR245GEV, ENCSR137ZID
 and ENCSR432DPY), so insulator sites and enhancers can be compared within each person.
 
-TF ChIP-seq has "IDR thresholded peaks"; one preferred file per experiment:
+TF ChIP-seq has "IDR thresholded peaks". I take the preferred file of each experiment's newest
+analysis (ENCSR585KBH also has a preferred file from an older ENCODE3 analysis):
 
 ```
 encode_download_files(
@@ -802,11 +804,12 @@ ENCODE Toolkit
   |     +-- Meta-Analysis (2): scRNA-seq, multi-omics integration
   |
   +-- Cross-MCP Integration
-  |     PubMed, bioRxiv, ClinicalTrials.gov, Open Targets, Consensus
+  |     PubMed, bioRxiv, ClinicalTrials.gov, Open Targets
+  |     (Consensus optional, not counted among the 13)
   |
   +-- Provenance System
         Local SQLite tracking, experiment_log.json, numbered scripts,
-        auto-generated methods, MD5 checksums at every step
+        auto-generated methods, MD5-verified downloads
 ```
 
 ---
@@ -815,7 +818,7 @@ ENCODE Toolkit
 
 **Genomics researchers** who need ENCODE data without navigating the web portal. Search, filter, and download in natural language.
 
-**Bioinformaticians** running analysis pipelines who need reproducible, documented workflows with tool versions and parameters logged automatically.
+**Bioinformaticians** running analysis pipelines who need reproducible, documented workflows, with the tool and parameters of each derived file recorded in the provenance log.
 
 **Graduate students** learning epigenomics who benefit from 47 skills encoding expert knowledge about assay-specific QC, file selection, and analysis.
 

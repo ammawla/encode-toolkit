@@ -596,7 +596,7 @@ Expected output (files carry no `target` and an empty `biosample_summary`; group
 encode_track_experiment(accession="ENCSR000AKC", notes="GM12878 H3K27ac for ChromHMM integrative analysis")
 ```
 
-Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`; `publications` and `pipelines` shortened to one entry each, long strings cut):
+Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`; `publications` and `pipelines` shortened to one entry each, long strings cut; the pipeline shown is the released ENCODE4 analysis, the second of the five the tool lists, with its full `software` list):
 ```json
 {
   "tracking": {"accession": "ENCSR000AKC", "action": "tracked"},
@@ -607,7 +607,7 @@ Expected output (`notes` is stored, not echoed — read it back with `encode_lis
   ],
   "pipelines_found": 5,
   "pipelines": [
-    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [], "status": "released"}
+    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [{"name": "MACS", "version": "2.2.4"}, {"name": "BEDTools", "version": "2.29.0"}, {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"}, {"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "Samtools", "version": "1.9"}, {"name": "Sambamba", "version": "0.6.6"}, {"name": "Picard", "version": "2.20.7"}, {"name": "cutadapt", "version": "2.5"}, {"name": "bedToBigBed", "version": "377"}, {"name": "overlap_peaks.py", "version": "ATAC v1.3.0"}], "status": "released"}
   ]
 }
 ```

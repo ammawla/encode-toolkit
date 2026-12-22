@@ -4,7 +4,7 @@
 
 ## What This Skill Does
 
-Queries JASPAR for transcription factor binding motifs -- position frequency matrices (PFMs, as counts; position weight matrices are computed from them), sequence logos, and profile metadata -- then guides motif scanning against ENCODE peaks. JASPAR provides 900+ curated vertebrate TF profiles through a public REST API at `jaspar.elixir.no/api/v1/`.
+Queries JASPAR for transcription factor binding motifs -- position frequency matrices (PFMs, as counts; position weight matrices are computed from them), sequence logos, and profile metadata -- then guides motif scanning against ENCODE peaks. JASPAR provides about 1,000 curated vertebrate TF profiles through a public REST API at `jaspar.elixir.no/api/v1/`.
 
 ## When to Use This
 

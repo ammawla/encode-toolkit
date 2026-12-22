@@ -1,7 +1,7 @@
 # Stage 2: Alignment
 
 ## Tools
-- **Bowtie2 2.5.4** (image version): Primary aligner for ATAC-seq (Langmead & Salzberg 2012, ~30,000 citations)
+- **Bowtie2 2.5.4** (image version): Primary aligner for ATAC-seq (Langmead & Salzberg 2012, ~47,300 citations)
 - **Samtools 1.19** (image version): BAM conversion, sorting, indexing, and statistics
 
 ## Why Bowtie2 Instead of BWA

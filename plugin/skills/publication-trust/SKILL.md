@@ -133,7 +133,7 @@ search_articles(query="[FirstAuthor] [KeyTopic] AND (Comment[pt] OR Letter[pt] O
 
 ### 3c. Search Academic Databases
 
-Use Consensus to find contradicting evidence:
+If the Consensus MCP server is installed (an optional companion; this plugin does not include it), use it to find contradicting evidence:
 
 ```
 search(query="does [key claim from paper] replicate? contradiction evidence")
@@ -298,8 +298,8 @@ search_articles(query="Landt 2012 ChIP-seq quality guidelines ENCODE", max_resul
 
 Key findings:
 - Landt et al. 2012 (PMID: 22955991) — ENCODE ChIP-seq guidelines
-- FRiP >= 1% is indeed the ENCODE standard
-- **Verdict**: Claim is VALID. Source: Landt et al. 2012, Genome Research
+- FRiP >= 1% is the Landt et al. 2012 ENCODE/modENCODE guideline; current ENCODE standards set no FRiP threshold
+- **Verdict**: Claim is VALID as a 2012 guideline, not as a current ENCODE threshold. Source: Landt et al. 2012, Genome Research
 
 ### Step 4: Track verified experiments with literature provenance
 
@@ -323,8 +323,8 @@ Expected output (the `notes` you pass are stored, not echoed back; read them wit
 ### Step 5: Document verification results
 
 Record which claims were verified, sources found, and any caveats:
-- Verified: MACS2 for ChIP-seq, FRiP >= 1%, IDR < 0.05
-- Caveats: MACS2 not recommended for CUT&RUN (use SEACR instead). ENCODE applies IDR to TF ChIP-seq, ATAC-seq and DNase-seq peaks; histone ChIP-seq experiments such as ENCSR000AKA have "replicated peaks" (or "pseudoreplicated peaks"), not "IDR thresholded peaks"
+- Verified: MACS2 for ChIP-seq, FRiP >= 1% (as the Landt et al. 2012 guideline), IDR < 0.05
+- Caveats: MACS2 not recommended for CUT&RUN (use SEACR instead). ENCODE applies IDR to TF ChIP-seq and ATAC-seq peaks only; histone ChIP-seq experiments such as ENCSR000AKA have "replicated peaks" (or "pseudoreplicated peaks"), not "IDR thresholded peaks"
 - This verification log feeds into → **data-provenance** and → **scientific-writing**
 
 ### Integration with downstream skills
@@ -346,19 +346,19 @@ Expected output (fields abridged):
 {
   "accession": "ENCSR123ABC",
   "assay_title": "Histone ChIP-seq",
-  "target": "H3K27ac-human",
+  "target": "H3K27ac",
   "status": "released",
   "audit_error_count": 0,
   "audit_not_compliant_count": 0,
   "audit_warning_count": 1,
   "audit_internal_action_count": 0,
   "bio_replicate_count": 2,
-  "lab": "Bernstein, Broad",
+  "lab": "Bradley Bernstein, Broad",
   "date_released": "2020-03-15"
 }
 ```
 
-**Trust check**: `audit_error_count` 0, `bio_replicate_count` 2, released status — meets ENCODE standards.
+**Trust check**: `audit_error_count` 0, `audit_not_compliant_count` 0, `bio_replicate_count` 2, released status — it passes the checks these counts allow. The QC metric values behind ENCODE's standards are on the experiment's page at encodeproject.org.
 
 ### 2. Check citations for a tracked experiment
 

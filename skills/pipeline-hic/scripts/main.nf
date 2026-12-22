@@ -2,7 +2,7 @@
 nextflow.enable.dsl=2
 
 // ============================================================================
-// ENCODE Hi-C Pipeline — FASTQ to Contact Matrices and Loops
+// ENCODE Toolkit Hi-C pipeline — FASTQ to Contact Matrices and Loops
 // Tools: BWA-MEM, pairtools, Juicer, cooler, HiCCUPS
 // ============================================================================
 
@@ -315,7 +315,7 @@ process MULTIQC {
 
     script:
     """
-    multiqc --title "ENCODE Hi-C Pipeline" --filename multiqc_report --force .
+    multiqc --title "ENCODE Toolkit Hi-C pipeline" --filename multiqc_report --force .
     """
 }
 

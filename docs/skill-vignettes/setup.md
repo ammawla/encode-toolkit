@@ -39,11 +39,11 @@ The setup skill helps new users install the ENCODE Toolkit MCP server, verify th
     "CRISPR screen",
     "..."
   ],
-  "count": 74
+  "count": 80
 }
 ```
 
-**What this means:** The toolkit's filter list has 74 assay titles spanning chromatin profiling, transcription, DNA methylation, 3D genome structure, and functional screens. Note how specific the names are: there is no plain `"RNA-seq"` -- you filter on `"total RNA-seq"`, `"polyA plus RNA-seq"`, `"small RNA-seq"` and so on.
+**What this means:** The toolkit's filter list has 80 assay titles spanning chromatin profiling, transcription, DNA methylation, 3D genome structure, and functional screens. Note how specific the names are: there is no plain `"RNA-seq"` -- you filter on `"total RNA-seq"`, `"polyA plus RNA-seq"`, `"small RNA-seq"` and so on.
 
 ### Step 2: See What Pancreas Data Exists
 

@@ -1,7 +1,7 @@
 # Stage 2: Alignment
 
 ## Tools
-- **BWA-MEM 0.7.18** (image version): Primary aligner for ChIP-seq (Li & Durbin, 2009)
+- **BWA-MEM 0.7.18** (image version): Primary aligner for ChIP-seq (Li 2013, arXiv:1303.3997; BWA: Li & Durbin 2009)
 - **Samtools 1.19** (image version): BAM conversion, sorting, indexing, and statistics
 
 ## Reference Genome

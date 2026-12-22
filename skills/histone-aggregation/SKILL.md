@@ -25,7 +25,7 @@ This is a **detection/cataloging** question, not a differential one. Once a hist
 
 ### Literature Support
 - **ChIP-Atlas** (Oki et al. 2018, EMBO Reports, 597 citations): Integrated >70,000 public ChIP-seq datasets using union of all peak calls
-- **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Created unified chromatin state annotations by integrating all peaks across 1,128 ChIP-seq experiments
+- **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Integrated 1,128 histone ChIP-seq and 132 ATAC-seq assays across 72 mouse fetal tissue-stages into a unified set of chromatin state annotations
 - **ENCODE Blacklist** (Amemiya et al. 2019, Scientific Reports, 1,372 citations): Defined the comprehensive set of problematic genomic regions to filter from all functional genomics analyses. Essential quality step. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
 - **Per-sample signalValue filter** (heuristic): keep the top 75% of peaks by signalValue (i.e. drop the bottom quartile) as a per-sample noise filter. The source previously cited for it, "Perna et al. 2024, BMC Genomics", is not in PubMed or Crossref, so treat the cut-off as unverified (see `references/literature.md`)
 - **ChIP-R** (Newell et al. 2021, Genomics): Rank-product method for combining peaks from multiple replicates without BAMs, works directly on narrowPeak files

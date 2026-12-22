@@ -948,3 +948,54 @@ class TestClearIsNotUndoneByTheEnvironment:
             cm.store_credentials("NEW", "KEY")
 
             assert cm.get_credentials() == ("NEW", "KEY")
+
+
+class TestClearReportsAKeyringItCannotCheck:
+    def _manager(self, tmp_path):
+        cm = CredentialManager()
+        cm._keyring_available = True
+        cm._fallback_file = tmp_path / "credentials.enc"
+        return cm
+
+    @staticmethod
+    def _keyring_whose_check_fails():
+        mock_keyring = MagicMock()
+        mock_keyring.get_password.side_effect = RuntimeError("keyring locked")
+        real_import = __import__
+
+        def custom_import(name, *args, **kwargs):
+            if name == "keyring":
+                return mock_keyring
+            return real_import(name, *args, **kwargs)
+
+        return mock_keyring, patch("builtins.__import__", side_effect=custom_import)
+
+    def test_a_keyring_that_cannot_be_checked_after_deleting_counts_as_not_cleared(self, tmp_path):
+        cm = self._manager(tmp_path)
+        mock_keyring, importer = self._keyring_whose_check_fails()
+
+        with importer:
+            assert cm.clear_credentials() is False
+
+        assert mock_keyring.delete_password.call_count == 2
+
+    async def test_the_clear_tool_reports_success_false(self, tmp_path):
+        import asyncio
+        import json
+        from unittest.mock import AsyncMock
+
+        cm = self._manager(tmp_path)
+        _, importer = self._keyring_whose_check_fails()
+
+        with (
+            importer,
+            patch("encode_connector.server.main._credential_manager", cm),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            data = json.loads(await encode_manage_credentials(action="clear"))
+
+        assert data["success"] is False

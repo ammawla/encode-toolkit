@@ -23,7 +23,7 @@
 
 - **Citation:** John S, Sabo PJ, Thurman RE, Sung MH, Biddie SC, Johnson TA, Hager GL, Stamatoyannopoulos JA. Chromatin accessibility pre-determines glucocorticoid receptor binding patterns. Nature Genetics, 43(3):264-268, 2011.
 - **DOI:** [10.1038/ng.759](https://doi.org/10.1038/ng.759)
-- **PMID:** 21258342 | **PMC:** PMC3049959
+- **PMID:** 21258342 | **PMC:** PMC6386452
 - **Citations:** ~600
 - **Key findings:** Introduced the Hotspot algorithm (predecessor to Hotspot2) for identifying statistically significant regions of chromatin accessibility from DNase-seq data. The algorithm uses a local background model that accounts for mappability variation across the genome — critical because DNase I cuts accessible chromatin regardless of whether fragments map uniquely. Hotspot2 (the current version used in ENCODE) extends this with improved FDR control and peak refinement. Unlike MACS2 (designed for ChIP-seq), Hotspot2 is specifically calibrated for the diffuse signal pattern of DNase-seq data and is the ENCODE standard for DNase-seq peak calling.
 
@@ -45,16 +45,17 @@
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,500
-- **Key findings:** ENCODE Phase 3 paper establishing DNase-seq as a primary accessibility assay alongside ATAC-seq for identifying candidate cis-Regulatory Elements (cCREs). DNase-seq DHSs are a core input for the cCRE classification system, with DHS signal strength and overlap with histone marks determining element type (promoter-like, enhancer-like, CTCF-only, K4m3). Established uniform processing standards: BWA-MEM alignment, Hotspot2 peak calling, SPOT score as the primary QC metric (>0.4 for acceptable quality), and GRCh38/mm10 as reference assemblies.
+- **Key findings:** ENCODE Phase 3 paper establishing DNase-seq as a primary accessibility assay alongside ATAC-seq for identifying candidate cis-Regulatory Elements (cCREs). DNase-seq DHSs are a core input for the cCRE classification system, with DHS signal strength and overlap with histone marks determining element type (promoter-like, enhancer-like, CTCF-only, K4m3). Established uniform processing standards: BWA alignment, Hotspot2 peak calling, SPOT score as the primary QC metric (0.4 or higher for high quality; 0.25 minimum for rare primary tissues), and GRCh38/mm10 as reference assemblies.
 
 ---
 
 ### Hitz et al. 2023 — The ENCODE Uniform Analysis Pipelines
 
-- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. Research Square (preprint), 2023.
-- **DOI:** [10.21203/rs.3.rs-311127/v1](https://doi.org/10.21203/rs.3.rs-311127/v1)
+- **Citation:** Hitz BC, Lee JW, Jolanki O, et al. The ENCODE Uniform Analysis Pipelines. bioRxiv 2023.04.04.535623 (preprint), 2023.
+- **DOI:** [10.1101/2023.04.04.535623](https://doi.org/10.1101/2023.04.04.535623)
+- **PMID:** 37066421 | **PMC:** PMC10104020
 - **Citations:** ~84
-- **Key findings:** Documents the official ENCODE DNase-seq pipeline specification: BWA-MEM alignment, Picard MarkDuplicates, Hotspot2 for DHS calling with FDR control, and SPOT score computation. Specifies that DNase-seq uses Hotspot2 (not MACS2) because Hotspot2's mappability-aware background model is critical for the DNase-seq signal profile. Pipeline infrastructure uses Docker containers and WDL for reproducible execution.
+- **Key findings:** Documents the official ENCODE DNase-seq pipeline specification: BWA alignment, Picard MarkDuplicates, Hotspot2 for DHS calling with FDR control, and SPOT score computation. Specifies that DNase-seq uses Hotspot2 (not MACS2) because Hotspot2's mappability-aware background model is critical for the DNase-seq signal profile. Pipeline infrastructure uses Docker containers and WDL for reproducible execution.
 
 ---
 
@@ -76,7 +77,7 @@
 
 - **Citation:** Neph S, Vierstra J, Stergachis AB, Reynolds AP, Haugen E, Vernot B, Thurman RE, John S, Sandstrom R, Johnson AK, Maurano MT, Humbert R, Rynes E, Wang H, Vong S, Lee K, Bates D, Diegel M, Roach V, Dunn D, Neri J, Schafer A, Hansen RS, Kutyavin T, Giste E, Weaver M, Canfield T, Sabo P, Zhang M, Balasundaram G, Byron R, MacCoss MJ, Akey JM, Bender MA, Groudine M, Kaul R, Stamatoyannopoulos JA. An expansive human regulatory lexicon encoded in transcription factor footprints. Nature, 489(7414):83-90, 2012.
 - **DOI:** [10.1038/nature11212](https://doi.org/10.1038/nature11212)
-- **PMID:** 22955618 | **PMC:** PMC3736026
+- **PMID:** 22955618 | **PMC:** PMC3736582
 - **Citations:** ~1,200
 - **Key findings:** First genome-wide census of TF footprints from DNase-seq data across 41 diverse human cell types. Identified ~8.4 million distinct TF occupancy events involving 475 sequence motifs. Demonstrated that digital genomic footprinting from deep DNase-seq can detect individual TF binding events with nucleotide precision. Revealed regulatory motif co-occurrence patterns and cell-type-specific regulatory lexicons. Established the computational methodology for DNase-seq footprinting that forms the basis for this pipeline's footprinting analysis.
 
@@ -105,7 +106,7 @@ See pipeline-chipseq/references/literature.md for detailed descriptions of share
 ### Broad Institute — Picard MarkDuplicates
 
 - **URL:** [https://broadinstitute.github.io/picard/](https://broadinstitute.github.io/picard/)
-- **DNase-seq role:** PCR duplicate marking and library complexity estimation. NRF, PBC1, PBC2 metrics computed from Picard output. DNase-seq libraries can have moderate duplication rates due to the enzymatic digestion step.
+- **DNase-seq role:** PCR duplicate marking and the duplication rate (`alignment/<sample>.dup_metrics.txt`). NRF, PBC1 and PBC2 are not computed by the workflow; `03-filtering.md` derives them from the BAM. DNase-seq libraries can have moderate duplication rates due to the enzymatic digestion step.
 
 ---
 

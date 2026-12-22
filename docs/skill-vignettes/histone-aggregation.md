@@ -32,7 +32,7 @@ Each search result carries its audit counts. ENCSR492PXH (Costello) has `audit_e
 
 ### Step 3: Choose One Peak File per Experiment
 
-ENCODE does not run IDR on histone ChIP-seq, so there are no IDR thresholded peaks to download. The peak files are `replicated peaks` for experiments with 2+ biological replicates and `pseudoreplicated peaks` for single-replicate experiments, all `bed narrowPeak`:
+ENCODE does not run IDR on histone ChIP-seq, so there are no IDR thresholded peaks to download. The peak files are `replicated peaks` (experiments with 2+ biological replicates) and `pseudoreplicated peaks` (the only set for single-replicate experiments; a replicated experiment has one too, and it can be the preferred default), all `bed narrowPeak`:
 
 ```
 encode_list_files(
@@ -53,7 +53,7 @@ encode_list_files(
 }
 ```
 
-The two files come from two runs of the ENCODE pipeline. Keep one per experiment -- here the newer ENCFF412SNU, which belongs to the experiment's default analysis -- so that one experiment cannot count twice. The same call gives ENCFF906FPM for ENCSR029SIG, and `output_type="pseudoreplicated peaks"` gives the files of the nine single-replicate experiments.
+The two files come from two runs of the ENCODE pipeline. Keep one per experiment -- here the newer ENCFF412SNU, which belongs to the experiment's default analysis (that analysis flags its pseudoreplicated peaks, ENCFF731GWD, as the preferred default, so its replicated peaks show `preferred_default: false`) -- so that one experiment cannot count twice. The same call gives ENCFF906FPM for ENCSR029SIG, and `output_type="pseudoreplicated peaks"` gives the files of the nine single-replicate experiments.
 
 ### Step 4: Download the Peak Files
 
@@ -158,7 +158,7 @@ encode_log_derived_file(
 - **accessibility-aggregation** -- Same union approach for ATAC-seq and DNase-seq open chromatin regions.
 - **peak-annotation** -- Annotate the union peak set with nearest genes and genomic features.
 - **regulatory-elements** -- Combine union peaks from multiple marks to identify enhancers and promoters.
-- **pipeline-chipseq** -- Process raw FASTQ data through the ENCODE ChIP-seq pipeline before aggregation.
+- **pipeline-chipseq** -- Process raw FASTQ data through the ENCODE Toolkit ChIP-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, before aggregation.
 
 ---
 

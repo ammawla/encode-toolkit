@@ -79,7 +79,7 @@ For union-based aggregation of ENCODE WGBS data:
 | Fully methylated | H3K36me3 (gene body), or no marks (intergenic) |
 
 ## References
-- Schultz et al. 2015 — Roadmap Epigenomics methylation landscape (Nature, ~1,500 cit)
+- Schultz et al. 2015 — Roadmap Epigenomics methylation landscape (Nature, ~700 cit)
 - Stadler et al. 2011 — LMRs at distal regulatory elements (Nature, ~1,200 cit)
 - Lister et al. 2009 — First whole-genome methylome, PMD discovery (Nature, ~5,000 cit)
 - Burger et al. 2013 — MethylSeekR UMR/LMR/PMD segmentation (Nucleic Acids Research)

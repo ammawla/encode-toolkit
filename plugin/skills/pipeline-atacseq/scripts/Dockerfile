@@ -1,9 +1,10 @@
-# ENCODE ATAC-seq Pipeline Docker Image
+# ENCODE Toolkit ATAC-seq pipeline Docker image
 # Bowtie2 2.5.4, samtools 1.19, Picard 3.1.1, bedtools 2.31.0, MACS2 2.2.9.1, IDR 2.0.4.2, deepTools 3.5.5
 
 # Several tools below are distributed only as linux/x86_64 binaries, so the image is
 # pinned to that platform (it runs under emulation on arm64 hosts).
 FROM --platform=linux/amd64 ubuntu:22.04
+LABEL description="ENCODE Toolkit ATAC-seq pipeline: Bowtie2 + MACS2 + IDR + deepTools"
 
 ENV DEBIAN_FRONTEND=noninteractive
 # perl is listed explicitly: FastQC and Trim Galore are Perl programs

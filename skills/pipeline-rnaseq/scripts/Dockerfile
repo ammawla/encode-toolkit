@@ -1,9 +1,10 @@
-# ENCODE RNA-seq Pipeline Docker Image
+# ENCODE Toolkit RNA-seq pipeline Docker Image
 # STAR 2.7.11b, RSEM 1.3.3, kallisto 0.50.1, RSeQC 5.0.3, samtools 1.19
 
 # Several tools below are distributed only as linux/x86_64 binaries, so the image is
 # pinned to that platform (it runs under emulation on arm64 hosts).
 FROM --platform=linux/amd64 ubuntu:22.04
+LABEL description="ENCODE Toolkit RNA-seq pipeline: STAR + RSEM + kallisto + RSeQC"
 
 ENV DEBIAN_FRONTEND=noninteractive
 # perl is listed explicitly: FastQC, Trim Galore and the RSEM wrappers are Perl programs

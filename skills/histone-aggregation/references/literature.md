@@ -13,7 +13,7 @@
 
 - **Citation:** Oki S, Ohta T, Shioi G, Hatanaka H, Ogasawara O, Okuda Y, Kawaji H, Nakaki R, Sese J, Meno C. ChIP-Atlas: a data-mining suite powered by full integration of public ChIP-seq data. EMBO Reports, 19(12):e46255, 2018.
 - **DOI:** [10.15252/embr.201846255](https://doi.org/10.15252/embr.201846255)
-- **PMID:** 30413482 | **PMC:** PMC6280649
+- **PMID:** 30413482 | **PMC:** PMC6280645
 - **Citations:** ~597
 - **Key findings:** Integrated >70,000 public ChIP-seq datasets from SRA/ENCODE/Roadmap using a union approach — all peak calls are included without consensus filtering. Demonstrated that the union of peaks across experiments, labs, and antibody lots provides the most comprehensive catalog of binding sites for any given target. ChIP-Atlas provides evidence that presence in any one dataset is sufficient to catalog a binding site, supporting this skill's union-based aggregation approach.
 
@@ -25,7 +25,7 @@
 - **DOI:** [10.1038/s41586-020-2093-3](https://doi.org/10.1038/s41586-020-2093-3)
 - **PMID:** 32728240 | **PMC:** PMC7398618
 - **Citations:** ~301
-- **Key findings:** Created unified chromatin state annotations across 1,128 ENCODE ChIP-seq experiments by integrating all peak calls per histone mark per tissue. Used ChromHMM state models built from the union of histone mark signals, demonstrating that comprehensive integration captures biological complexity better than consensus approaches. Supports the aggregation workflow in this skill.
+- **Key findings:** As part of ENCODE, performed 1,128 histone ChIP-seq and 132 ATAC-seq assays across 72 mouse fetal tissue-stages (8 stages from E10.5 to birth) and integrated them into a unified set of chromatin state annotations, then used those states to identify dynamic enhancers and key transcriptional regulators. Supports integrating every sample's peaks per mark and tissue, as in the aggregation workflow in this skill.
 
 ---
 
@@ -95,8 +95,8 @@ See `histone-marks-reference.md` (co-located in this directory) for the comprehe
 - **Citation:** Landt SG, Marinov GK, Kundaje A, Kheradpour P, Pauli F, Batzoglou S, Bernstein BE, Bickel P, Brown JB, Cayting P, Chen Y, DeSalvo G, Epstein C, Fisher-Aylor KI, Euskirchen G, Gerstein M, Gertz J, Hartemink AJ, Hoffman MM, Iyer VR, Jung YL, Karmakar S, Kellis M, Kharchenko PV, Li Q, Liu T, Liu XS, Ma L, Milosavljevic A, Myers RM, Park PJ, Pazin MJ, Perry MD, Raha D, Reddy TE, Rozowsky J, Shoresh N, Sidow A, Slattery M, Stamatoyannopoulos JA, Tolstorukov MY, White KP, Xi S, Farnham PJ, Lieb JD, Wold BJ, Snyder M. ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia. Genome Research, 22(9):1813-1831, 2012.
 - **DOI:** [10.1101/gr.136184.111](https://doi.org/10.1101/gr.136184.111)
 - **PMID:** 22955991 | **PMC:** PMC3431496
-- **Citations:** ~2,200
-- **Key findings:** Established the ENCODE ChIP-seq quality standards used to gate experiments before inclusion in aggregation. Key metrics: FRiP >= 1%, NSC > 1.05, RSC > 0.8, NRF >= 0.8, and IDR replicate concordance (IDR applies to TF ChIP-seq; ENCODE does not run it on histone data). Experiments failing these thresholds should be excluded from aggregation. Also defined the distinction between narrow marks (point-source) and broad marks (domain) that determines the merge strategy (-d parameter) used in this skill.
+- **Citations:** ~2,000
+- **Key findings:** Set out the 2012 ENCODE/modENCODE ChIP-seq guidelines: FRiP >= 1%, NSC > 1.05, RSC > 0.8, NRF >= 0.8, and IDR replicate concordance (IDR applies to TF ChIP-seq; ENCODE does not run it on histone data). Current ENCODE standards differ (NRF > 0.9, PBC1 > 0.9, PBC2 > 10, 20M usable fragments for narrow marks and 45M for broad marks, no FRiP threshold); Step 2 of this skill gates on the audit counts and on the 20M/45M usable-fragment depth. Also defined the distinction between narrow marks (point-source) and broad marks (domain) that determines the merge strategy (-d parameter) used in this skill.
 
 ---
 

@@ -16,7 +16,7 @@ globs: "**/*.{py,R,r,sh,nf,wdl,md}"
 
 ## File Selection Priority
 1. preferred_default=True (ENCODE-recommended files)
-2. IDR thresholded peaks (for ChIP-seq/ATAC-seq)
+2. IDR thresholded peaks (TF ChIP-seq and ATAC-seq only; histone ChIP-seq has replicated or pseudoreplicated peaks)
 3. Fold change over control (for signal tracks)
 4. GRCh38 assembly for human, mm10 for mouse
 

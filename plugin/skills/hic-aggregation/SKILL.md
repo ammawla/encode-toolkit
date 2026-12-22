@@ -99,11 +99,13 @@ encode_get_experiment(accession="ENCSR...")
 
 ### Hi-C Quality Checks
 - Audit status: no ERROR flags
-- **Sequencing depth**: 400M+ valid read pairs for loop calling (ENCODE standard)
+- **Sequencing depth**: 400M+ valid read pairs for loop calling at 5-10 kb resolution
 - **Cis/trans ratio**: >60% cis contacts expected (low cis suggests noisy library)
 - **Hi-C-specific QC**: Library complexity, PCR duplicate rate
 - Has loop calls (BEDPE output) — not all Hi-C experiments have called loops
 - Resolution: at least 5-10kb resolution for loop detection
+
+The MCP tools do not return valid read pairs or cis/trans ratio. Read them from the quality metrics on the experiment's page at encodeproject.org; the audit counts from `encode_get_experiment` flag experiments whose metrics fall below ENCODE's thresholds.
 
 ### Include if:
 - Has BEDPE loop calls at consistent resolution

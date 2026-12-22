@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
-// ChIP-seq Pipeline (follows ENCODE standards) — Nextflow DSL2
+// ENCODE Toolkit ChIP-seq pipeline — Nextflow DSL2
 // FASTQ -> QC -> Align -> Filter -> Peaks -> IDR -> Signal
 
 params.reads       = null
@@ -297,11 +297,11 @@ process MULTIQC {
 
     output:
     path("multiqc_report.html"), emit: report
-    path("multiqc_data"),        emit: data
+    path("multiqc_report_data"), emit: data
 
     script:
     """
-    multiqc . -o . -f
+    multiqc --title "ENCODE Toolkit ChIP-seq pipeline" --filename multiqc_report -o . -f .
     """
 }
 

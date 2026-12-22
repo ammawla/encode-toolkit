@@ -434,7 +434,7 @@ Expected output (1 of 9 results shown; fields abridged):
 encode_list_files(experiment_accession="ENCSR981UJA", file_format="bed", output_type="replicated peaks", assembly="GRCh38")
 ```
 
-Histone ChIP-seq has no IDR thresholded peaks (those exist for TF ChIP-seq, ATAC-seq and DNase-seq); use "replicated peaks", or "pseudoreplicated peaks" for a single-replicate experiment.
+Histone ChIP-seq has no IDR thresholded peaks (those exist for TF ChIP-seq and ATAC-seq only); use "replicated peaks" or "pseudoreplicated peaks" (the only set for a single-replicate experiment, and it can be the preferred default for a replicated one).
 
 Expected output (an object with the files and pagination; file fields abridged):
 ```json
@@ -541,26 +541,26 @@ Expected output (both experiments must be tracked first; differences surface as 
   "compatible_aspects": [
     "Same organism: Homo sapiens",
     "Same assembly: GRCh38, hg19",
-    "Same biosample type: tissue"
+    "Same biosample type: tissue",
+    "Same organ: endocrine gland, exocrine gland, liver"
   ],
   "issues": [],
   "warnings": [
     "Different assay types: Histone ChIP-seq vs TF ChIP-seq. Multi-omic integration may be needed.",
-    "Different organs/tissues: liver, endocrine gland, exocrine gland vs exocrine gland, endocrine gland, liver.",
     "Different targets: H3K27ac vs HNF4A.",
     "Different labs: Bradley Bernstein, Broad vs Richard Myers, HAIB. Batch effects possible."
   ]
 }
 ```
 
-The organ warning comes from the comparison, not the samples: both experiments list the same three organ terms in different orders, and the tool compares the lists in order. The two experiments come from different donors, so an overlap between H3K27ac and HNF4A peaks also carries donor differences.
+The two experiments come from different donors, so an overlap between H3K27ac and HNF4A peaks also carries donor differences.
 
 ### 3. Track motif analysis experiments
 ```
 encode_track_experiment(accession="ENCSR981UJA", notes="Liver H3K27ac for JASPAR motif scanning - HNF4A/CEBPA/FOXA2")
 ```
 
-Expected output (abridged: author list, abstract and software lists cut, 1 of 3 pipelines shown; the other two are the archived "ENCODE3 GRCh38" and "ENCODE3 hg19" analyses; `notes` is stored, not echoed — read it back with `encode_list_tracked`):
+Expected output (abridged: author list and abstract cut, 1 of 3 pipelines shown, the released ENCODE4 one, which the tool lists third; the other two are the archived "ENCODE3 GRCh38" and "ENCODE3 hg19" analyses; `notes` is stored, not echoed — read it back with `encode_list_tracked`):
 ```json
 {
   "tracking": {"accession": "ENCSR981UJA", "action": "tracked"},
@@ -571,7 +571,7 @@ Expected output (abridged: author list, abstract and software lists cut, 1 of 3 
   ],
   "pipelines_found": 3,
   "pipelines": [
-    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [{"name": "BWA", "version": "0.7.17"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"}
+    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [{"name": "MACS", "version": "2.2.4"}, {"name": "BEDTools", "version": "2.29.0"}, {"name": "overlap_peaks.py", "version": "ATAC v1.3.0"}, {"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "Samtools", "version": "1.9"}, {"name": "Sambamba", "version": "0.6.6"}, {"name": "Picard", "version": "2.20.7"}, {"name": "cutadapt", "version": "2.5"}, {"name": "bedToBigBed", "version": "377"}, {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"}], "status": "released"}
   ]
 }
 ```

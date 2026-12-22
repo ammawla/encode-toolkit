@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
-// ENCODE ATAC-seq Pipeline — Nextflow DSL2
+// ENCODE Toolkit ATAC-seq pipeline — Nextflow DSL2
 // FASTQ -> QC -> Bowtie2 -> Tn5 Shift -> Filter -> Peaks -> IDR -> Signal
 
 params.reads         = null
@@ -110,8 +110,8 @@ process MITO_FILTER {
 
     script:
     """
-    # Reads per chromosome before filtering: MultiQC's samtools module turns this into the
-    # mitochondrial fraction. It also works when the genome has no ${params.mito_name} contig.
+    # Reads per chromosome before filtering: MultiQC's samtools module plots them per contig,
+    # which shows the mitochondrial share. It also works when the genome has no ${params.mito_name} contig.
     samtools idxstats ${bam} > ${sample_id}.idxstats.txt
 
     # Remove mitochondrial reads
@@ -321,11 +321,11 @@ process MULTIQC {
 
     output:
     path("multiqc_report.html"), emit: report
-    path("multiqc_data"),        emit: data
+    path("multiqc_report_data"), emit: data
 
     script:
     """
-    multiqc . -o . -f
+    multiqc --title "ENCODE Toolkit ATAC-seq pipeline" --filename multiqc_report -o . -f .
     """
 }
 

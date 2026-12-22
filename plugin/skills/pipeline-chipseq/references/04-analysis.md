@@ -30,8 +30,10 @@ relaxed call per sample for IDR only (see below).
 
 | Peak Type | Targets | Rationale |
 |-----------|---------|-----------|
-| **Narrow** | H3K4me3, H3K4me1, H3K27ac, H3K9ac, all TFs, CTCF | Punctate binding pattern |
-| **Broad** | H3K27me3, H3K36me3, H3K9me3, H3K79me2 | Diffuse domain spreading |
+| **Narrow** | H3K4me3, H3K4me2, H3K27ac, H3K9ac, H2AFZ, all TFs, CTCF | Punctate binding pattern |
+| **Broad** | H3K27me3, H3K36me3, H3K4me1, H3K79me2, H3K9me3 | Diffuse domain spreading |
+
+The histone mark classes follow ENCODE's histone ChIP-seq standards (H3K4me1 is a broad mark there; ENCODE lists H3K9me3 as an exception, and this skill runs it in broad mode with `--peak_type broad`).
 
 ## Commands
 
@@ -141,7 +143,10 @@ Pooled peak calls across replicates are likewise outside this workflow.
 - Peaks are called on individual replicates; the IDR step then compares every pair of their
   relaxed peak lists.
 - For broad marks, IDR is not standard practice, which matches the workflow: broad runs
-  skip it. Use pooled replicate peak calls instead, produced manually.
+  skip it. Use pooled replicate peak calls instead, produced manually. ENCODE's own histone
+  pipeline uses no IDR for any mark: its histone peak sets are replicated or
+  pseudoreplicated peaks, so an IDR file from a narrow histone run here has no ENCODE
+  counterpart.
 - The `--call-summits` flag identifies subpeak summits within broader peak regions,
   useful for motif analysis downstream.
 - FRiP is calculated by the workflow as: alignments of `filtered/<sample>.final.bam` that

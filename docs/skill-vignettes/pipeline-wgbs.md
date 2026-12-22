@@ -1,10 +1,10 @@
-# Pipeline WGBS -- Running the ENCODE Methylation Pipeline
+# Pipeline WGBS -- From FASTQ to Methylation Calls
 
 > **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_list_files`, `encode_download_files`, `encode_log_derived_file`
 
 ## What This Skill Does
 
-Runs a Nextflow WGBS workflow from raw paired-end FASTQ files to per-CpG methylation calls in the ENCODE bedMethyl layout. The workflow runs FastQC, Trim Galore (bisulfite-aware trimming), Bismark with Bowtie2 (alignment), `deduplicate_bismark` (deduplication), samtools (sort and index) and MethylDackel (M-bias and extraction). Outputs are strand-merged per-CpG methylation percentages with read coverage, ready for DMR analysis or aggregation. It is not ENCODE's own pipeline: ENCODE4 processes WGBS with gemBS, so the calls will not match ENCODE's processed files exactly.
+Runs the ENCODE Toolkit WGBS pipeline, an independent Nextflow workflow, from raw paired-end FASTQ files to per-CpG methylation calls in the ENCODE bedMethyl layout. The workflow runs FastQC, Trim Galore (bisulfite-aware trimming), Bismark with Bowtie2 (alignment), `deduplicate_bismark` (deduplication), samtools (sort and index) and MethylDackel (M-bias and extraction). Outputs are strand-merged per-CpG methylation percentages with read coverage, ready for DMR analysis or aggregation. It is not ENCODE's own pipeline: ENCODE4 processes WGBS with gemBS, so the calls will not match ENCODE's processed files exactly.
 
 ## When to Use This
 
@@ -16,7 +16,7 @@ Runs a Nextflow WGBS workflow from raw paired-end FASTQ files to per-CpG methyla
 
 ### Scientist's Request
 
-> "Run the ENCODE WGBS pipeline on two human pancreas samples I downloaded. Check bisulfite conversion quality and make sure coverage is sufficient for DMR calling."
+> "Run the ENCODE Toolkit WGBS pipeline on two human pancreas samples I downloaded. Check bisulfite conversion quality and make sure coverage is sufficient for DMR calling."
 
 ### Step 1: Find and Download FASTQ Files
 
@@ -32,6 +32,8 @@ Four released experiments are found. Two are paired-end, which is what this work
 ```
 encode_list_files(experiment_accession="ENCSR344YUA", file_format="fastq")
 ```
+
+Fields abridged:
 
 ```json
 {
@@ -87,7 +89,7 @@ This is not computed by the workflow. If the library carries a lambda spike-in, 
 | Pancreas Donor 1 | 0.3% | 99.7% | Pass |
 | Pancreas Donor 2 | 1.4% | 98.6% | Warning |
 
-Donor 1 passes at 99.7% (pass is >=99%). Donor 2 at 98.6% is in the 98-99% warning band: at 1.4% false positives across ~28 million CpGs, hundreds of thousands of unmethylated sites read as methylated. Flag it, and leave it out of quantitative DMR calls unless it is re-prepared. Below 98% a library fails.
+Donor 1 passes at 99.7% (pass is >=99%). Donor 2 at 98.6% is in this skill's 98-99% warning band (it still meets ENCODE's 98% floor): at 1.4% unconverted cytosines, up to ~390,000 of the ~28 million CpGs (1.4%) can read as methylated, all of them among the truly unmethylated sites. Flag it, and leave it out of quantitative DMR calls unless it is re-prepared. Below 98% a library fails.
 
 If no lambda spike-in is available, use CHH methylation as a proxy: the Bismark alignment report in `bismark/alignments/` gives "C methylated in CHH context", and the same number can be recomputed from the unfiltered `bismark/methylation/<sample>_CHH.bedGraph`. Somatic tissues should show CHH below 1%. Values above that indicate conversion problems (exception: neurons and ESCs have genuine non-CpG methylation at 2--5%).
 
@@ -103,7 +105,7 @@ DMR analysis requires reliable per-CpG estimates, which demands sufficient read 
 | Mapping rate | 76.1% | >70% |
 | Duplication rate | 22.3% | <30% |
 
-Donor 1 passes every threshold. The coverage percentages are of CpGs that received at least one read, not of all CpGs in the genome. The 18.4x mean coverage exceeds the 10x minimum for quantitative DMR analysis (Foox et al. 2021). Below 10x, beta values are too noisy for detecting small methylation differences.
+Donor 1 passes every threshold in this table, which are the skill's working bands. The coverage percentages are of CpGs that received at least one read, not of all CpGs in the genome. The 18.4x mean coverage clears the 10x this skill uses as the floor for quantitative DMR analysis (ENCODE computes its replicate-correlation standard on CpGs with at least 10x), but it is below the 30x per replicate that ENCODE's WGBS standards ask for, so say so when the data are compared with ENCODE's. Below 10x, beta values are too noisy for detecting small methylation differences.
 
 ### Step 5: Review M-bias and Re-extract if Needed
 
@@ -131,7 +133,7 @@ encode_log_derived_file(
 
 ## Key Pitfalls
 
-- **Never skip conversion QC.** A library at 98% conversion introduces ~560,000 false methylation calls across the human genome. Always use lambda spike-in or CHH proxy.
+- **Never skip conversion QC.** A library at 98% conversion can turn up to ~560,000 of the ~28 million human CpGs into false methylation calls (2% of them; in practice only the unmethylated ones are affected). Always use lambda spike-in or CHH proxy.
 - **Do not mix RRBS and WGBS.** RRBS covers ~10% of CpGs near MspI sites. This workflow is not set up for RRBS: `--skip_dedup true` skips deduplication, but the trimming is hardcoded for WGBS, so run RRBS trimming and alignment by hand (`references/01-qc-trimming.md`).
 - **Paired-end only.** The workflow takes read pairs; single-end WGBS experiments such as ENCSR781LIC need a different route.
 - **Always merge CpG strands.** Forward and reverse reads at a CpG dinucleotide measure the same site. Keep the workflow's default `--merge_context true` (MethylDackel `--mergeContext`) to avoid double-counting and halving apparent coverage.

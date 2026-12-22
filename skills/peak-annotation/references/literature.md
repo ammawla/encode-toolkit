@@ -63,7 +63,7 @@
   Green MR. ChIPpeakAnno: a Bioconductor package to annotate ChIP-seq and
   ChIP-chip data. BMC Bioinformatics, 11:237, 2010.
 - **DOI:** [10.1186/1471-2105-11-237](https://doi.org/10.1186/1471-2105-11-237)
-- **PMID:** 20459804 | **PMC:** PMC2881054
+- **PMID:** 20459804 | **PMC:** PMC3098059
 - **Citations:** ~1,800
 - **Key findings:** ChIPpeakAnno was one of the first dedicated Bioconductor
   packages for ChIP-seq peak annotation, providing nearest-feature annotation

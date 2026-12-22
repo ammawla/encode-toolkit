@@ -3,7 +3,7 @@
 FROM --platform=linux/amd64 ubuntu:22.04
 
 LABEL maintainer="Dr. Alex M. Mawla, PhD <https://github.com/ammawla/encode-toolkit>"
-LABEL description="ENCODE Toolkit DNase-seq pipeline: BWA + Hotspot2 + HINT-ATAC"
+LABEL description="ENCODE Toolkit DNase-seq pipeline: BWA + Hotspot2 + HINT (RGT)"
 
 ENV DEBIAN_FRONTEND=noninteractive
 

@@ -55,8 +55,8 @@ the later step.
 
 | Parameter | Value | Reason |
 |-----------|-------|--------|
-| `--parallel 4` | 4 instances | Each uses 2 Bowtie2 threads = 8 total threads |
-| `--score_min L,0,-0.2` | Linear penalty | ENCODE default; tolerates bisulfite mismatches |
+| `--parallel 4` | 4 instances | Each instance already uses several cores (Bismark itself, 2 or 4 Bowtie2 threads, samtools, gzip, per the Bismark help), so the 8 CPUs the task requests are shared; compute and memory grow linearly with `--parallel` |
+| `--score_min L,0,-0.2` | Linear penalty | Bismark's default for end-to-end alignment, written out; allows about one mismatch per 30 bp |
 | `--maxins 1000` | 1000 bp | Maximum insert size for paired reads |
 
 Only concordant pairs are reported: for every paired-end run Bismark passes `--no-mixed` and
@@ -103,7 +103,7 @@ samtools index sample_bwameth.bam
 | This workflow | The only aligner it runs | Not available; manual only |
 | Methylation calling | Built-in | Requires MethylDackel |
 
-Recommendation: Use Bismark for ENCODE compatibility. Use bwa-meth outside this workflow
+Recommendation: Use Bismark, the aligner this workflow runs (ENCODE3's dna-me-pipeline also used Bismark; ENCODE4 uses gemBS, so neither aligner reproduces ENCODE's current files). Use bwa-meth outside this workflow
 when processing many samples and speed is critical.
 
 ## Lambda/pUC19 Spike-in Alignment (not run by this workflow)

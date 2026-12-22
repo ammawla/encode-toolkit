@@ -1,7 +1,7 @@
 # Stage 1: QC and Trimming
 
 ## Input
-- Raw paired-end FASTQ files (ENCODE standard is paired-end stranded RNA-seq)
+- Raw paired-end FASTQ files (most ENCODE RNA-seq is paired-end and stranded)
 - Adapter sequences: TruSeq adapters (Illumina TruSeq Stranded mRNA kit)
 
 ## Tools
@@ -79,6 +79,5 @@ sets of reports exist:
   manual rRNA count in `05-qc-metrics.md` and the intronic/intergenic fractions in
   `qc/rseqc/<sample>.read_distribution.txt`.
 - **Very high duplication**: Some duplication is biological (highly expressed genes).
-  True PCR duplicates are only a concern if NRF <0.5. Mark but do not remove duplicates
-  for RNA-seq quantification. The workflow does neither; Picard is not in the image (see
+  Mark but do not remove duplicates for RNA-seq quantification. The workflow does neither; Picard is not in the image (see
   `05-qc-metrics.md`).

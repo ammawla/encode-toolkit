@@ -67,7 +67,7 @@ encode_download_files(
    "total_size": 1145332206, "total_size_human": "1.1 GB"}}
 ```
 
-**What matters:** MD5 verification is on by default -- both checksums matched ENCODE's, so neither file is corrupted. The `organize_by="experiment"` option nests files under the experiment accession, keeping your directory clean across multiple experiments. Pass `download_dir` as an absolute path: the tools do not expand `~`. The signal p-value bigWig is the track ENCODE marks as preferred_default; the same run also releases a fold change over control bigWig if you prefer that for heatmaps.
+**What matters:** MD5 verification is on by default -- both checksums matched ENCODE's, so neither file is corrupted. The `organize_by="experiment"` option nests files under the experiment accession, keeping your directory clean across multiple experiments. `~` in `download_dir` is expanded, and a relative path starts at your project folder when Claude Code sets `CLAUDE_PROJECT_DIR` (otherwise at the server's working directory). The signal p-value bigWig is the track ENCODE marks as preferred_default; the same run also releases a fold change over control bigWig if you prefer that for heatmaps.
 
 ## Step 3: Batch Download with Dry Run Preview
 
@@ -144,7 +144,7 @@ encode_batch_download(
 - **BAM files are large.** A single ChIP-seq BAM can be 5-50 GB. Never batch download BAMs without checking total size via dry run first.
 - **Always specify assembly.** Without `assembly="GRCh38"`, a batch download may pull files from both hg19 and GRCh38, breaking downstream analysis.
 - **Two processing runs.** Many experiments have released files from both an ENCODE3 and an ENCODE4 run; keep peaks and signal from the same run.
-- **MD5 failures mean re-download.** If verification fails, the file is corrupted and deleted. Re-download rather than disabling verification.
+- **MD5 failures mean re-download.** Each file is written to `<name>.part` and replaces the target only after its MD5 matches; if verification fails, the `.part` file is deleted. Re-download rather than disabling verification.
 
 ---
 

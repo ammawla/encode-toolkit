@@ -18,6 +18,7 @@ SERVER = "encode-toolkit"
 MCP_PREFIX = f"mcp__plugin_{SERVER}_{SERVER}__"
 CASES = sorted(p.parent for p in EVALS.glob("*/prompt.md"))
 SKILLS = {p.parent.name for p in (ROOT / "plugin" / "skills").glob("*/SKILL.md")}
+COMMANDS = {p.stem for p in (ROOT / "plugin" / "commands").glob("*.md")}
 PROMPT_KEYS = {
     "schema_version",
     "name",
@@ -121,7 +122,19 @@ def test_case_files_are_well_formed(case: Path):
             assert g.get("arm") in {"with-only", "both"}, grader
         if tool == "Skill" and "input_match" in g:
             named = set(re.findall(r"[a-z]+(?:-[a-z]+)+", g["input_match"])) - {SERVER}
-            assert named and named <= SKILLS, f"{grader} names a skill the plugin does not have"
+            assert named and named <= SKILLS | COMMANDS, f"{grader} names a skill or command the plugin does not have"
+
+
+def test_no_command_shares_a_name_with_a_skill():
+    """Both are offered as /encode-toolkit:<name>; the same name twice leaves one of them unreachable."""
+    assert SKILLS & COMMANDS == set()
+
+
+def test_the_control_case_watches_every_skill_and_command():
+    grader = (EVALS / "unrelated-request-no-skill" / "graders" / "no-plugin-skill.md").read_text()
+    # input_match: "skill"\s*:\s*"(?:encode-toolkit:)?(?:<name>|<name>|...)"
+    alternation = grader.split("(?:")[2].split(")")[0]
+    assert set(alternation.split("|")) == SKILLS | COMMANDS
 
 
 def test_the_mocks_were_recorded_for_the_cases_that_use_them():

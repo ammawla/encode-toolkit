@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up the ENCODE Toolkit server connection. Use when the user needs help installing, configuring, or troubleshooting the ENCODE connector.
+description: Set up the ENCODE Toolkit server connection. Use when the user needs help installing, configuring, or troubleshooting the ENCODE Toolkit server.
 disable-model-invocation: true
 ---
 
@@ -115,7 +115,7 @@ After setup, test the connection with these verification queries (run them in or
 ### Step 1: Check metadata access
 Ask: "List available ENCODE assay types"
 - This calls `encode_get_metadata(metadata_type="assays")`
-- Expected: Returns 74 assay titles, including Histone ChIP-seq, TF ChIP-seq, ATAC-seq, total RNA-seq, WGBS and intact Hi-C
+- Expected: Returns 80 assay titles, including Histone ChIP-seq, TF ChIP-seq, ATAC-seq, total RNA-seq, WGBS and intact Hi-C
 
 ### Step 2: Test search
 Ask: "Search for ATAC-seq experiments on human brain"
@@ -141,7 +141,7 @@ Most ENCODE data is public and needs no authentication. For restricted/unrelease
    - With the tool: ask "Store my ENCODE credentials", which calls `encode_manage_credentials(action="store", access_key="...", secret_key="...")`. The keys pass through the conversation this way.
 3. Keys stored with the tool are kept in the OS keyring (macOS Keychain, Windows Credential Manager, or Linux Secret Service), or, when no keyring is available, in a file only your account can read (its key is derived from the machine and user name, so it is not protection against someone who can read your files). Keys from the plugin's options or the environment are held in memory only and take priority
 4. To verify: `encode_manage_credentials(action="check")`
-5. To remove: `encode_manage_credentials(action="clear")`
+5. To remove: `encode_manage_credentials(action="clear")`. It checks that the stored keys are gone and returns `success: false` if any are left
 
 ---
 
@@ -269,12 +269,12 @@ Beyond the 20 tools, the ENCODE Toolkit includes 47 skills providing domain expe
 encode_get_metadata(metadata_type="assays")
 ```
 
-Expected output (`values` abridged — the full list has 74 assay titles):
+Expected output (`values` abridged — the full list has 80 assay titles):
 ```json
 {
   "metadata_type": "assays",
   "values": ["Histone ChIP-seq", "TF ChIP-seq", "ATAC-seq", "DNase-seq", "total RNA-seq", "polyA plus RNA-seq", "WGBS", "intact Hi-C", "eCLIP", "STARR-seq", "MPRA", "snATAC-seq", "scRNA-seq"],
-  "count": 74
+  "count": 80
 }
 ```
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
-// ENCODE RNA-seq Pipeline — Nextflow DSL2
+// ENCODE Toolkit RNA-seq pipeline — Nextflow DSL2
 // FASTQ -> QC -> STAR 2-pass -> RSEM -> Kallisto (optional) -> Signal -> RSeQC
 
 params.reads          = null
@@ -249,11 +249,11 @@ process MULTIQC {
 
     output:
     path("multiqc_report.html"), emit: report
-    path("multiqc_data"),        emit: data
+    path("multiqc_report_data"), emit: data
 
     script:
     """
-    multiqc . -o . -f
+    multiqc --title "ENCODE Toolkit RNA-seq pipeline" --filename multiqc_report -o . -f .
     """
 }
 

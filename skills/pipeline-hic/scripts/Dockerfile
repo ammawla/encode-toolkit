@@ -1,3 +1,5 @@
+# ENCODE Toolkit Hi-C pipeline Docker image
+#
 # pairtools 1.1.2 has prebuilt wheels for linux/x86_64 only and its source release does not
 # build with current Cython, so the image is pinned to that platform (it runs under emulation
 # on arm64 hosts).

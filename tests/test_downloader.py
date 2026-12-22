@@ -805,6 +805,26 @@ class TestDownloadBatch:
 
         mock_dl.assert_called_once_with(f, tmp_path, "format", False)
 
+    async def test_the_same_file_twice_in_one_batch_downloads_once(self, downloader, sample_file, tmp_path):
+        """Two copies of one accession would share <name>.part: the second move found it gone."""
+        content = b"chunk one, chunk two"
+        sample_file.md5sum = hashlib.md5(content).hexdigest()
+
+        async def chunked(url, path):
+            with open(path, "wb") as f:
+                for chunk in (content[:10], content[10:]):
+                    f.write(chunk)
+                    await asyncio.sleep(0)
+
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = chunked
+            results = await downloader.download_batch([sample_file, sample_file], tmp_path)
+
+        assert [(r.success, r.error, r.md5_verified) for r in results] == [(True, "", True), (True, "", True)]
+        assert mock_stream.await_count == 1
+        assert results[0] is not results[1]
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["ENCFF635JIA.bed.gz"]
+
 
 # ---------------------------------------------------------------------------
 # TestPreviewDownloads — preserved from original + new tests

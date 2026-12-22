@@ -1,8 +1,8 @@
 # Stage 3: Gene and Transcript Quantification
 
 ## Tools
-- **RSEM 1.3.3**: Gene/transcript quantification (Li & Dewey 2011, ~6,000 citations)
-- **Kallisto 0.50.1**: Fast pseudoalignment quantification (Bray et al. 2016, ~4,000 citations)
+- **RSEM 1.3.3**: Gene/transcript quantification (Li & Dewey 2011, ~22,600 citations)
+- **Kallisto 0.50.1**: Fast pseudoalignment quantification (Bray et al. 2016, ~10,000 citations)
 
 ## RSEM Quantification (Primary)
 
@@ -56,7 +56,7 @@ same three values:
 
 | Library Type | Pipeline and RSEM value | Description |
 |-------------|-----------|-------------|
-| dUTP / rf-stranded | `--strandedness reverse` | ENCODE standard, the pipeline default |
+| dUTP / rf-stranded | `--strandedness reverse` | most ENCODE libraries; the pipeline default |
 | fr-stranded | `--strandedness forward` | Directional ligation |
 | Unstranded | `--strandedness none` | SMARTer, SMART-Seq2, older protocols |
 

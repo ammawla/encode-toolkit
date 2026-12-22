@@ -9,7 +9,7 @@ a "footprint" -- a local depression in the DNase-seq signal.
 Reliable footprinting requires:
 - **Deep sequencing**: >100 million uniquely mapped reads
 - **Paired-end data**: Better resolution than single-end
-- **High SPOT score**: >0.4 (clean signal)
+- **High SPOT score**: 0.4 or higher (clean signal)
 - **Peak calls**: DHS regions from Hotspot2
 - **An RGT data directory**: HINT reads genome sequence and annotation from
   `$RGTDATA`; the workflow stages the directory passed with `--rgt_data`
@@ -80,7 +80,7 @@ at that directory.
 ## Wellington Footprinting (alternative, manual)
 
 Wellington (pyDNase) uses a different statistical approach. It is **not** in the
-pipeline image or in `dnaseseq-env.yml`; install it separately with
+pipeline image; install it separately with
 `pip install pyDNase`.
 
 ```bash

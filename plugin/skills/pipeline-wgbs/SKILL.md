@@ -1,9 +1,9 @@
 ---
 name: pipeline-wgbs
-description: "Execute ENCODE Whole Genome Bisulfite Sequencing (WGBS) pipeline from FASTQ to methylation calls. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing WGBS/bisulfite-seq data, calling methylation levels, generating bedMethyl files. Trigger on: WGBS pipeline, bisulfite sequencing, methylation calling, DNA methylation pipeline, bismark, bwa-meth, bedMethyl."
+description: "Run the ENCODE Toolkit WGBS pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to methylation calls for Whole Genome Bisulfite Sequencing (WGBS) data. Child of pipeline-guide. Provides Nextflow execution with Docker and cloud deployment. Use when processing WGBS/bisulfite-seq data, calling methylation levels, generating bedMethyl files. Trigger on: WGBS pipeline, bisulfite sequencing, methylation calling, DNA methylation pipeline, bismark, bedMethyl."
 ---
 
-# ENCODE WGBS Pipeline: FASTQ to Methylation Calls
+# ENCODE Toolkit WGBS Pipeline: FASTQ to Methylation Calls
 
 ## When to Use
 
@@ -12,7 +12,7 @@ description: "Execute ENCODE Whole Genome Bisulfite Sequencing (WGBS) pipeline f
 - User needs to process whole-genome bisulfite sequencing data following ENCODE standards
 - Example queries: "process my WGBS FASTQs", "call methylation levels from bisulfite-seq", "run Bismark on my WGBS data"
 
-Execute the ENCODE DNA methylation pipeline for Whole Genome Bisulfite Sequencing data,
+Run the ENCODE Toolkit WGBS pipeline on Whole Genome Bisulfite Sequencing data,
 producing per-CpG methylation levels in bedMethyl format.
 
 ## Pipeline Overview
@@ -252,7 +252,7 @@ is an integer percentage. Sites below `--min_coverage` are dropped.
 
 `coverage/{sample}.coverage_stats.txt` is computed from the unfiltered
 `{sample}_CpG.bedGraph`, so it describes every covered site, not just the reported ones.
-It has five lines — this is a run at the default `--min_coverage 5`:
+It has five lines — these are illustrative numbers for a run at the default `--min_coverage 5`:
 
 ```
 Covered CpGs (>=1x): 27184023
@@ -269,7 +269,14 @@ line, and at any other value it stands on its own. All the percentages are of *c
 CpGs, not of all CpGs in the genome — the workflow never counts genomic CpGs that got zero
 reads. With `--merge_context false` the records are per cytosine rather than per CpG.
 
-## QC Thresholds (ENCODE Standards)
+## QC Thresholds
+
+ENCODE's own WGBS standards and pipeline restrictions
+(https://www.encodeproject.org/data-standards/wgbs/) ask for two or
+more biological replicates, 30x coverage per replicate, reads of at least 100 bp, a C-to-T
+conversion rate of at least 98%, and a Pearson correlation of at least 0.8 between replicates
+for CpGs with at least 10x coverage. The bands below are this skill's working thresholds; only
+the 98% conversion floor is ENCODE's, and the >=99% pass band is stricter than ENCODE.
 
 | Metric | Pass | Warning | Fail | Source |
 |--------|------|---------|------|--------|
@@ -344,10 +351,10 @@ After pipeline completion, log all outputs:
 encode_log_derived_file(
     file_path="/results/bismark/methylation/sample1.CpG.bedMethyl.gz",
     source_accessions=["ENCSR...", "ENCFF..."],
-    description="CpG methylation calls from ENCODE WGBS pipeline",
+    description="CpG methylation calls from the ENCODE Toolkit WGBS pipeline",
     file_type="bedMethyl",
     tool_used="Bismark 0.24.2 + MethylDackel 0.6.1",
-    parameters="bismark --genome /ref -1 R1.fq.gz -2 R2.fq.gz; MethylDackel extract --mergeContext --CHG --CHH; bedMethyl filtered at --min_coverage 5"
+    parameters="trim_galore --paired --quality 20 --length 36 --clip_R2 10 --three_prime_clip_R1 1; bismark --bowtie2 --score_min L,0,-0.2 --maxins 1000; deduplicate_bismark --paired; MethylDackel extract --mergeContext --CHG --CHH; bedMethyl filtered at --min_coverage 5"
 )
 ```
 
@@ -363,7 +370,7 @@ Detailed step-by-step documentation is provided in the `references/` directory:
 
 ## Walkthrough: Processing ENCODE WGBS from FASTQ to Methylation Calls
 
-**Goal**: Process whole-genome bisulfite sequencing FASTQ files through the ENCODE pipeline to generate per-CpG methylation calls for epigenomic analysis.
+**Goal**: Process whole-genome bisulfite sequencing FASTQ files through the ENCODE Toolkit WGBS pipeline to generate per-CpG methylation calls for epigenomic analysis.
 **Context**: WGBS requires bisulfite-aware alignment (Bismark) and per-CpG methylation extraction (MethylDackel), with ≥98% bisulfite conversion expected of the library.
 
 ### Step 1: Find WGBS experiment

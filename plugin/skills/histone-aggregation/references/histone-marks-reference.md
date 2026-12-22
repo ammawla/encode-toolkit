@@ -570,7 +570,7 @@ The foundational 15-state model that became the standard. Used 9 chromatin marks
 | Cell identity genes | Associated with genes controlling cell type identity | Hnisz et al. 2013 Cell [DOI: 10.1016/j.cell.2013.09.053](https://doi.org/10.1016/j.cell.2013.09.053) |
 | Sensitivity to perturbation | Disproportionately affected by BET inhibitors (JQ1) | Loven et al. 2013 Cell [DOI: 10.1016/j.cell.2013.03.036](https://doi.org/10.1016/j.cell.2013.03.036) (~2,700 cit.) |
 | Cancer relevance | Cancer cells acquire super-enhancers at oncogenes | Hnisz et al. 2013 Cell |
-| Beyond H3K27ac | H4K5acK8ac defines additional super-enhancers missed by H3K27ac alone | Das & Chang 2023, *BMC Genomics* (10.1186/s12864-023-09659-w) |
+| Beyond H3K27ac | H4K5acK8ac defines additional super-enhancers missed by H3K27ac alone | Das et al. 2023, *BMC Genomics* (10.1186/s12864-023-09659-w) |
 | Phase separation | Super-enhancers may form phase-separated condensates | Sabari et al. 2018 Science [DOI: 10.1126/science.aar3958](https://doi.org/10.1126/science.aar3958) |
 
 **Controversy:** The super-enhancer concept has been debated. Some argue they are simply clusters of typical enhancers and the term implies a mechanistic distinction that may not exist. Pott & Lieb (2015) *Nat Genet* 47:8-12 argued that individual constituents of super-enhancers can function independently.

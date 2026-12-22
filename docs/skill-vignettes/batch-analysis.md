@@ -79,7 +79,7 @@ plotPCA -in pancreas_h3k27ac_matrix.npz --plotFile pancreas_pca.pdf
 plotCorrelation -in pancreas_h3k27ac_matrix.npz --corMethod pearson --whatToPlot heatmap --plotFile pancreas_correlation.pdf
 ```
 
-PC1 separates the two labs rather than donor sex. Pearson correlations are higher within-lab (r=0.95) than across-lab (r=0.82) -- a clear batch effect (Leek et al. 2010). Because lab coincides with donor age and release year here, the separation cannot be attributed to lab alone.
+Illustrative result (the values are examples, not computed for this vignette): PC1 separates the two labs rather than donor sex. Pearson correlations are higher within-lab (r=0.95) than across-lab (r=0.82) -- a clear batch effect (Leek et al. 2010). Because lab coincides with donor age and release year here, the separation cannot be attributed to lab alone.
 
 ### Step 5: Correct with limma removeBatchEffect
 
@@ -97,7 +97,7 @@ corrected <- removeBatchEffect(
 )
 ```
 
-After correction, correlations converge across labs (r=0.90-0.93) and PCA shows no lab-driven separation. The MA plot mean shifts from log2FC=0.4 to near zero.
+Illustrative result: after correction, correlations converge across labs (r=0.90-0.93) and PCA shows no lab-driven separation. The MA plot mean shifts from log2FC=0.4 to near zero.
 
 ### Step 6: Log Provenance
 
@@ -107,7 +107,7 @@ encode_log_derived_file(
     source_accessions=["ENCSR612BWE", "ENCSR402HFW", "ENCSR596PFU", "ENCSR748TFF"],
     description="Batch-corrected H3K27ac signal matrix, 4 pancreas samples, 2 labs",
     tool_used="limma::removeBatchEffect v3.56.2; deepTools v3.5.5",
-    parameters="binSize=10000; log2(x+1); batch=lab; design=~sex; lab confounded with donor age; post-correction r=0.90-0.93")
+    parameters="binSize=10000; log2(x+1); batch=lab; design=~sex; lab confounded with donor age")
 ```
 
 ## Key Principles

@@ -1,16 +1,16 @@
 ---
 name: pipeline-chipseq
-description: "Execute a ChIP-seq processing pipeline that follows ENCODE standards, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Use when users need to process ChIP-seq data following ENCODE standards, run peak calling with MACS2, perform IDR analysis, or generate signal tracks. Trigger on: ChIP-seq pipeline, run ChIP-seq, process ChIP-seq, MACS2 peak calling, IDR analysis, ChIP-seq FASTQ processing."
+description: "Run the ENCODE Toolkit ChIP-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from FASTQ to peaks and signal tracks. Child of pipeline-guide. Provides stage-by-stage Nextflow execution with Docker containers and cloud deployment. Use when users need to process ChIP-seq data following ENCODE standards, run peak calling with MACS2, perform IDR analysis, or generate signal tracks. Trigger on: ChIP-seq pipeline, run ChIP-seq, process ChIP-seq, MACS2 peak calling, IDR analysis, ChIP-seq FASTQ processing."
 ---
 
-# ChIP-seq Pipeline (follows ENCODE standards)
+# ENCODE Toolkit ChIP-seq Pipeline
 
 ## When to Use
 
 - User wants to run a ChIP-seq processing pipeline from FASTQ to peaks and signal tracks
 - User asks about "ChIP-seq pipeline", "MACS2", "peak calling", "BWA alignment for ChIP", or "IDR"
 - User needs to process histone or TF ChIP-seq data following ENCODE standards
-- Example queries: "process my ChIP-seq FASTQs", "run the ENCODE ChIP-seq pipeline", "call peaks from ChIP-seq with MACS2 and IDR"
+- Example queries: "process my ChIP-seq FASTQs", "run the ENCODE Toolkit ChIP-seq pipeline", "call peaks from ChIP-seq with MACS2 and IDR"
 
 Execute the pipeline-chipseq workflow from raw FASTQ files through peak calling, IDR
 analysis, and signal track generation. This skill provides a Nextflow DSL2
@@ -37,7 +37,7 @@ workflow twice with different `--peak_type` and `--outdir` values.
 | Zhang et al. "Model-based Analysis of ChIP-Seq (MACS)" | Genome Biology | 2008 | 10.1186/gb-2008-9-9-r137 | Peak caller (~7,000 citations) |
 | Li et al. "Measuring reproducibility (IDR)" | Annals of Applied Statistics | 2011 | 10.1214/11-AOAS466 | Replicate consistency (~1,500 citations) |
 | Amemiya et al. "ENCODE Blacklist" | Scientific Reports | 2019 | 10.1038/s41598-019-45839-z | Artifact regions (~1,372 citations) |
-| Ramachandran et al. "phantompeakqualtools" | — | 2013 | — | NSC/RSC strand correlation metrics (manual step, see below) |
+| Kharchenko et al. "Design and analysis of ChIP-seq experiments" | Nature Biotechnology | 2008 | 10.1038/nbt.1508 | NSC/RSC strand cross-correlation, computed by phantompeakqualtools (manual step, see below) |
 
 ## Pipeline Stages
 
@@ -105,8 +105,11 @@ name occurs more than once across the two globs. Use a distinct prefix
 
 | Peak Type | Targets | MACS2 flags used by the workflow |
 |-----------|---------|----------------------------------|
-| Narrow (`--peak_type narrow`) | H3K4me3, H3K4me1, H3K27ac, H3K9ac, all TFs, CTCF | `--qvalue 0.05 --call-summits` |
-| Broad (`--peak_type broad`) | H3K27me3, H3K36me3, H3K9me3, H3K79me2 | `--qvalue 0.05 --broad --broad-cutoff 0.1` |
+| Narrow (`--peak_type narrow`) | H3K4me3, H3K4me2, H3K27ac, H3K9ac, H2AFZ, all TFs, CTCF | `--qvalue 0.05 --call-summits` |
+| Broad (`--peak_type broad`) | H3K27me3, H3K36me3, H3K4me1, H3K79me2, H3K9me3 | `--qvalue 0.05 --broad --broad-cutoff 0.1` |
+
+The histone mark classes follow ENCODE's histone ChIP-seq standards, which list H3K4me1 as a
+broad mark and treat H3K9me3 as an exception to the depth rules.
 
 IDR runs only for `--peak_type narrow`. Broad runs produce no `peaks/idr/` output. IDR does
 not use the q < 0.05 peaks: its input is a second, relaxed MACS2 call per sample
@@ -146,24 +149,25 @@ Profiles are `local`, `slurm`, `gcp` and `aws`.
 
 ## QC Thresholds
 
-These thresholds follow ENCODE standards established by Landt et al. 2012 and the
-ENCODE DCC quality metrics documentation. **The workflow itself computes only the
+The Source column says where each threshold comes from: "ENCODE" marks the current ENCODE
+ChIP-seq data standards, "Landt 2012" the ENCODE/modENCODE guidelines (Landt et al. 2012),
+and "rule of thumb" a common working value that is not an ENCODE threshold. **The workflow itself computes only the
 metrics marked "workflow" below**; the rest are community thresholds you evaluate from
 manual steps documented in `references/05-qc-metrics.md`.
 
 | Metric | Threshold | Computed by | Source |
 |--------|-----------|-------------|--------|
 | Usable fragments per replicate | >=20M (TF, narrow histone), >=45M (broad histone) | workflow (`filtered/<sample>.final.flagstat.txt`) | ENCODE |
-| Mapping rate | >80% | workflow (`samtools flagstat`) | ENCODE |
-| Duplication rate | <30% | workflow (Picard `dup_metrics.txt`) | ENCODE |
-| IDR peaks at 0.05 | >20,000 (TF) | workflow (`peaks/idr/<sampleA>_vs_<sampleB>.idr_peaks.txt`) | ENCODE |
+| Mapping rate | >80% | workflow (`samtools flagstat`) | rule of thumb |
+| Duplication rate | <30% | workflow (Picard `dup_metrics.txt`) | rule of thumb |
+| IDR peaks at 0.05 | >20,000 (TF) | workflow (`peaks/idr/<sampleA>_vs_<sampleB>.idr_peaks.txt`) | rule of thumb (ENCODE's TF standard is rescue and self-consistency ratios < 2, not computed here) |
 | NRF (non-redundant fraction) | >0.9 | manual | ENCODE |
 | PBC1 (PCR bottleneck coeff 1) | >0.9 | manual | ENCODE |
 | PBC2 (PCR bottleneck coeff 2) | >10 | manual | ENCODE |
-| NSC (normalized strand coeff) | >1.05 | manual (phantompeakqualtools) | phantompeakqualtools |
-| RSC (relative strand corr) | >0.8 | manual (phantompeakqualtools) | phantompeakqualtools |
-| FRiP (fraction reads in peaks) | >=1%, i.e. >=0.01 in the file | workflow (`qc/<sample>.frip_mqc.tsv`) | Landt 2012 |
-| Mitochondrial fraction | <5% | manual (`samtools idxstats`) | ENCODE |
+| NSC (normalized strand coeff) | >1.05 | manual (phantompeakqualtools) | Landt 2012 |
+| RSC (relative strand corr) | >0.8 | manual (phantompeakqualtools) | Landt 2012 |
+| FRiP (fraction reads in peaks) | >=1%, i.e. >=0.01 in the file | workflow (`qc/<sample>.frip_mqc.tsv`) | Landt 2012 (current ENCODE standards set no FRiP threshold) |
+| Mitochondrial fraction | <5% | manual (`samtools idxstats`) | rule of thumb |
 
 ### Interpreting QC: Traffic Light System
 
@@ -292,7 +296,7 @@ results/
   signal/                       # <sample>.fc.bw, <sample>.pval.bw
   qc/
     <sample>.frip_mqc.tsv       # Peak set / FRiP / reads_in_peaks / total_reads
-    multiqc/                    # multiqc_report.html, multiqc_data/
+    multiqc/                    # multiqc_report.html, multiqc_report_data/
   pipeline_info/                # timeline.html, report.html, trace.txt
 ```
 
@@ -369,8 +373,9 @@ encode_search_experiments(
     biosample_type="tissue"
 )
 
-# Download ENCODE peaks for comparison (histone ChIP-seq has replicated peaks, not IDR
-# thresholded peaks; single-replicate experiments have pseudoreplicated peaks instead)
+# Preview ENCODE peaks for comparison (dry_run defaults to True). Histone ChIP-seq peak
+# sets are replicated or pseudoreplicated peaks, never IDR thresholded peaks; the
+# preferred default can be pseudoreplicated peaks even for a replicated experiment
 encode_batch_download(
     download_dir="/data/encode_reference/",
     output_type="replicated peaks",
@@ -418,7 +423,7 @@ two biological replicates sequenced single-end at 36 bp, so the run uses `--sing
 encode_get_experiment(accession="ENCSR000AKA")
 ```
 
-Expected output (fields abridged; the full response also carries `files` and the four `audit_*_count` values):
+Expected output (fields abridged; the full response also carries `files`, the four `audit_*_count` values and other fields):
 ```json
 {
   "accession": "ENCSR000AKA",
@@ -463,7 +468,9 @@ encode_list_files(experiment_accession="ENCSR000AKJ", file_format="fastq", statu
 ```
 
 **Interpretation**: 2 biological replicates, one single-end FASTQ each; both are needed for
-the IDR step. No `encode_*` tool reports run type or read length. Each file's page on
+the IDR step. ENCODE's own histone pipeline does not use IDR (its histone peak sets are
+replicated or pseudoreplicated peaks), so this run's IDR file is not comparable to ENCODE's
+H3K4me3 peaks; compare the per-replicate MACS2 peaks instead. No `encode_*` tool reports run type or read length. Each file's page on
 encodeproject.org shows `run_type` (here `single-ended`, so there is no read-2 file to pair)
 and `read_length` (36 bp for the ChIP files, 51 bp for the control).
 
@@ -532,7 +539,7 @@ deeptools fingerprint. Commands are in `references/05-qc-metrics.md`.
 encode_log_derived_file(
   file_path="/data/chipseq/results/peaks/idr/chip_rep1_vs_chip_rep2.idr_peaks.txt",
   source_accessions=["ENCFF000AUB", "ENCFF000ASR", "ENCFF000ARK", "ENCFF000ARO"],
-  description="IDR peaks from the pipeline-chipseq workflow, H3K4me3 GM12878 (ENCSR000AKA, control ENCSR000AKJ)",
+  description="IDR peaks from the ENCODE Toolkit ChIP-seq pipeline, H3K4me3 GM12878 (ENCSR000AKA, control ENCSR000AKJ)",
   file_type="idr_peaks",
   tool_used="pipeline-chipseq 1.0.0 (BWA 0.7.18, MACS2 2.2.9.1, IDR 2.0.4.2)",
   parameters="--genome GRCh38 --peak_type narrow --single_end"
@@ -593,7 +600,7 @@ encode_download_files(
 )
 ```
 
-Expected output:
+Expected output (fields of each file abridged):
 ```json
 {
   "downloaded": [
@@ -601,7 +608,7 @@ Expected output:
     {"accession": "ENCFF858FGH", "file_path": "/data/chipseq/liver_h3k4me3/ENCFF858FGH.fastq.gz", "file_size_human": "1.4 GB", "success": true, "md5_verified": true}
   ],
   "errors": [],
-  "summary": {"total_requested": 2, "successful": 2, "failed": 0, "total_size_human": "2.5 GB"}
+  "summary": {"total_requested": 2, "successful": 2, "failed": 0, "total_size": 2636816398, "total_size_human": "2.5 GB"}
 }
 ```
 

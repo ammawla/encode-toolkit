@@ -49,12 +49,21 @@
       "ftp.ebi.ac.uk",
       "gnomad.broadinstitute.org",
       "jaspar.elixir.no",
-      "cellxgene.cziscience.com",
       "github.com",
       "conda.anaconda.org",
       "cloud.r-project.org",
       "www.bioinformatics.babraham.ac.uk",
-      "meme-suite.org"
+      "meme-suite.org",
+      "encodeproject.org",
+      "census.cellxgene.cziscience.com",
+      "cellxgene-census-public-us-west-2.s3.us-west-2.amazonaws.com",
+      "great.stanford.edu",
+      "hgdownload.gi.ucsc.edu",
+      "bioconductor.org",
+      "cran.r-project.org",
+      "release-assets.githubusercontent.com",
+      "codeload.github.com",
+      "ldlink.nih.gov"
     ]
   },
   "userConfig": {

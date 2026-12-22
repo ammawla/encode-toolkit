@@ -21,9 +21,9 @@
 
 ### Fulco et al. 2019 — Activity-by-contact model for enhancer-gene mapping
 
-- **Citation:** Fulco CP, Nasser J, Jones TR, Munson G, Bergman DT, Subramanian V, Grossman SR, Anyoha R, Doughty BR, Patwardhan TA, Nguyen TH, Kane M, Perez EM, Duber NC, Lander ES, Engreitz JM. Activity-by-contact model of enhancer-gene specificity from thousands of CRISPR perturbations. Nature Genetics, 51(12):1664-1669, 2019.
+- **Citation:** Fulco CP, Nasser J, Jones TR, Munson G, Bergman DT, Subramanian V, Grossman SR, Anyoha R, Doughty BR, Patwardhan TA, Nguyen TH, Kane M, Perez EM, Durand NC, Lareau CA, Stamenova EK, Aiden EL, Lander ES, Engreitz JM. Activity-by-contact model of enhancer-promoter regulation from thousands of CRISPR perturbations. Nature Genetics, 51(12):1664-1669, 2019.
 - **DOI:** [10.1038/s41588-019-0538-0](https://doi.org/10.1038/s41588-019-0538-0)
-- **PMID:** 31784727 | **PMC:** PMC6935410
+- **PMID:** 31784727 | **PMC:** PMC6886585
 - **Citations:** ~800
 - **Key findings:** Used CRISPRi (CRISPR interference) to perturb thousands of candidate enhancers at the MYC and GATA1 loci, demonstrating that the product of enhancer activity (H3K27ac signal) and 3D contact frequency (Hi-C) predicts enhancer-gene regulatory relationships. The Activity-by-Contact (ABC) model provides a computational framework for integrating ENCODE ChIP-seq and Hi-C data to predict enhancer-gene links. Relevant for interpreting CRISPR screen results in the context of ENCODE regulatory annotations.
 
@@ -31,9 +31,9 @@
 
 ### Gasperini et al. 2019 — Genome-wide CRISPRi enhancer screen
 
-- **Citation:** Gasperini M, Hill AJ, McFaline-Figueroa JL, Martin B, Kim S, Zhang MD, Jackson D, Leith A, Schreiber J, Noble WS, Trapnell C, Ahfeldt T, Shendure J. A genome-wide framework for mapping gene regulation via cellular genetic screens. Cell, 176(1-2):377-390.e19, 2019.
+- **Citation:** Gasperini M, Hill AJ, McFaline-Figueroa JL, Martin B, Kim S, Zhang MD, Jackson D, Leith A, Schreiber J, Noble WS, Trapnell C, Ahituv N, Shendure J. A genome-wide framework for mapping gene regulation via cellular genetic screens. Cell, 176(1-2):377-390.e19, 2019.
 - **DOI:** [10.1016/j.cell.2018.11.029](https://doi.org/10.1016/j.cell.2018.11.029)
-- **PMID:** 30612741 | **PMC:** PMC6886585
+- **PMID:** 30612741 | **PMC:** PMC6690346
 - **Citations:** ~600
 - **Key findings:** Largest CRISPRi enhancer screen to date, perturbing ~5,000 candidate enhancers in K562 cells (an ENCODE Tier 1 cell line) and measuring effects on gene expression via single-cell RNA-seq. Identified 664 enhancer-gene pairs, revealing that most enhancers regulate the nearest gene but ~25% regulate more distal genes. Established the experimental framework for validating ENCODE-predicted regulatory elements using CRISPR perturbation. K562 CRISPRi screen data is available through ENCODE for analysis with this skill.
 
@@ -55,7 +55,7 @@
 
 ### Melnikov et al. 2012 — Systematic dissection of regulatory motifs
 
-- **Citation:** Melnikov A, Murugan A, Zhang X, Tesileanu T, Wang L, Rogov P, Feber S, Gnirke A, Callan CG Jr, Kinney JB, Kellis M, Lander ES, Mikkelsen TS. Systematic dissection and optimization of inducible enhancers in human cells using a massively parallel reporter assay. Nature Biotechnology, 30(3):271-277, 2012.
+- **Citation:** Melnikov A, Murugan A, Zhang X, Tesileanu T, Wang L, Rogov P, Feizi S, Gnirke A, Callan CG Jr, Kinney JB, Kellis M, Lander ES, Mikkelsen TS. Systematic dissection and optimization of inducible enhancers in human cells using a massively parallel reporter assay. Nature Biotechnology, 30(3):271-277, 2012.
 - **DOI:** [10.1038/nbt.2137](https://doi.org/10.1038/nbt.2137)
 - **PMID:** 22371084 | **PMC:** PMC3297981
 - **Citations:** ~600
@@ -67,7 +67,7 @@
 
 - **Citation:** Ernst J, Melnikov A, Zhang X, Wang L, Rogov P, Mikkelsen TS, Kellis M. Genome-scale high-resolution mapping of activating and repressive nucleotides in regulatory regions. Nature Biotechnology, 34(11):1180-1190, 2016.
 - **DOI:** [10.1038/nbt.3678](https://doi.org/10.1038/nbt.3678)
-- **PMID:** 27701403 | **PMC:** PMC5550734
+- **PMID:** 27701403 | **PMC:** PMC5125825
 - **Citations:** ~200
 - **Key findings:** Applied MPRA at genome scale to test >40,000 regulatory sequences, identifying individual nucleotides with activating or repressive effects. Demonstrated that MPRA can validate ENCODE-predicted regulatory elements and identify causal variants within GWAS loci. The analytical pipeline (barcode counting, DNA normalization, activity ratio calculation, statistical testing) is the basis for this skill's MPRA analysis workflow.
 
@@ -109,6 +109,6 @@
 
 - **Citation:** Hart T, Moffat J. BAGEL: a computational framework for identifying essential genes from pooled library screens. BMC Bioinformatics, 17:164, 2016.
 - **DOI:** [10.1186/s12859-016-1015-8](https://doi.org/10.1186/s12859-016-1015-8)
-- **PMID:** 27083490 | **PMC:** PMC4833924
+- **PMID:** 27083490 | **PMC:** PMC4833918
 - **Citations:** ~400
 - **Key findings:** Introduced BAGEL (Bayesian Analysis of Gene EssentiaLity), an alternative to MAGeCK for CRISPR screen analysis that uses a Bayesian classifier trained on reference essential and non-essential gene sets. BAGEL computes Bayes Factors for each gene, providing a principled statistical framework for gene essentiality classification. BAGEL2 extends this to handle both positive and negative selection screens. Included in this skill as an alternative analysis method alongside MAGeCK.

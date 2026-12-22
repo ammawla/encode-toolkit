@@ -9,7 +9,7 @@
 > the search response now carries the labels, organism, organ, biosample classification and
 > assemblies the client asks ENCODE to embed, plus `has_more` / `next_offset`; the file list
 > in section 4 is wrapped in `files` / `total` / `has_more` / `next_offset`; the assay list
-> in section 6 is the server's own vocabulary verbatim (74 titles). Accessions are unchanged,
+> in section 6 is the server's own vocabulary verbatim (80 titles). Accessions are unchanged,
 > and the counts were rechecked against the live portal in December 2026.
 
 ---
@@ -696,6 +696,12 @@ ENCODE's own output types (`"IDR thresholded peaks"`, `"pseudoreplicated peaks"`
     "proliferation CRISPR screen",
     "Flow-FISH CRISPR screen",
     "FACS CRISPR screen",
+    "Control CRISPR screen",
+    "Control MPRA",
+    "Control STARR-seq",
+    "perturbation followed by scRNA-seq",
+    "perturbation followed by snATAC-seq",
+    "pooled clone sequencing",
     "WGS",
     "genotyping array",
     "RNA microarray",
@@ -711,7 +717,7 @@ ENCODE's own output types (`"IDR thresholded peaks"`, `"pseudoreplicated peaks"`
     "Circulome-seq",
     "5' RLM RACE"
   ],
-  "count": 74
+  "count": 80
 }
 ```
 

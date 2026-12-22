@@ -34,7 +34,7 @@ What the server sends is what your request needs: the search filters or accessio
 
 ### The skills
 
-Skills are instructions that Claude reads. Some of them tell Claude how to query other public scientific databases when your question calls for it, for example Ensembl, the UCSC Genome Browser, NCBI E-utilities (ClinVar, GEO, PubMed), GTEx, the GWAS Catalog, gnomAD, JASPAR and CELLxGENE. Claude makes those requests from your machine with the tools you allow it to use. They carry the query itself, such as a gene name, a variant or a genomic region, and no account or credential. Each service's own privacy policy applies to requests sent to it.
+Skills are instructions that Claude reads. Some of them tell Claude how to query other public scientific databases when your question calls for it, for example Ensembl, the UCSC Genome Browser, NCBI E-utilities (ClinVar, GEO, PubMed), GTEx, the GWAS Catalog, gnomAD, JASPAR and CELLxGENE. Claude makes those requests from your machine with the tools you allow it to use. They carry the query itself, such as a gene name, a variant or a genomic region, and no ENCODE credential. Two skills go further, and say so before they do: `peak-annotation` can send a peak set (a BED file of regions) to the GREAT server at great.stanford.edu, and the LDlink API that `gwas-catalog` describes needs your own free LDlink token. Each service's own privacy policy applies to requests sent to it.
 
 The pipeline and installer skills include scripts, Dockerfiles and conda environment files. They download software from the usual public sources (conda-forge, bioconda, PyPI, CRAN, Bioconductor, GitHub, UCSC) only when you ask Claude to install tools or build a pipeline image.
 
@@ -59,7 +59,7 @@ Public ENCODE data needs no account. If you provide ENCODE access keys to reach 
 - Read from the keyring, the encrypted file or the `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` environment variables
 - Sent only to `encodeproject.org`
 - Never written to logs or to plain-text files
-- Removable at any time with the `encode_manage_credentials` tool
+- Stored keys are removable at any time with the `encode_manage_credentials` tool, which reports a failure if anything is left. Keys entered in the plugin's options are kept by Claude, not by ENCODE Toolkit, and are removed by clearing those options
 
 ## ENCODE's Own Policies
 

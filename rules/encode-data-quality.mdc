@@ -8,23 +8,30 @@ globs: "**/*.{py,R,r,sh,nf,wdl}"
 
 ## Quality Metrics by Assay
 
-### ChIP-seq (Landt et al. 2012)
+### ChIP-seq (current ENCODE standards)
+- Library complexity: NRF > 0.9, PBC1 > 0.9, PBC2 > 10
+- Usable fragments per replicate: 20M (TF and narrow histone marks), 45M (broad histone marks)
+- No FRiP threshold in the current standards
+- Require 2+ biological replicates; IDR for TF ChIP-seq, replicated or pseudoreplicated peaks for histone marks
+
+### ChIP-seq guidelines (Landt et al. 2012)
 - FRiP (Fraction of Reads in Peaks): >= 1%
 - NSC (Normalized Strand Cross-correlation): > 1.05
 - RSC (Relative Strand Cross-correlation): > 0.8
 - NRF (Non-Redundant Fraction): >= 0.8
-- Require 2+ biological replicates with IDR analysis
 
 ### ATAC-seq (ENCODE data standards; Yan et al. 2020)
-- TSS enrichment: >= 6
+- TSS enrichment (acceptable / ideal): GRCh38 5-7 / > 7, hg19 6-10 / > 10, mm10 10-15 / > 15
+- FRiP: > 0.3 (> 0.2 acceptable)
+- Library complexity: NRF > 0.9, PBC1 > 0.9, PBC2 > 3
 - Fragment size distribution: nucleosomal ladder pattern
 - Mitochondrial reads: < 20% after filtering
-- Require Tn5 transposase bias correction
+- Apply the Tn5 offset (+4 / -5 bp) to read ends
 
 ### RNA-seq (Conesa et al. 2016; ENCODE data standards)
 - Mapping rate: 70-90%
 - rRNA contamination: < 10%
-- Replicate correlation (Spearman): >= 0.9
+- Replicate correlation (Spearman): > 0.9 isogenic, > 0.8 anisogenic
 - Strandedness verification required
 
 ### WGBS (ENCODE data standards)
@@ -39,7 +46,8 @@ globs: "**/*.{py,R,r,sh,nf,wdl}"
 
 ### CUT&RUN/CUT&Tag (Nordin et al. 2023)
 - Different QC profile from ChIP-seq
-- Use CUT&RUN-specific suspect list, not ENCODE blacklist
+- ENCODE has no CUT&RUN or CUT&Tag data or standard
+- Use the CUT&RUN suspect list in addition to the ENCODE blacklist
 - Lower background expected than ChIP-seq
 
 ## ENCODE Audit Levels

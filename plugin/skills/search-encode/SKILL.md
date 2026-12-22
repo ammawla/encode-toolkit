@@ -82,7 +82,7 @@ encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", targ
 4. **Mixing organisms**: Human and mouse experiments use different assemblies (GRCh38 vs mm10) and cannot be directly compared. Always filter by `organism` to avoid mixing species in results.
 5. **Expecting file-level results from experiment search**: `encode_search_experiments` returns experiments, not individual files. If the user wants specific BED or bigWig files, use `encode_search_files` instead with `file_format` and `output_type` filters.
 6. **Searching for deprecated data**: The default `status="released"` is correct for most use cases. Archived or revoked experiments may have known quality issues. Only change status if the user explicitly needs historical data.
-7. **Functional characterization assays are a separate object type**: CRISPR screens ("CRISPR screen", "proliferation CRISPR screen", "Flow-FISH CRISPR screen", "FACS CRISPR screen"), MPRA and STARR-seq are stored as `FunctionalCharacterizationExperiment` objects, not `Experiment` objects. `encode_search_experiments` with one of these six assay titles searches that object type, `encode_get_experiment` opens them by accession, and `encode_search_files(assay_title="STARR-seq")` finds their files with or without `organism`. Only `encode_get_facets` cannot count them: it accepts `search_type="Experiment"` or `"File"` and refuses any other value.
+7. **Functional characterization assays are a separate object type**: CRISPR screens ("CRISPR screen", "proliferation CRISPR screen", "Flow-FISH CRISPR screen", "FACS CRISPR screen"), MPRA and STARR-seq are stored as `FunctionalCharacterizationExperiment` objects, not `Experiment` objects, and so are their controls ("Control CRISPR screen", "Control MPRA", "Control STARR-seq"), "perturbation followed by scRNA-seq", "perturbation followed by snATAC-seq" and "pooled clone sequencing". `encode_search_experiments` and `encode_get_facets` with one of these 12 assay titles search that object type, `encode_get_facets(search_type="FunctionalCharacterizationExperiment")` counts all of them, `encode_get_experiment` opens them by accession, and `encode_search_files(assay_title="STARR-seq")` finds their files.
 
 ## Gotchas
 
@@ -212,7 +212,7 @@ The full experiment record includes one count per audit severity (there is no ne
 
 The counts do not carry the audit messages themselves — open the experiment on encodeproject.org to read those.
 
-For ChIP-seq, also check: FRiP (fraction of reads in peaks) should be at least 1%, NSC (normalized strand coefficient) should exceed 1.05, and the experiment should have 2+ biological replicates.
+For ChIP-seq, also check: FRiP (fraction of reads in peaks) should be at least 1% (the Landt et al. 2012 guideline; the current ENCODE ChIP-seq standards set no FRiP threshold), NSC (normalized strand coefficient) should exceed 1.05, and the experiment should have 2+ biological replicates.
 
 ### Step 5: List Preferred Default Files
 
@@ -413,12 +413,13 @@ Step 2: Open one and find its files
   encode_get_experiment(accession="ENCSR800VEG")
   encode_search_files(assay_title="proliferation CRISPR screen")
 
-Step 3 (optional): Cross-check the counts of every title on the ENCODE portal
-  https://www.encodeproject.org/search/?type=FunctionalCharacterizationExperiment&status=released
-  -> assay_title counts, all organisms (December 2026): Flow-FISH CRISPR screen (281),
-     MPRA (125), proliferation CRISPR screen (59), STARR-seq (41), FACS CRISPR screen (25),
-     CRISPR screen (3), plus control and other titles. encode_get_facets cannot give
-     these counts (see Pitfall 7).
+Step 3 (optional): Count every title
+  encode_get_facets(search_type="FunctionalCharacterizationExperiment")
+  -> assay_title counts, all organisms and all statuses (December 2026; the facets also count revoked and archived experiments: 775 released, 91 revoked, 3 archived): Flow-FISH CRISPR screen (353),
+     pooled clone sequencing (134), MPRA (125), proliferation CRISPR screen (78),
+     Control MPRA (54), STARR-seq (42), Control CRISPR screen (40), FACS CRISPR screen (25),
+     perturbation followed by snATAC-seq (8), CRISPR screen (5), Control STARR-seq (3),
+     perturbation followed by scRNA-seq (2)
 ```
 
 ### 4. File-level search: "Find all replicated peak BED files for human brain Histone ChIP-seq"

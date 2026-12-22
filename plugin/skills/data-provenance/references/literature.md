@@ -60,7 +60,7 @@
 - **Citation:** Amstutz P, Crusoe MR, Tijanic N, Chapman B, Chilton J, Heuer M, Kartashov A, Leehr D, Menager H, Nedeljkovich M, Scales M, Soiland-Reyes S, Stojanovic L. Common Workflow Language, v1.0. *Specification*, Common Workflow Language working group, 2016.
 - **DOI:** [10.6084/m9.figshare.3115156.v2](https://doi.org/10.6084/m9.figshare.3115156.v2)
 - **Citations:** ~600
-- **Key findings:** Defined the Common Workflow Language (CWL), an open standard for describing analysis workflows in a portable, interoperable manner. CWL specifications are vendor-neutral and can be executed across different workflow engines. ENCODE pipelines were originally specified in CWL/WDL formats, and the standard provides a formal framework for capturing the complete computational provenance of a workflow, from input data to final outputs.
+- **Key findings:** Defined the Common Workflow Language (CWL), an open standard for describing analysis workflows in a portable, interoperable manner. CWL specifications are vendor-neutral and can be executed across different workflow engines. ENCODE's current uniform processing pipelines are written in WDL, a related workflow language, and the standard provides a formal framework for capturing the complete computational provenance of a workflow, from input data to final outputs.
 
 ---
 
