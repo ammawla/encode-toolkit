@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- `CLONE.md`, and the steps in the clone-count workflow that committed it and pushed to `main`.
+  The workflow still updates the gist behind the README badge.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

@@ -10,7 +10,7 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
-# The gist, the GIST_ID secret and the push all authenticate with SECRET_TOKEN;
+# The gist and the GIST_ID secret authenticate with SECRET_TOKEN;
 # GITHUB_TOKEN is only used by the checkout.
 permissions:
   contents: read
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      # Keep GITHUB_TOKEN out of .git/config; the push step sets its own authenticated remote.
+      # Keep GITHUB_TOKEN out of .git/config; nothing in this job pushes.
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -53,7 +53,6 @@ jobs:
                 echo "$gist_id" | gh secret set GIST_ID
                 echo "GIST=$gist_id" >> "$GITHUB_OUTPUT"
                 cp clone.json clone_before.json
-                git rm --ignore-unmatch CLONE.md
               fi
           else
               echo "GIST_ID not found. Creating a gist..."
@@ -84,30 +83,3 @@ jobs:
             --user "$GH_ACTOR:$SECRET_TOKEN" \
             -H "Content-Type: application/json" \
             -d @post_clone.json "https://api.github.com/gists/$GIST" -o /dev/null
-
-          if [ ! -f CLONE.md ]; then
-            shields="https://img.shields.io/badge/dynamic/json?color=success&label=Clone&query=count&url="
-            url="https://gist.githubusercontent.com/$GH_ACTOR/$GIST/raw/clone.json"
-            repo="https://github.com/$GH_REPO"
-            {
-              echo ''
-              echo '**Badge Markdown**'
-              echo ''
-              echo '```markdown'
-              echo "[![GitHub Clones]($shields$url&logo=github)]($repo)"
-              echo '```'
-            } > CLONE.md
-
-            git add CLONE.md
-            git config --global user.name "GitHub Action"
-            git config --global user.email "action@github.com"
-            git commit -m "Create clone count badge"
-          fi
-
-      - name: Push changes
-        env:
-          SECRET_TOKEN: ${{ secrets.SECRET_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          git remote set-url origin "https://x-access-token:$SECRET_TOKEN@github.com/$GH_REPO.git"
-          git push origin HEAD:main || echo "Nothing to push"
