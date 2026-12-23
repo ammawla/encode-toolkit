@@ -62,31 +62,28 @@
 
 ---
 
-### Chen et al. 2024 — gnomAD v4: expanded diversity and non-coding constraint
+### Chen et al. 2024 — gnomAD genomes and non-coding constraint (Gnocchi)
 
 - **Citation:** Chen S, Francioli LC, Goodrich JK, Collins RL, Kanai M, Wang
   Q, Alfoldi J, Watts NA, Vittal C, Gauthier LD, et al. A genomic mutational
   constraint map using variation in 76,156 human genomes. Nature,
   625(7993):92-100, 2024.
 - **DOI:** [10.1038/s41586-023-06045-0](https://doi.org/10.1038/s41586-023-06045-0)
-- **PMID:** 38057664 | **PMC:** PMC10764060
+- **PMID:** 38057664 | **PMC:** PMC11629659
 - **Citations:** ~200
-- **Key findings:** gnomAD v4 expanded to 807,162 exomes and 76,215 whole
-  genomes with substantially improved global population diversity — including
-  the largest cohorts to date of Middle Eastern (4,513), South Asian (20,969),
-  and East Asian (20,950) individuals, partially addressing the historical
-  Eurocentric bias of previous releases. The landmark contribution was
-  extension of mutational constraint analysis from coding regions to the non-
-  coding genome, identifying 4.2% of non-coding sequence under significant
-  purifying selection based on depletion of rare variants relative to neutral
-  expectation. These non-coding constrained regions are highly enriched for
-  ENCODE-annotated enhancers, CTCF binding sites, and ultraconserved elements,
-  providing independent population-genetic validation that ENCODE functional
-  annotations identify biologically important regulatory elements. The non-
-  coding constraint scores enable the gnomad-variants skill to prioritize
-  ENCODE regulatory regions not just by chromatin state but by evolutionary
-  intolerance to mutation — a constrained enhancer carrying a rare variant is
-  a far higher priority for functional follow-up than an unconstrained one.
+- **Key findings:** Released 76,156 whole genomes from gnomAD (v3.1) and used
+  them to build a constraint map for the whole genome, Gnocchi (genomic
+  non-coding constraint of haploinsufficient variation), from a mutational
+  model that accounts for local sequence context and regional genomic
+  features. Coding sequence is on average more constrained than non-coding
+  sequence; within the non-coding genome, constrained regions are enriched for
+  known regulatory elements and for variants implicated in complex diseases
+  and traits, and more constrained regulatory elements tend to regulate more
+  constrained genes. This gives population-genetic support to ENCODE
+  regulatory annotations and lets the gnomad-variants skill rank ENCODE
+  regulatory regions by intolerance to variation as well as by chromatin
+  state. (The larger gnomAD v4 release, 730,947 exomes and 76,215 genomes, is
+  described on the gnomAD website, not in this paper.)
 
 ---
 
@@ -97,7 +94,7 @@
 ### Collins et al. 2020 — gnomAD structural variant resource
 
 - **Citation:** Collins RL, Brand H, Karczewski KJ, Zhao X, Alfoldi J,
-  Francioli LC, Khera AV, Lowber C, Gauthier LD, Wang H, et al. A structural
+  Francioli LC, Khera AV, Lowther C, Gauthier LD, Wang H, et al. A structural
   variation reference for medical and population genetics. Nature,
   581(7809):444-451, 2020.
 - **DOI:** [10.1038/s41586-020-2287-8](https://doi.org/10.1038/s41586-020-2287-8)
@@ -155,11 +152,11 @@
 ### Whiffin et al. 2017 — Using variant frequencies to inform clinical decisions
 
 - **Citation:** Whiffin N, Minikel E, Walsh R, O'Donnell-Luria AH, Karczewski
-  K, Ing AY, Barber PJF, Ing A, Thomson KL, Consortium TE, et al. Using high-
+  K, Ing AY, Barton PJR, Funke B, Cook SA, MacArthur D, Ware JS. Using high-
   resolution variant frequencies to empower clinical genome interpretation.
   Genetics in Medicine, 19(10):1151-1158, 2017.
 - **DOI:** [10.1038/gim.2017.26](https://doi.org/10.1038/gim.2017.26)
-- **PMID:** 28518168 | **PMC:** PMC5633148
+- **PMID:** 28518168 | **PMC:** PMC5563454
 - **Citations:** ~800
 - **Key findings:** Developed a formal statistical framework for calculating
   the maximum credible population allele frequency (AF) for a pathogenic
@@ -190,7 +187,7 @@
   to human disease in 281,104 UK Biobank exomes. Nature, 597(7877):527-532,
   2021.
 - **DOI:** [10.1038/s41586-021-03855-y](https://doi.org/10.1038/s41586-021-03855-y)
-- **PMID:** 34375979 | **PMC:** PMC8459922
+- **PMID:** 34375979 | **PMC:** PMC8458098
 - **Citations:** ~500
 - **Key findings:** Analyzed 281,104 UK Biobank exomes to identify rare
   variant associations with 7,994 phenotypes using gene-burden tests that

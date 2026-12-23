@@ -14,43 +14,58 @@ Layers four or more ENCODE data types -- RNA-seq, ATAC-seq, Histone ChIP-seq, Hi
 
 ## Example Session
 
-A scientist builds a complete regulatory landscape of human liver by layering five data types: H3K27ac ChIP-seq, H3K4me1 ChIP-seq, ATAC-seq, RNA-seq, and Hi-C. The goal is to identify active enhancers driving liver-specific gene expression and link them to target genes.
+A scientist builds a regulatory landscape of human liver by layering six data types: H3K27ac, H3K4me1 and H3K4me3 ChIP-seq, ATAC-seq, total RNA-seq, and intact Hi-C. The goal is to identify active enhancers driving liver gene expression and link them to target genes.
 
 ### Step 1: Inventory All Available Liver Data
 
 ```
-encode_get_facets(organ="liver", organism="Homo sapiens")
+encode_get_facets(organ="liver", organism="Homo sapiens", biosample_type="tissue")
 ```
 
-Liver tissue has strong multi-omic coverage: Histone ChIP-seq (H3K27ac: 8, H3K4me1: 6, H3K4me3: 7, H3K27me3: 5), ATAC-seq (5), total RNA-seq (12), Hi-C (3), TF ChIP-seq (14 targets). Sufficient for full integration.
+Human liver tissue has multi-omic coverage: Histone ChIP-seq (50 experiments; H3K27ac: 8, H3K4me1: 8, H3K4me3: 9, H3K27me3: 7), TF ChIP-seq (40), total RNA-seq (9), ATAC-seq (8), WGBS (4), and intact Hi-C (2). Enough for full integration. ENCODE's Hi-C data is mostly "intact Hi-C"; searching `assay_title="Hi-C"` reaches only a handful of older experiments.
 
 ### Step 2: Select Donor-Matched Experiments
 
-Search each layer separately (`encode_search_experiments` per assay + target), then pick one high-quality experiment per assay, prioritizing donor-matched data from the same lab:
+Search each layer separately (`encode_search_experiments` per assay + target), then pick one experiment per assay, prioritizing data from a single donor. The right lobe of liver from donor ENCDO912EIY (female, 47 years) has every layer:
 
-| Layer | Accession | Biosample | Lab | Audit |
-|---|---|---|---|---|
-| H3K27ac | ENCSR832RBL | liver, adult male 37y | Ren, UCSD | Clean |
-| H3K4me1 | ENCSR537BCG | liver, adult male 37y | Ren, UCSD | Clean |
-| ATAC-seq | ENCSR862GLC | liver, adult male 37y | Ren, UCSD | Clean |
-| total RNA-seq | ENCSR094PJT | liver, adult female 51y | Gingeras, CSHL | WARNING: 1 |
-| Hi-C | ENCSR128LUB | liver, adult male 32y | Ren, UCSD | Clean |
+| Layer | Accession | Lab | Audit |
+|---|---|---|---|
+| H3K27ac | ENCSR779ISJ | Bernstein, Broad | WARNING: 8 |
+| H3K4me1 | ENCSR589JCY | Bernstein, Broad | WARNING: 8 |
+| H3K4me3 | ENCSR249KTU | Bernstein, Broad | WARNING: 8 |
+| ATAC-seq | ENCSR516CPW | Snyder, Stanford | WARNING: 2 |
+| total RNA-seq | ENCSR323GUF | Wold, Caltech | internal-action flags only |
+| intact Hi-C | ENCSR753CKM | Aiden, Baylor | internal-action flags only |
 
-H3K27ac, H3K4me1, and ATAC-seq are donor-matched -- ideal for peak-level intersection. RNA-seq and Hi-C come from different donors, acceptable for expression filtering and contact-based linkage but noted for provenance.
+All six layers are donor-matched, which suits peak-level intersection and contact-based linkage. They come from four labs, so note possible batch effects. Read the audit warnings before using the histone data.
 
 ### Step 3: Track, Compare, and Download
 
-Track all five experiments, then verify compatibility across the peak-layer trio:
+Track all six experiments, then check compatibility between the peak layers:
 
 ```
-encode_compare_experiments(accession1="ENCSR832RBL", accession2="ENCSR862GLC")
+encode_compare_experiments(accession1="ENCSR779ISJ", accession2="ENCSR516CPW")
+```
+
+The verdict is `COMPATIBLE_WITH_CAVEATS`: same organism, assembly (GRCh38), biosample type and organ, with warnings for the different assay types and the different labs (Bernstein vs. Snyder).
+
+Pick the peak files. ENCODE's histone pipeline makes no "IDR thresholded peaks". These histone experiments are single-replicate, so ask for their pseudoreplicated peaks together with `preferred_default=True`; take the ATAC-seq pseudoreplicated peaks the same way:
+
+```
+encode_list_files(experiment_accession="ENCSR779ISJ", file_format="bed", output_type="pseudoreplicated peaks", assembly="GRCh38", preferred_default=True)
+encode_list_files(experiment_accession="ENCSR516CPW", file_format="bed", output_type="pseudoreplicated peaks", assembly="GRCh38", preferred_default=True)
+```
+
+The histone files are ENCFF271HJI (H3K27ac), ENCFF189UID (H3K4me1) and ENCFF504QPL (H3K4me3); the ATAC-seq file is ENCFF318SNW. The ATAC-seq experiment also has IDR thresholded peaks (ENCFF912MCC), but use one ATAC-seq peak type throughout. Add the RNA-seq gene quantifications (ENCFF701OLG) and the Hi-C loops (ENCFF498XDH, bedpe):
+
+```
 encode_download_files(
-    file_accessions=["ENCFF421LMC", "ENCFF817BNA", "ENCFF739QPB", "ENCFF210TSQ", "ENCFF493HVL"],
+    file_accessions=["ENCFF271HJI", "ENCFF189UID", "ENCFF504QPL", "ENCFF318SNW", "ENCFF701OLG", "ENCFF498XDH"],
     download_dir="/data/liver_multiomics", organize_by="experiment"
 )
 ```
 
-Compatibility confirmed: same organism, assembly (GRCh38), organ, and lab. All files MD5-verified.
+Each file is MD5-verified after download.
 
 ### Step 4: Identify Active Enhancers
 
@@ -75,24 +90,26 @@ Filter to genes with TPM >= 1 in liver RNA-seq. Enhancers without a Hi-C link fa
 
 ### Step 6: Results
 
+Report the counts at each stage of the funnel:
+
 ```
-H3K27ac peaks (post-blacklist):       62,413
-ATAC-seq peaks (post-blacklist):      81,297
-H3K4me1 peaks (post-blacklist):       74,510
-Triple-positive enhancers:             26,148
-  With Hi-C-supported gene link:       9,712  (37.1%)
-  Nearest-gene fallback:              16,436  (62.9%)
-Near liver-expressed genes (total):   24,803  (94.9%)
+H3K27ac peaks (post-blacklist):       N
+ATAC-seq peaks (post-blacklist):      N
+H3K4me1 peaks (post-blacklist):       N
+Triple-positive enhancers:            N
+  With Hi-C-supported gene link:      N  (%)
+  Nearest-gene fallback:              N  (%)
+Near liver-expressed genes (total):   N  (%)
 ```
 
-The 37.1% Hi-C linkage rate reflects the resolution limit of Hi-C data (5-25kb bins). Known liver-specific enhancer regions upstream of ALB, APOB, and CYP3A4 are captured with triple-positive signal and Hi-C-confirmed gene links, validating the approach. Super-enhancer clusters at SERPINA1 and HNF4A loci carry the strongest H3K27ac signal.
+Expect a minority of enhancers to get a Hi-C-supported link: loop calls cover only part of the genome, and Hi-C resolution (5-25kb bins) limits which elements can be assigned. As a sanity check, look for triple-positive signal at well-known liver genes such as ALB, APOB, SERPINA1 and HNF4A; the strongest H3K27ac clusters are candidates for ROSE super-enhancer calling.
 
 ### Step 7: Log Provenance
 
 ```
 encode_log_derived_file(
     file_path="/data/liver_multiomics/active_enhancers_liver.bed",
-    source_accessions=["ENCSR832RBL", "ENCSR537BCG", "ENCSR862GLC", "ENCSR094PJT", "ENCSR128LUB"],
+    source_accessions=["ENCSR779ISJ", "ENCSR589JCY", "ENCSR249KTU", "ENCSR516CPW", "ENCSR323GUF", "ENCSR753CKM"],
     description="Active liver enhancers: H3K27ac+H3K4me1+ATAC, TSS-subtracted, Hi-C-linked",
     file_type="enhancer_catalog", tool_used="bedtools v2.31.0",
     parameters="blacklist=hg38-blacklist.v2; intersect+pairtobed; ABC linkage; TPM>=1"

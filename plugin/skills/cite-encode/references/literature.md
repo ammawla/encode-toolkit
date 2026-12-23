@@ -1,6 +1,6 @@
 # Cite ENCODE — Literature References
 
-**Last updated:** 2026-03-07
+**Last updated:** 2026-09-23
 **Purpose:** Reference catalog for the cite-encode skill — papers on ENCODE project publications, portal citation standards, and prepublication data sharing principles that guide proper attribution of ENCODE data.
 
 ---
@@ -37,9 +37,9 @@
 
 ### Luo et al. 2020 — ENCODE portal updates with DOI system
 
-- **Citation:** Luo Y, Hitz BC, Gabdank I, Hilton JA, Kagda MS, Lam B, Myers Z, Sud P, Jou J, Lin K, Baymuradov UK, Graham K, Litton C, Miyasato SR, Strattan JS, Jolanki O, Lee JW, Tanaka FY, Batchelder JE, Takeo I, Cherry JM. New developments on the Encyclopedia of DNA Elements (ENCODE) data portal. *Nucleic Acids Research*, 48(D1), D882-D889, 2020.
+- **Citation:** Luo Y, Hitz BC, Gabdank I, Hilton JA, Kagda MS, Lam B, Myers Z, Sud P, Jou J, Lin K, Baymuradov UK, Graham K, Litton C, Miyasato SR, Strattan JS, Jolanki O, Lee JW, Tanaka FY, Adenekan P, O'Neill E, Cherry JM. New developments on the Encyclopedia of DNA Elements (ENCODE) data portal. *Nucleic Acids Research*, 48(D1), D882-D889, 2020.
 - **DOI:** [10.1093/nar/gkz1062](https://doi.org/10.1093/nar/gkz1062)
-- **PMID:** 31713622 | **PMC:** PMC7145564
+- **PMID:** 31713622 | **PMC:** PMC7061942
 - **Citations:** ~800
 - **Key findings:** Introduced the DOI system for ENCODE experiments and annotations, enabling stable, citable references to specific datasets. Also reported new data visualization tools, improved quality metrics displays, and expanded metadata for experiment provenance. The DOI system is fundamental to the cite-encode skill, as it provides permanent identifiers that can be included in publications to ensure reproducible data access.
 

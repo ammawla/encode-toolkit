@@ -1,6 +1,6 @@
-# ENCODE CUT&RUN / CUT&Tag Analysis Environment
+# ENCODE Toolkit CUT&RUN pipeline / CUT&Tag analysis environment
 # Covers: antibody-targeted chromatin profiling
-# Standards: Skene & Henikoff 2017 (CUT&RUN), Kaya-Okur et al. 2019 (CUT&Tag)
+# Methods: Skene & Henikoff 2017 (CUT&RUN), Kaya-Okur et al. 2019 (CUT&Tag); ENCODE has no CUT&RUN standard
 # Usage: conda env create -f cutandrun-env.yml
 name: encode-cutandrun
 channels:
@@ -16,6 +16,7 @@ dependencies:
   # Peak calling
   - macs2==2.2.9.1
   # SEACR peak calling (shell script + R)
+  - seacr==1.3
   - r-base>=4.3
   # Signal processing and spike-in normalization
   - deeptools==3.5.5

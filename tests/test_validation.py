@@ -192,15 +192,43 @@ class TestValidateRedirectUrl:
         url = "https://encode-files.s3.amazonaws.com/data/file.bam"
         assert validate_redirect_url(url) == url
 
+    def test_valid_private_bucket_redirect(self):
+        # revoked, in progress, replaced and deleted files redirect to a presigned URL here
+        for host in ("encode-private.s3.amazonaws.com", "encode-private.s3.us-west-2.amazonaws.com"):
+            url = f"https://{host}/2020/01/01/abc/ENCFF142ITE.bed.gz?X-Amz-Signature=x"
+            assert validate_redirect_url(url) == url
+
     def test_valid_s3_files_regional_redirect(self):
         """Cover lines 186-187: encode-files regional S3 redirect host passes."""
         url = "https://encode-files.s3.us-west-2.amazonaws.com/data/file.bam"
         assert validate_redirect_url(url) == url
 
-    def test_valid_plain_s3_redirect(self):
-        """Cover lines 186-187: plain s3.amazonaws.com redirect passes."""
-        url = "https://s3.amazonaws.com/encode-public/data/file.bed"
+    @pytest.mark.parametrize("bucket", ["encode-public", "encode-files", "encode-private"])
+    def test_path_style_s3_redirect_to_an_encode_bucket_passes(self, bucket):
+        url = f"https://s3.amazonaws.com/{bucket}/data/file.bed"
         assert validate_redirect_url(url) == url
+
+    @pytest.mark.parametrize("path", ["/someone-elses-bucket/file.bed", "/encode-public-copy/file.bed", "/", ""])
+    def test_path_style_s3_redirect_to_any_other_bucket_is_rejected(self, path):
+        """On s3.amazonaws.com the bucket is the first path segment: the host alone proves nothing."""
+        with pytest.raises(ValueError, match="Redirect bucket not allowed"):
+            validate_redirect_url(f"https://s3.amazonaws.com{path}")
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "/encode-public/../someone-elses-bucket/file.bed",
+            "/encode-public/%2e%2e/someone-elses-bucket/file.bed",
+            "/encode-public/%2E%2E%2Fsomeone-elses-bucket/file.bed",
+            "/encode-public%2F..%2Fsomeone-elses-bucket/file.bed",
+            "/./someone-elses-bucket/file.bed",
+            "//someone-elses-bucket/encode-public/file.bed",
+        ],
+    )
+    def test_path_style_s3_redirect_cannot_step_out_of_the_bucket(self, path):
+        """The HTTP client resolves dot segments before sending, so they must not get past the check."""
+        with pytest.raises(ValueError, match="Redirect bucket not allowed"):
+            validate_redirect_url(f"https://s3.amazonaws.com{path}")
 
     def test_reject_non_https_redirect(self):
         """Cover lines 184-185: HTTP scheme is rejected."""

@@ -5,7 +5,7 @@
 Protocol (MCP) specification, the ENCODE data portal API, and project documentation that inform
 server installation, configuration, and connectivity.
 
-The setup skill guides users through installing the ENCODE MCP server, configuring API credentials
+The setup skill guides users through installing the ENCODE Toolkit MCP server, configuring API credentials
 (optional, for unreleased data), verifying tool connectivity, and understanding the plugin's
 capabilities. Setup requires understanding three foundational resources: the MCP specification
 that defines server-client communication, the ENCODE portal API that the server wraps, and the
@@ -84,14 +84,16 @@ essential for setup because it determines query capabilities, authentication, an
   - Endpoints: /search/, /experiments/, /files/, /biosample-types/
   - Query syntax: field=value with URL encoding
   - Response format: JSON-LD with @context, @id, @type fields
-  - Pagination: limit and offset parameters
+  - Pagination: limit only (a number or "all"); there is no offset parameter, so the server requests offset+limit hits and slices the page itself
   - Authentication: HTTP Basic Auth (access_key:secret_key)
 
   Rate limiting: ~10 requests/second for unauthenticated access. The MCP server respects
   this through request throttling. Authentication is optional — all released data is
-  public. Credentials are only needed for unreleased/embargoed datasets. The setup skill
-  configures credentials using OS keyring (macOS Keychain, Linux Secret Service, Windows
-  Credential Locker) for secure storage, never in plaintext config files.
+  public. Credentials are only needed for unreleased/embargoed datasets. Keys stored with
+  encode_manage_credentials go to the OS keyring (macOS Keychain, Linux Secret Service,
+  Windows Credential Manager), or, without one, to a file only the user's account can read;
+  keys from the plugin options or the ENCODE_ACCESS_KEY/ENCODE_SECRET_KEY environment
+  variables take priority and stay in memory.
 
   Controlled vocabularies determine valid query parameters:
   - biosample_ontology: UBERON, CL, CLO, EFO terms

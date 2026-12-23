@@ -1,6 +1,6 @@
 ---
 name: multi-omics-integration
-description: Integrate multiple ENCODE data types (RNA-seq, ATAC-seq, Histone ChIP-seq, TF ChIP-seq) for a tissue/cell type to build a comprehensive regulatory landscape. Use when the user wants to answer "what are the enhancers, promoters, and regulatory elements active in my tissue, and which transcription factors control them?" by layering expression, chromatin accessibility, histone marks, and TF binding data. Follows the Mawla et al. 2023 framework for cross-assay integration of islet cell type-specific data. Handles chromatin state annotation (ChromHMM), enhancer-gene linkage, TF motif enrichment, and cell type-specific regulatory element identification. Use for ANY multi-omic analysis, enhancer discovery, regulatory network construction, or epigenomic characterization using ENCODE data.
+description: Integrate multiple ENCODE data types (RNA-seq, ATAC-seq, Histone ChIP-seq, TF ChIP-seq) for a tissue/cell type to build a comprehensive regulatory landscape. Use when the user wants to answer "what are the enhancers, promoters, and regulatory elements active in my tissue, and which transcription factors control them?" by layering expression, chromatin accessibility, histone marks, and TF binding data. Follows the Mawla et al. 2023 framework for cross-assay integration of islet cell type-specific data. Handles chromatin state annotation (ChromHMM), enhancer-gene linkage, TF motif enrichment, and cell type-specific regulatory element identification. Use for multi-omic analysis, enhancer discovery, regulatory network construction, or epigenomic characterization using ENCODE data.
 ---
 
 # Multi-Omics Integration of ENCODE Data
@@ -41,7 +41,7 @@ Mawla et al. (2023, BMC Genomics) demonstrated this integrative approach by comp
 - **ChromHMM** (Ernst & Kellis 2017, Nature Protocols, 711 citations): The standard tool for chromatin state segmentation. Uses combinatorial patterns of histone marks to annotate genome into functional states (active promoter, enhancer, repressed, etc.). [DOI](https://doi.org/10.1038/nprot.2017.124)
 - **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Created unified chromatin state annotations across 66 mouse epigenomes. 18 chromatin states annotated. Demonstrated that bivalent chromatin is enriched in silencers and polycomb targets.
 - **ENCODE cCRE Registry** (ENCODE Project Consortium 2020, Nature): Defined ~926,000 candidate cis-regulatory elements (cCREs) in the human genome classified as promoter-like, enhancer-like, or CTCF-bound, using DNase, H3K4me3, H3K27ac, and CTCF signals.
-- **SCENIC+** (Gonzalez-Blas et al. 2022, Nature Methods, 369 citations): Single-cell multi-omic inference of enhancers and gene regulatory networks. Predicts genomic enhancers, upstream TFs, and target genes from joint chromatin accessibility and expression data. [DOI](https://doi.org/10.1038/s41592-023-01938-4)
+- **SCENIC+** (Bravo González-Blas et al. 2023, Nature Methods, 369 citations): Single-cell multi-omic inference of enhancers and gene regulatory networks. Predicts genomic enhancers, upstream TFs, and target genes from joint chromatin accessibility and expression data. [DOI](https://doi.org/10.1038/s41592-023-01938-4)
 - **Minnoye et al. 2021** (Nature Reviews Methods Primers, 125 citations): Comprehensive review of chromatin accessibility profiling methods. Discusses orthogonal assays needed to interpret accessible regions — enhancer-promoter proximity, TF binding, regulatory function.
 - **Roadmap Epigenomics** (Kundaje et al. 2015, Nature, 4,800+ citations): Mapped chromatin states across 111 human reference epigenomes. Established the canonical histone mark signatures for functional annotation.
 - **ENCODE Blacklist** (Amemiya et al. 2019, Scientific Reports, 1,372 citations): Defined problematic genomic regions to filter from all functional genomics analyses. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
@@ -138,8 +138,8 @@ ATAC-seq        |      N      |     N      |   N  | narrowPeak, bigWig
 H3K27ac ChIP    |      N      |     N      |   N  | narrowPeak
 H3K4me1 ChIP    |      N      |     N      |   N  | narrowPeak
 H3K4me3 ChIP    |      N      |     N      |   N  | narrowPeak
-H3K27me3 ChIP   |      N      |     N      |   N  | broadPeak
-H3K36me3 ChIP   |      N      |     N      |   N  | broadPeak
+H3K27me3 ChIP   |      N      |     N      |   N  | narrowPeak
+H3K36me3 ChIP   |      N      |     N      |   N  | narrowPeak
 TF ChIP-seq     |      N      |     N (TFs)|   N  | narrowPeak
 ```
 
@@ -152,9 +152,9 @@ TF ChIP-seq     |      N      |     N (TFs)|   N  | narrowPeak
 | Assay | Key Quality Metric | Threshold |
 |-------|-------------------|-----------|
 | RNA-seq | Mapping rate, library complexity | >80% mapping, >15,000 genes detected |
-| ATAC-seq | FRiP, TSS enrichment, fragment size | FRiP >1%, TSS enrichment >5, nucleosomal ladder |
-| Histone ChIP | FRiP, NSC, RSC, NRF | FRiP >1%, NSC >1.05, RSC >0.8, NRF >0.8 |
-| TF ChIP | FRiP, IDR consistency | FRiP >1%, IDR peaks available |
+| ATAC-seq | FRiP, TSS enrichment, fragment size | FRiP >0.3 (>0.2 acceptable), TSS enrichment ≥5 (GRCh38) / ≥10 (mm10), nucleosomal ladder |
+| Histone ChIP | FRiP, NSC, RSC, NRF | FRiP >1%, NSC >1.05, RSC >0.8, NRF >0.8 (Landt et al. 2012; current ENCODE standards set no FRiP threshold) |
+| TF ChIP | FRiP, IDR consistency | FRiP >1% (Landt et al. 2012), IDR rescue and self-consistency ratios below 2 |
 
 ### Download Strategy
 
@@ -170,16 +170,32 @@ encode_list_files(
 )
 ```
 
-**ATAC-seq / Histone ChIP-seq**: IDR thresholded peaks + signal tracks
+**ATAC-seq**: pseudoreplicated peaks (usually the preferred default) + signal tracks. ATAC-seq experiments also have "IDR thresholded peaks"; use one ATAC-seq peak type for every experiment.
 ```
 encode_list_files(
     experiment_accession="ENCSR...",
-    output_type="IDR thresholded peaks",
-    assembly="GRCh38"
+    file_format="bed",
+    output_type="pseudoreplicated peaks",
+    assembly="GRCh38",
+    preferred_default=True
 )
 ```
 
-For broad histone marks (H3K27me3, H3K36me3, H3K9me3), use broadPeak instead of narrowPeak.
+**Histone ChIP-seq**: replicated or pseudoreplicated peaks. The ENCODE histone pipeline does not produce "IDR thresholded peaks" (only a handful of legacy files carry that label), so filtering on that output type returns nothing for almost every histone experiment. Set `output_type` together with `preferred_default=True`:
+1. **Replicated peaks** (2+ biological replicates)
+2. **Pseudoreplicated peaks** (single replicate)
+```
+encode_list_files(
+    experiment_accession="ENCSR...",
+    file_format="bed",
+    output_type="replicated peaks",  # "pseudoreplicated peaks" for a single-replicate experiment
+    assembly="GRCh38",
+    preferred_default=True
+)
+```
+`preferred_default=True` alone is not enough: a replicated experiment often has both its replicated and its pseudoreplicated file flagged. Keep one file per experiment; if several remain, take the one whose `biological_replicates` covers all of the experiment's replicates.
+
+The ENCODE histone pipeline writes peaks as bed narrowPeak for every mark, including the broad marks (H3K27me3, H3K36me3, H3K9me3). The only released GRCh38 broadPeak histone files are 34 H3K9me3 files from one lab, and the few H3K27me3 and H3K36me3 broadPeak files are legacy hg19 files, so do not filter on `file_type="bed broadPeak"`. If you need broad domains, call them yourself from the BAM files (e.g. `macs2 callpeak --broad`).
 
 **TF ChIP-seq**: IDR thresholded peaks
 ```
@@ -472,7 +488,7 @@ For the integrated regulatory landscape:
 
 ## Histone Mark Interpretation Reference
 
-For detailed biological meaning of each histone mark, ChromHMM combinatorial states, functional categories (active promoters, active/poised enhancers, super-enhancers, silencers), contradictions, and cancer-specific states, consult the comprehensive reference at `skills/histone-aggregation/references/histone-marks-reference.md` (1,442 lines, 21 marks, 37 key papers).
+For detailed biological meaning of each histone mark, ChromHMM combinatorial states, functional categories (active promoters, active/poised enhancers, super-enhancers, silencers), contradictions, and cancer-specific states, consult the comprehensive reference at `skills/histone-aggregation/references/histone-marks-reference.md` (1,442 lines, 21 marks, 74 references).
 
 ## Walkthrough: Integrating Epigenomic, Transcriptomic, and 3D Genome Data for a Gene Locus
 
@@ -489,14 +505,16 @@ Expected output:
 ```json
 {
   "assay_title": [
-    {"term": "Histone ChIP-seq", "count": 45},
-    {"term": "ATAC-seq", "count": 18},
-    {"term": "total RNA-seq", "count": 15},
-    {"term": "intact Hi-C", "count": 8},
-    {"term": "WGBS", "count": 6}
+    {"term": "Histone ChIP-seq", "count": 207},
+    {"term": "ATAC-seq", "count": 45},
+    {"term": "total RNA-seq", "count": 41},
+    {"term": "intact Hi-C", "count": 32},
+    {"term": "WGBS", "count": 8}
   ]
 }
 ```
+
+ENCODE's Hi-C data is mostly "intact Hi-C"; the other Hi-C assay titles ("in situ Hi-C", "dilution Hi-C", "Hi-C", "capture Hi-C") cover far fewer experiments, and all of ENCODE's heart Hi-C is intact Hi-C.
 
 ### Step 2: Search for each data type
 
@@ -504,14 +522,18 @@ Expected output:
 encode_search_experiments(assay_title="Histone ChIP-seq", organ="heart", target="H3K27ac", organism="Homo sapiens")
 encode_search_experiments(assay_title="ATAC-seq", organ="heart", organism="Homo sapiens")
 encode_search_experiments(assay_title="total RNA-seq", organ="heart", organism="Homo sapiens")
-encode_search_experiments(assay_title="Hi-C", organ="heart", organism="Homo sapiens")
+encode_search_experiments(assay_title="intact Hi-C", organ="heart", organism="Homo sapiens")
 ```
+
+Pick experiments from one donor where you can. The heart left ventricle of donor ENCDO967KID (male, 43 years) has all four layers: H3K27ac ENCSR932QRC, ATAC-seq ENCSR310RJN, total RNA-seq ENCSR570DQR and intact Hi-C ENCSR967VFA.
 
 ### Step 3: Download processed files
 
 ```
-encode_download_files(file_accessions=["ENCFF100H3K", "ENCFF200ATK", "ENCFF300RNA", "ENCFF400HIC"], download_dir="/data/multiomics")
+encode_download_files(file_accessions=["ENCFF380YWT", "ENCFF568NPG", "ENCFF269SPH", "ENCFF411SMS"], download_dir="/data/multiomics")
 ```
+
+These are the H3K27ac pseudoreplicated peaks, the ATAC-seq pseudoreplicated peaks, the RNA-seq gene quantifications and the Hi-C loops (bedpe), all GRCh38.
 
 ### Step 4: Integrate at a gene locus
 
@@ -540,42 +562,44 @@ Expected output:
 ```json
 {
   "assay_title": [
-    {"term": "Histone ChIP-seq", "count": 45},
-    {"term": "ATAC-seq", "count": 18},
-    {"term": "total RNA-seq", "count": 15},
-    {"term": "intact Hi-C", "count": 8}
+    {"term": "Histone ChIP-seq", "count": 207},
+    {"term": "ATAC-seq", "count": 45},
+    {"term": "total RNA-seq", "count": 41},
+    {"term": "intact Hi-C", "count": 32}
   ]
 }
 ```
 
 ### 2. Compare experiments across omics
 ```
-encode_compare_experiments(accession1="ENCSR100CHI", accession2="ENCSR200ATK")
+encode_compare_experiments(accession1="ENCSR932QRC", accession2="ENCSR310RJN")
 ```
 
 Expected output:
 ```json
 {
   "experiment_1": {
-    "accession": "ENCSR100CHI",
+    "accession": "ENCSR932QRC",
     "assay": "Histone ChIP-seq",
-    "biosample": "heart left ventricle tissue male adult (53 years)"
+    "biosample": "Homo sapiens heart left ventricle tissue male adult (43 years)"
   },
   "experiment_2": {
-    "accession": "ENCSR200ATK",
+    "accession": "ENCSR310RJN",
     "assay": "ATAC-seq",
-    "biosample": "heart left ventricle tissue male adult (53 years)"
+    "biosample": "Homo sapiens heart left ventricle tissue male adult (43 years)"
   },
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
   "compatible_aspects": [
     "Same organism: Homo sapiens",
     "Same assembly: GRCh38",
+    "Same biosample type: tissue",
     "Same organ: heart"
   ],
   "issues": [],
   "warnings": [
-    "Different assay types: Histone ChIP-seq vs ATAC-seq. Multi-omic integration may be needed."
+    "Different assay types: Histone ChIP-seq vs ATAC-seq. Multi-omic integration may be needed.",
+    "Different labs: Bradley Bernstein, Broad vs Michael Snyder, Stanford. Batch effects possible."
   ]
 }
 ```
@@ -589,15 +613,15 @@ Expected output:
 ```json
 {
   "total_experiments": 4,
-  "total_publications": 2,
-  "total_derived_files": 3,
+  "total_publications": 0,
+  "total_derived_files": 0,
   "total_external_references": 4,
   "by_assay": {"Histone ChIP-seq": 1, "ATAC-seq": 1, "total RNA-seq": 1, "intact Hi-C": 1},
-  "by_target": {"H3K27ac": 1, "none": 3},
+  "by_target": {"none": 3, "H3K27ac": 1},
   "by_organism": {"Homo sapiens": 4},
   "by_organ": {"heart": 4},
   "by_biosample_type": {"tissue": 4},
-  "by_lab": {"Bing Ren, UCSD": 4}
+  "by_lab": {"Bradley Bernstein, Broad": 1, "Michael Snyder, Stanford": 1, "Barbara Wold, Caltech": 1, "Erez Aiden, Baylor": 1}
 }
 ```
 

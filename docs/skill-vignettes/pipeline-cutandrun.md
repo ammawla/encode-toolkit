@@ -1,6 +1,6 @@
 # Pipeline CUT&RUN -- From FASTQ to Spike-in Normalized Peaks
 
-> **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_download_files`, `encode_log_derived_file`
+> **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_list_files`, `encode_download_files`, `encode_log_derived_file`
 
 ## What This Skill Does
 
@@ -49,22 +49,33 @@ nextflow run skills/pipeline-cutandrun/scripts/main.nf \
 
 The `--spikein_index` points to a Bowtie2 index of the E. coli K12 MG1655 genome. Omitting this flag (or passing `--skip_spikein true`) drops the calibration and the bigWigs fall back to RPKM -- acceptable for single-sample visualization, never for cross-sample comparison. The scale factor is applied only to the bigWig; the fragment bedGraph SEACR reads is always unscaled.
 
+The `--reads` glob must match both mates of every sample (gzipped or not); the run stops if a sample matches only one file. Trim Galore detects the adapter itself by default (`--adapter auto`). Most CUT&RUN library preps use TruSeq adapters (`--adapter illumina` forces them); CUT&Tag and other Tn5 libraries use Nextera (`--adapter nextera`). Forcing Nextera on a TruSeq library leaves the adapter on the short fragments, many of which then fail to align.
+
 ### Step 2: Spike-in Scale Factor Calculation
 
 The pipeline writes each sample's count to `spikein/<sample>.spikein_counts.txt` and one run-wide `spikein/scale_factors.txt` (sample, spike-in count, scale factor). The factor is the smallest non-zero spike-in count in the run divided by the sample's own count, so the sample with the fewest spike-in reads gets 1.00 and everything else scales down.
 
-| Sample | Total Reads | Genome Mapped | Spike-in Reads | Spike-in % | Scale Factor |
+| Sample | Total Reads | Genome Mapped | Spike-in Reads | Spike-in fraction | Scale Factor |
 |---|---|---|---|---|---|
-| Rep1 | 28.4M | 24.1M | 312K | 1.1% | 0.96 |
-| Rep2 | 31.2M | 26.8M | 485K | 1.6% | 0.61 |
-| Rep3 | 25.7M | 21.9M | 298K | 1.2% | 1.00 |
-| Rep4 | 29.8M | 25.3M | 620K | 2.1% | 0.48 |
+| Rep1 | 28.4M | 24.1M | 312K | 1.3% | 0.96 |
+| Rep2 | 31.2M | 26.8M | 485K | 1.8% | 0.61 |
+| Rep3 | 25.7M | 21.9M | 298K | 1.3% | 1.00 |
+| Rep4 | 29.8M | 25.3M | 620K | 2.4% | 0.48 |
 
-Spike-in percentages between 1-10% indicate a successful experiment. Below 0.1% suggests insufficient carry-over; above 30% suggests failed enrichment. A sample with no spike-in reads at all cannot be calibrated and is left unscaled at 1.00.
+The spike-in fraction is spike-in reads / (spike-in reads + filtered genome alignments in `alignment/<sample>.filtered.bam`), as defined under the QC table in the skill; the table above uses the genome-mapped count as a close approximation. Between 1-10% indicates a successful experiment. Below 0.1% suggests insufficient carry-over; above 30% suggests failed enrichment. A sample with no spike-in reads at all cannot be calibrated and is left unscaled at 1.00.
 
 ### Step 3: Filter the Peaks Against the Suspect List
 
 `--blacklist` is applied to the BAM before peak calling, so the published peaks are already blacklist-clean. The workflow accepts no separate suspect list and never filters the peak files, so apply Nordin et al. 2023 by hand (or merge it into `--blacklist` before the run).
+
+The suspect lists (hg38, mm10, T2T and mm39) are Additional file 2 of Nordin et al. 2023 (Genome Biology 24:185, doi:10.1186/s13059-023-03027-3); the ENCODE blacklist repository does not carry them. Save the hg38 list as a plain BED file named `CUTandRUN.suspectlist.hg38.bed`. To merge it into `--blacklist` before a run instead:
+
+```bash
+cat hg38-blacklist.v2.bed CUTandRUN.suspectlist.hg38.bed | cut -f1-3 \
+    | sort -k1,1 -k2,2n | bedtools merge > combined_blacklist.bed
+```
+
+After a run, filter the peaks by hand:
 
 ```bash
 bedtools intersect \
@@ -74,7 +85,7 @@ bedtools intersect \
     > Rep1.seacr.suspectlist_filtered.bed
 ```
 
-The suspect list removes regions where pA-MNase cleaves DNA irrespective of antibody binding. These regions pass standard blacklist filtering but produce artifactual CUT&RUN signal. Skipping this filter inflates peak counts by 5-15% with false positives.
+The suspect list removes regions where pA-MNase cleaves DNA irrespective of antibody binding. These regions pass standard blacklist filtering but produce artifactual CUT&RUN signal. In negative-control (non-targeting IgG or anti-HA antibody) experiments, the suspect list covers more than 80% of the peaks called (Nordin et al. 2023), so unfiltered peak sets keep these artifacts.
 
 ### Step 4: QC Assessment
 
@@ -91,16 +102,18 @@ Claude evaluates the output against CUT&RUN-specific thresholds.
 
 ### Step 5: Benchmark Against ENCODE and Log Provenance
 
-These peaks came from local FASTQs, so they have no ENCODE source accession to record: `encode_log_derived_file` accepts ENCODE accessions only, and a file derived purely from local data belongs outside the provenance chain. Benchmark the peaks against an ENCODE H3K4me3 reference and log the comparison, which is the file that really consumes ENCODE data.
+These peaks came from local FASTQs (ENCODE has no CUT&RUN or CUT&Tag experiments), so they have no ENCODE source accession to record: `encode_log_derived_file` accepts ENCODE accessions only, and a file derived purely from local data belongs outside the provenance chain. Benchmark the peaks against an ENCODE H3K4me3 reference and log the comparison, which is the file that really consumes ENCODE data.
 
 ```python
 encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K4me3", organ="pancreas", biosample_type="tissue")
+# Histone ChIP-seq peaks are "replicated peaks" or "pseudoreplicated peaks" (either can be the preferred default), never "IDR thresholded peaks"
+encode_list_files(experiment_accession="ENCSR...", file_format="bed", assembly="GRCh38", preferred_default=True)
 encode_download_files(file_accessions=["ENCFF..."], download_dir="/data/encode_reference", organize_by="flat")
 
 encode_log_derived_file(
     file_path="/results/h3k4me3_islets/comparison/Rep1_vs_encode.overlap.tsv",
     source_accessions=["ENCFF..."],
-    description="Overlap of local CUT&RUN H3K4me3 peaks (Rep1, SEACR stringent, spike-in calibrated signal, suspect-list filtered) with an ENCODE H3K4me3 reference peak set",
+    description="Overlap of local CUT&RUN H3K4me3 peaks from the ENCODE Toolkit CUT&RUN pipeline (Rep1, SEACR stringent, suspect-list filtered) with an ENCODE H3K4me3 reference peak set",
     file_type="peak_overlap",
     tool_used="bedtools intersect (bedtools 2.31.0)",
     parameters="bedtools intersect -u -a Rep1.seacr.suspectlist_filtered.bed -b <ENCODE peaks>.bed"
@@ -116,7 +129,7 @@ Use SEACR as the primary peak caller for CUT&RUN. It handles the sparse, low-bac
 - **pipeline-guide** -- Parent skill for compute assessment and environment selection.
 - **pipeline-chipseq** -- ChIP-seq pipeline; use when comparing CUT&RUN to ChIP-seq for the same target.
 - **histone-aggregation** -- Merge CUT&RUN peaks across samples into a union catalog.
-- **quality-assessment** -- Evaluate pipeline outputs against ENCODE QC standards.
+- **quality-assessment** -- Evaluate pipeline QC metrics (ENCODE has no CUT&RUN standard; use this skill's thresholds).
 - **data-provenance** -- Full provenance chain from FASTQ to filtered peaks.
 
 ---

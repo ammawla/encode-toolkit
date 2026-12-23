@@ -1,6 +1,6 @@
 ---
 name: bioinformatics-installer
-description: "Install bioinformatics tools for ENCODE data analysis. Covers CLI tools (BWA, STAR, samtools, MACS2), R/Bioconductor packages (DESeq2, Seurat, ChIPseeker), Python packages (Scanpy, deeptools), and Nextflow pipeline infrastructure. Generates conda environments, R install scripts, and Python requirements. Use when the user needs to set up a bioinformatics workstation, install tools for a specific assay, create reproducible environments, or troubleshoot dependency issues. Trigger on: install tools, set up environment, conda create, bioinformatics setup, install R packages, install Bioconductor, install pipeline tools."
+description: "Install bioinformatics tools for ENCODE data analysis. Covers CLI tools (BWA, STAR, samtools, MACS2), R/Bioconductor packages (DESeq2, Seurat, ChIPseeker), Python packages (Scanpy, deeptools), and Nextflow pipeline infrastructure. Generates conda environments, R install scripts, and Python requirements. Use when the user needs to set up a workstation for ENCODE data analysis, install tools for a specific assay, or troubleshoot installing these tools. Trigger on: install bioinformatics tools for ENCODE, conda environment for ChIP-seq/ATAC-seq/RNA-seq, install Bioconductor packages for ENCODE analysis, install Nextflow for the ENCODE Toolkit pipelines."
 ---
 
 # Bioinformatics Installer for ENCODE Data Analysis
@@ -9,7 +9,9 @@ Install all bioinformatics tools needed for ENCODE data analysis, organized by a
 This skill provides ready-to-use conda environment definitions, R/Bioconductor install scripts,
 Python package lists, and Nextflow pipeline infrastructure setup. Every primary tool is
 version-pinned for reproducibility; a few utility packages (`bedops`, `ucsc-bedgraphtobigwig`,
-`pigz`, `openjdk`, `r-base`) float so the solver can satisfy the pinned tools around them.
+`pigz`, `r-base`) float so the solver can satisfy the pinned tools around them, and so do the
+Hi-C environment's `cooltools`, `hic-straw` and `pygenometracks`. `openjdk` is pinned to major
+version 17, the Java the pipeline images use; only its patch release floats.
 
 ## When to Use
 
@@ -29,7 +31,7 @@ new users and a reproducibility concern for experienced analysts.
 
 This skill solves that by providing:
 - **7 assay-specific conda environments** with pinned tool versions matching ENCODE pipeline standards
-- **R/Bioconductor install script** covering 47 packages across 8 categories
+- **R/Bioconductor install script** covering 46 packages across 8 categories
 - **Python install script** for single-cell, Hi-C, and genomics packages, locked by `scripts/constraints.txt`
 - **Nextflow install script + container checks** for pipeline execution on local, HPC, and cloud platforms
 
@@ -40,15 +42,19 @@ All environments use the same channel priority (conda-forge > bioconda). Every f
 solved for Linux x86_64 in CI, so the pinned versions exist and install together. Several tools
 have no macOS arm64 build on bioconda; on Apple Silicon use the pipeline Docker images instead.
 
-For every tool that an environment and the matching `pipeline-*` Docker image both install, the
-two pin the same version, and CI fails if they drift. Some tools exist on only one side — for
-example `phantompeakqualtools`, `salmon`, `subread` and the Hi-C `bedtools` are conda-only,
-while juicer_tools, SEACR, Hotspot2 and `modwt` are image-only because they are not conda
-packages. Those are noted in the sections below.
+For every tool that an environment pins exactly and the matching `pipeline-*` Docker image also
+installs, the two use the same version, and CI fails if they drift. Utilities the image takes
+from the ubuntu:22.04 archive (`r-base`, `pigz`, `wget`, `curl`, `bedops`) and the unversioned
+UCSC binaries are not compared, so the image and the conda route can carry different versions of
+them. Some tools exist on only one side — for example `phantompeakqualtools`, `salmon`,
+`subread` and the Hi-C `bedtools` are conda-only, while juicer_tools, Hotspot2 and `modwt` are
+image-only because they are not conda packages. Those are noted in the sections below.
 
 ## Quick Start
 
-Install a complete environment for any assay type with a single command:
+Show the user the commands and run them only after the user confirms; they download and install packages.
+
+Install a complete environment for any assay type with a single command (DNase-seq takes a second one):
 
 ```bash
 # ChIP-seq (histone or TF)
@@ -66,8 +72,10 @@ conda env create -f skills/bioinformatics-installer/environments/hic-env.yml
 # Whole-Genome Bisulfite Sequencing (WGBS)
 conda env create -f skills/bioinformatics-installer/environments/wgbs-env.yml
 
-# DNase-seq
+# DNase-seq (F-Seq2 is installed in a second step; see the DNase-seq section)
 conda env create -f skills/bioinformatics-installer/environments/dnaseseq-env.yml
+conda run -n encode-dnaseseq pip install --no-build-isolation \
+    "fseq2 @ https://github.com/Boyle-Lab/F-Seq2/archive/8788e7e4b53c99474b0afe213cb9740bd5280010.tar.gz"
 
 # CUT&RUN / CUT&Tag
 conda env create -f skills/bioinformatics-installer/environments/cutandrun-env.yml
@@ -85,7 +93,8 @@ Install R and Python packages:
 # All R/Bioconductor packages
 Rscript skills/bioinformatics-installer/scripts/install-r-packages.R --all
 
-# All Python packages
+# All Python packages, into an activated virtual environment (or conda environment)
+python3 -m venv .venv && source .venv/bin/activate
 bash skills/bioinformatics-installer/scripts/install-python-packages.sh --all
 
 # Install the pinned Nextflow release and check for a Docker runtime
@@ -141,7 +150,7 @@ For chromatin accessibility profiling via ATAC-seq following ENCODE standards
 
 **Key ATAC-seq parameters**: Tn5 transposase introduces a +4/-5 bp offset that must be corrected.
 Fragment size distribution should show nucleosomal ladder (sub-nucleosomal, mono-, di-, tri-).
-TSS enrichment score should be >= 5 (GRCh38), >= 6 (hg19), or >= 10 (mm10) for high-quality data (ENCODE data standards).
+TSS enrichment is acceptable from 5 (GRCh38), 6 (hg19) or 10 (mm10) and ideal above 7, 10 or 15 (ENCODE ATAC-seq data standards).
 
 **Environment file**: `environments/atacseq-env.yml`
 
@@ -182,7 +191,7 @@ For chromatin conformation capture processing following ENCODE Hi-C standards
 | BWA-MEM | 0.7.18 | Chimeric read alignment (each mate aligned independently) |
 | pairtools | 1.1.2 | Parse, sort, deduplicate, filter contact pairs (Open2C) |
 | cooler | 0.9.3 | Multi-resolution contact matrix storage and balancing (Abdennur & Mirny 2020) |
-| openjdk | >=11 | Java runtime for Juicer Tools (the jar itself is installed separately, see below) |
+| openjdk | 17 | Java runtime for Juicer Tools (the jar itself is installed separately, see below); the major release the pipeline images use |
 | samtools | 1.19 | BAM handling for chimeric alignment parsing |
 | bedtools | 2.31.0 | Restriction fragment and TAD boundary operations |
 | FastQC | 0.12.1 | Read quality assessment |
@@ -196,7 +205,7 @@ Resolution depends on sequencing depth: ~1 billion valid pairs for 5 kb resoluti
 Download `juicer_tools.2.20.00.jar` from the `aidenlab/Juicebox` GitHub releases and invoke it
 with `java -jar`. The Hi-C pipeline image (`pipeline-hic/scripts/Dockerfile`) already contains it.
 
-The environment also installs `cooltools`, `hic-straw` and `pyGenomeTracks` from PyPI (unpinned).
+The environment also installs `cooltools`, `hic-straw` and `pyGenomeTracks` from bioconda (unpinned).
 
 **Environment file**: `environments/hic-env.yml`
 
@@ -237,7 +246,7 @@ For DNase I hypersensitive site mapping following ENCODE standards
 | Picard | 3.1.1 | Duplicate marking and library complexity metrics |
 | BEDOPS | unpinned | `sort-bed` and `unstarch` for the Hotspot2 `.starch` archives (Neph et al. 2012) |
 | HINT (RGT) | 1.0.2 | TF footprinting from DNase-seq data (Li et al. 2019); installed from PyPI |
-| F-Seq2 | 2.0.3 | Feature density estimation for peak calling (Boyle et al. 2008, Zhao et al. 2020); installed from PyPI |
+| F-Seq2 | 2.0.4 | Feature density estimation for peak calling (Boyle et al. 2008, Zhao & Boyle 2021); installed after the environment, from its source archive |
 | samtools | 1.19 | BAM handling and filtering |
 | bedtools | 2.31.0 | Interval operations, blacklist filtering |
 | FastQC | 0.12.1 | Read quality assessment |
@@ -249,6 +258,25 @@ For DNase I hypersensitive site mapping following ENCODE standards
 for conda. Build both from source (`pipeline-dnaseseq/scripts/Dockerfile` shows the exact steps)
 or run the pipeline through that image, which is what `pipeline-dnaseseq` does.
 
+HINT (RGT) comes from PyPI through the environment's pip step. PyPI has no Python 3.10 wheel for
+two of RGT's dependencies (hmmlearn 0.2.2 and MOODS), so pip compiles them, and the host needs a
+C/C++ compiler (`build-essential` on Ubuntu, Xcode Command Line Tools on macOS) for
+`conda env create` to finish.
+
+F-Seq2 is not a conda package, and it cannot go in the environment's pip step: its `setup.py`
+imports NumPy without declaring it as a build requirement, so it builds only with
+`--no-build-isolation`, which a `pip:` section cannot pass. Install it once the environment
+exists:
+
+```bash
+conda run -n encode-dnaseseq pip install --no-build-isolation \
+    "fseq2 @ https://github.com/Boyle-Lab/F-Seq2/archive/8788e7e4b53c99474b0afe213cb9740bd5280010.tar.gz"
+```
+
+The archive is F-Seq2 2.0.4 from `Boyle-Lab/F-Seq2`, pinned to a commit. The PyPI sdists are not
+used because they leave out `inv_cdf.pyx` and fail to build wherever Cython is installed, and RGT
+installs Cython. CI creates the environment and runs this command on Linux x86_64.
+
 **Environment file**: `environments/dnaseseq-env.yml`
 
 ---
@@ -256,12 +284,14 @@ or run the pipeline through that image, which is what `pipeline-dnaseseq` does.
 ### CUT&RUN / CUT&Tag Environment (`encode-cutandrun`)
 
 For antibody-targeted chromatin profiling via CUT&RUN (Skene & Henikoff 2017) and
-CUT&Tag (Kaya-Okur et al. 2019).
+CUT&Tag (Kaya-Okur et al. 2019). ENCODE has no released CUT&RUN or CUT&Tag experiments, so this
+environment processes the user's own FASTQs.
 
 | Tool | Version | Purpose |
 |------|---------|---------|
 | Bowtie2 | 2.5.4 | Alignment (recommended for shorter CUT&RUN/Tag fragments) |
-| r-base | >=4.3 | R runtime that the SEACR shell script calls (SEACR itself is installed separately, see below) |
+| SEACR | 1.3 | Peak calling for sparse CUT&RUN/Tag signal (Meers et al. 2019) |
+| r-base | >=4.3 | R runtime that the SEACR shell script calls |
 | MACS2 | 2.2.9.1 | Alternative peak calling with adjusted parameters |
 | samtools | 1.19 | BAM handling, spike-in alignment filtering |
 | Picard | 3.1.1 | Duplicate marking (low duplication expected for CUT&RUN/Tag) |
@@ -271,10 +301,9 @@ CUT&Tag (Kaya-Okur et al. 2019).
 | Trim Galore | 0.6.10 | Adapter trimming |
 | MultiQC | 1.21 | Aggregate QC reporting |
 
-**SEACR 1.3 is not in this environment.** It is a shell script plus an R script; download the
-`v1.3` tarball from `FredHutch/SEACR` and put both `SEACR_1.3.sh` and `SEACR_1.3.R` on the PATH,
-alongside the `r-base` this environment installs. The CUT&RUN pipeline image
-(`pipeline-cutandrun/scripts/Dockerfile`) already contains it.
+SEACR comes from bioconda's `seacr` 1.3 package, which puts `SEACR_1.3.sh` and `SEACR_1.3.R` on
+the PATH. That is the same version the CUT&RUN pipeline image (`pipeline-cutandrun/scripts/Dockerfile`)
+downloads from `FredHutch/SEACR`.
 
 **Key CUT&RUN/Tag notes**: These assays have inherently lower background than ChIP-seq. Do NOT
 apply ChIP-seq quality thresholds — use CUT&RUN-specific metrics (Nordin et al. 2023). Apply
@@ -287,7 +316,7 @@ comparisons.
 ## R/Bioconductor Packages
 
 Install all R packages needed for ENCODE downstream analysis. The install script at
-`scripts/install-r-packages.R` handles BiocManager setup, version locking, and
+`scripts/install-r-packages.R` handles BiocManager setup, installs from the Bioconductor release that BiocManager selects for the installed R, and handles
 category-based installation.
 
 ### Core Genomic Infrastructure
@@ -343,9 +372,9 @@ These packages provide the foundation for all genomic data manipulation in R:
 
 | Package | Purpose |
 |---------|---------|
-| BisqueRNA | Reference-based and marker-based deconvolution (Jew et al. 2020) |
+| BisqueRNA | Reference-based and marker-based deconvolution (Jew et al. 2020). **GitHub only** since CRAN archived it in 2025 — the script prints the `devtools::install_github()` line, it does not install it |
 | DWLS | Dampened Weighted Least Squares deconvolution (Tsoucas et al. 2019) |
-| BayesPrism | Bayesian deconvolution with scRNA-seq reference (Chu et al. 2022). **GitHub only** — the script prints the `devtools::install_github()` line, it does not install it |
+| BayesPrism | Bayesian deconvolution with scRNA-seq reference (Chu et al. 2022). **GitHub only**, same as BisqueRNA |
 | InstaPrism | Fast approximation of BayesPrism for large datasets (Wang et al. 2024). **GitHub only**, same as BayesPrism |
 
 ### DNA Methylation Analysis
@@ -384,13 +413,13 @@ Rscript scripts/install-r-packages.R --chipseq      # DiffBind, ChIPQC, ChIPseek
 Rscript scripts/install-r-packages.R --rnaseq       # DESeq2, edgeR, limma
 Rscript scripts/install-r-packages.R --singlecell   # Seurat, Signac, scater, scran
 Rscript scripts/install-r-packages.R --methylation   # DMRcate, bsseq, methylKit
-Rscript scripts/install-r-packages.R --deconvolution # BisqueRNA, DWLS (+ GitHub lines for BayesPrism, InstaPrism)
+Rscript scripts/install-r-packages.R --deconvolution # DWLS (+ GitHub lines for BisqueRNA, BayesPrism, InstaPrism)
 Rscript scripts/install-r-packages.R --visualization # ComplexHeatmap, EnhancedVolcano, Gviz, ggplot2
 Rscript scripts/install-r-packages.R --stats         # sva, WGCNA, ReactomePA
 ```
 
 The tables above list the main packages per category. `scripts/install-r-packages.R` holds the
-complete, authoritative lists (47 packages across 8 categories), including supporting packages
+complete, authoritative lists (46 packages across 8 categories), including supporting packages
 such as `TFBSTools`, `motifmatchr`, `tximport`, `tximeta`, `celda`, `pheatmap`, `RColorBrewer`
 and `viridis`.
 
@@ -444,7 +473,14 @@ GPU-oriented and is left to a manual `pip install cellbender`, which the script 
 
 **Install script**: `scripts/install-python-packages.sh`
 
+The script installs into whichever interpreter `python3` runs, so activate a virtual environment
+or a conda environment first. Homebrew Python and the system Python of Debian 12, Ubuntu 23.04 and
+later refuse pip installs outside one (PEP 668).
+
 ```bash
+# Create and activate a virtual environment (or: conda activate <env>)
+python3 -m venv .venv && source .venv/bin/activate
+
 # Install all Python packages
 bash scripts/install-python-packages.sh --all
 
@@ -455,10 +491,16 @@ bash scripts/install-python-packages.sh --hic          # cooler, cooltools, hic-
 bash scripts/install-python-packages.sh --deeptools    # deeptools, pyBigWig, pysam, pybedtools
 ```
 
-Every category except `--genomics` also installs the core genomics packages first. The complete,
-authoritative list of direct dependencies is `scripts/requirements.in`; exact versions for the
-whole dependency tree are locked in `scripts/constraints.txt`, which every install is constrained
-by.
+Pass one category per run. Every category except `--genomics` also installs the core genomics
+packages first. The complete, authoritative list of direct dependencies is `scripts/requirements.in`;
+exact versions for the whole dependency tree are locked in `scripts/constraints.txt`, which every
+install is constrained by.
+
+Where a locked version has no prebuilt wheel for your platform and Python, pip compiles it, which
+needs a C/C++ compiler (Xcode Command Line Tools on macOS, `build-essential` on Ubuntu). For
+Python 3.10 and later that always applies to `cooltools` and `hic-straw` (`--hic`), and `hic-straw`
+also needs the libcurl and zlib headers (`libcurl4-openssl-dev zlib1g-dev` on Ubuntu). For Hi-C
+work, `environments/hic-env.yml` installs prebuilt bioconda packages instead.
 
 ## Nextflow and Container Setup
 
@@ -479,9 +521,13 @@ What the script does:
 - Downloads the pinned, self-contained Nextflow release the pipelines are validated against
   (the version and its SHA-256 are at the top of `scripts/install-nextflow.sh`), verifies the
   checksum, and only then installs it to `/usr/local/bin` or `~/.local/bin`.
+- Checks for Java 17+ first and stops, before downloading or moving anything, when `java` is
+  missing, older, or reports a version it cannot read.
 - An existing Nextflow is accepted only if it is **exactly** that pinned release. Any other
-  version is left untouched; the pinned release is installed next to it and the script tells you
-  to put its directory first on `PATH`.
+  version is kept. If it sits at the install path (`/usr/local/bin/nextflow` or
+  `~/.local/bin/nextflow`), it is renamed to `nextflow.previous` and the pinned release takes its
+  place. Otherwise it is left where it is, and the script tells you to put the install directory
+  first on `PATH` when another `nextflow` would still win.
 - Docker and Singularity are **checked, not installed**: the script reports what it finds and
   prints the install commands for your platform. Run those yourself.
 
@@ -544,23 +590,21 @@ For transcription factor binding motif discovery and scanning.
 ### HOMER Installation
 
 ```bash
-# Download and configure HOMER
-mkdir -p ~/software/homer
-cd ~/software/homer
-wget http://homer.ucsd.edu/homer/configureHomer.pl
-perl configureHomer.pl -install homer
-perl configureHomer.pl -install hg38   # Human genome
-perl configureHomer.pl -install mm10   # Mouse genome
+# HOMER 4.11 from bioconda (linux-64, linux-aarch64, osx-64; on Apple Silicon set CONDA_SUBDIR=osx-64)
+conda install -c conda-forge -c bioconda homer==4.11
 
-# Add to PATH
-export PATH=$PATH:~/software/homer/bin
+# Genome packages, with the configureHomer.pl that the conda package ships
+perl "$CONDA_PREFIX"/share/homer*/configureHomer.pl -install hg38   # Human genome
+perl "$CONDA_PREFIX"/share/homer*/configureHomer.pl -install mm10   # Mouse genome
 ```
+
+HOMER serves `configureHomer.pl` and its genome packages over plain HTTP with no checksum, so the genome step is not verified. Downloading `configureHomer.pl` yourself and running `-install homer` installs the latest HOMER release, not 4.11.
 
 ### MEME Suite Installation
 
 ```bash
-# Via conda (recommended)
-conda install -c bioconda meme
+# Via conda (recommended; meme 5.5.5 is built for linux-64 and osx-64 only: on Apple Silicon set CONDA_SUBDIR=osx-64)
+conda install -c conda-forge -c bioconda meme==5.5.5
 
 # Or from source
 wget https://meme-suite.org/meme/meme-software/5.5.5/meme-5.5.5.tar.gz
@@ -586,11 +630,11 @@ Expected output:
 {
   "accession": "ENCSR000AKA",
   "assay_title": "Histone ChIP-seq",
-  "target": "H3K27ac"
+  "target": "H3K4me3"
 }
 ```
 
-**Interpretation**: Histone ChIP-seq requires: BWA-MEM (alignment), SAMtools (BAM processing), MACS2 (peak calling), IDR (reproducibility), bedtools (interval operations), deepTools (signal visualization).
+**Interpretation**: Histone ChIP-seq requires: BWA-MEM (alignment), SAMtools (BAM processing), MACS2 (peak calling), IDR (reproducibility; the pipeline-chipseq workflow runs it for narrow marks such as H3K4me3, while ENCODE's own histone peak sets are "replicated peaks" or "pseudoreplicated peaks", not IDR thresholded peaks), bedtools (interval operations), deepTools (signal visualization).
 
 ### Step 2: Install the ChIP-seq Conda environment
 
@@ -610,8 +654,9 @@ QC/trimming (FastQC, Trim Galore, MultiQC). See the ChIP-seq table above for the
 
 For peak annotation and motif analysis:
 ```bash
+# homer 4.11 has no osx-arm64 build: on Apple Silicon run this with CONDA_SUBDIR=osx-64
 conda create -n encode-annotation -c conda-forge -c bioconda \
-  homer bedtools bioconductor-chipseeker bioconductor-clusterprofiler bioconductor-rgreat
+  homer==4.11 bedtools bioconductor-chipseeker bioconductor-clusterprofiler bioconductor-rgreat
 conda activate encode-annotation
 # Includes: HOMER, bedtools, R/Bioconductor (ChIPseeker, clusterProfiler, rGREAT for GREAT queries)
 ```
@@ -629,13 +674,18 @@ bedtools --version
 ### Step 5: Download reference data for ENCODE analysis
 
 ```
-encode_download_files(file_accessions=["ENCFF001ABC"], download_dir="/data/references")
+encode_download_files(file_accessions=["ENCFF159KBI"], download_dir="/data/references")
 ```
 
 Reference files needed:
-- GRCh38 genome FASTA
-- ENCODE blacklist v2 (Amemiya et al. 2019)
-- Gene annotation GTF (GENCODE v36)
+- GRCh38 genome FASTA: ENCODE's `GRCh38_no_alt_analysis_set_GCA_000001405.15`. It has no ENCFF
+  accession, so `encode_download_files` cannot fetch it; download it from
+  `https://www.encodeproject.org/files/GRCh38_no_alt_analysis_set_GCA_000001405.15/@@download/GRCh38_no_alt_analysis_set_GCA_000001405.15.fasta.gz`
+- ENCODE blacklist v2 (Amemiya et al. 2019; 636 regions for GRCh38): `hg38-blacklist.v2.bed.gz`
+  from `Boyle-Lab/Blacklist` on GitHub, the list pipeline-chipseq and pipeline-atacseq use by
+  default. The portal's `ENCFF356LFX` is a different, 910-region exclusion list.
+- Gene annotation GTF: GENCODE V29 (`ENCFF159KBI`, the file downloaded above), the annotation
+  ENCODE's GRCh38 processing uses
 
 ### Integration with downstream skills
 - Installed tools are used by → **pipeline-chipseq** through **pipeline-cutandrun** for processing
@@ -659,14 +709,14 @@ Expected output:
 {
   "results": [
     {
-      "accession": "ENCSR799GHJ",
+      "accession": "ENCSR765MXG",
       "assay_title": "ATAC-seq",
-      "biosample_summary": "pancreatic islet tissue male adult (44 years)",
+      "biosample_summary": "Homo sapiens body of pancreas tissue male adult (54 years)",
       "organ": "pancreas",
       "status": "released"
     }
   ],
-  "total": 8,
+  "total": 10,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -679,17 +729,18 @@ Expected output:
 ### 2. Get file info to understand format requirements
 
 ```
-encode_get_file_info(accession="ENCFF001ABC")
+encode_get_file_info(accession="ENCFF815MRL")
 ```
 
 Expected output:
 ```json
 {
-  "accession": "ENCFF001ABC",
+  "accession": "ENCFF815MRL",
   "file_format": "fastq",
   "file_type": "fastq",
   "output_type": "reads",
-  "file_size_human": "4.4 GB",
+  "file_size_human": "1.2 GB",
+  "experiment_accession": "ENCSR765MXG",
   "experiment_assay": "ATAC-seq",
   "biological_replicates": [1],
   "status": "released"

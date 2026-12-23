@@ -1,6 +1,6 @@
 ---
 name: scientific-writing
-description: "Generate publication-ready methods sections, figure legends, supplementary tables, and data availability statements from ENCODE analysis provenance. Implements the scientific documentation standards requiring complete metadata reporting. Use when the user needs to write methods, generate figure legends, create supplementary tables, draft data availability statements, compile tool citations, or auto-generate any publication text from their ENCODE analysis. Trigger on: methods section, figure legend, supplementary table, data availability, tool citations, publication writing, manuscript, write methods, methods draft, write up, write-up, paper writing, reproducible methods."
+description: "Generate publication-ready methods sections, figure legends, supplementary tables, and data availability statements from ENCODE analysis provenance. Implements the scientific documentation standards requiring complete metadata reporting. Use when the user needs to write methods, generate figure legends, create supplementary tables, draft data availability statements, compile tool citations, or auto-generate any publication text from their ENCODE analysis. Trigger on: methods section, figure legend, supplementary table, data availability, tool citations, write methods, methods draft, reproducible methods."
 ---
 
 # Scientific Writing from ENCODE Provenance
@@ -85,13 +85,16 @@ et al. 2021). Reads mapping to ENCODE Blacklist v2 regions (Amemiya et al.
 2010).
 
 Peaks were called using MACS2 (v[version]; Zhang et al. 2008) with
-parameters [--broad for broad marks / -q 0.05 for narrow marks]. For
-narrow-peak targets, IDR analysis (Li et al. 2011) was performed on
-replicate peak sets with a threshold of [0.05]. Signal tracks (fold
+parameters [--broad for broad marks / -q 0.05 for narrow marks]. [For
+transcription factor targets: IDR analysis (Li et al. 2011) was
+performed on replicate peak sets with a threshold of [0.05]. / For
+histone marks: replicated peaks were defined as peaks present in both
+biological replicates (or in both pseudoreplicates for a single-replicate
+experiment).] Signal tracks (fold
 change over control) were generated using MACS2 bdgcmp and converted
 to bigWig format using bedGraphToBigWig (Kent et al. 2010). Of [N]
-called peaks, [N] ([%]) passed IDR filtering and [N] ([%]) remained
-after blacklist removal.
+called peaks, [N] ([%]) passed [IDR / replicate-overlap] filtering and
+[N] ([%]) remained after blacklist removal.
 ```
 
 ### ATAC-seq Methods
@@ -120,7 +123,8 @@ Peaks were called using MACS2 (v[version]; Zhang et al. 2008) with
 parameters --nomodel --shift -75 --extsize 150 --keep-dup all -q 0.05.
 Nucleosome-free fragments (< 150 bp) were used for peak calling. Signal
 tracks were generated as fold change over background. TSS enrichment
-score was [value] (threshold >= 6; ENCODE data standards; Yan et al. 2020). Of [N]
+score was [value] (threshold >= 5 for GRCh38, >= 6 for hg19, >= 10 for mm10;
+ENCODE data standards; Yan et al. 2020). Of [N]
 called peaks, [N] ([%]) passed quality filtering.
 ```
 
@@ -143,8 +147,9 @@ quantification was performed using RSEM (v[version]; Li & Dewey 2011)
 for expected counts and TPM values. Transcript-level quantification was
 obtained with Kallisto (v[version]; Bray et al. 2016). Mapping rate was
 [%] and rRNA contamination was [%] (thresholds: mapping 70-90%, rRNA <
-10%; Conesa et al. 2016; ENCODE data standards). Replicate Pearson correlation was [r value]
-(threshold >= 0.9).
+10%; Conesa et al. 2016; ENCODE data standards). Replicate Spearman correlation of gene-level TPM was
+[r value] (threshold > 0.9 for isogenic, > 0.8 for anisogenic replicates;
+ENCODE data standards).
 
 Differential expression analysis was performed using DESeq2 (v[version];
 Love et al. 2014) in R (v[version]). The design formula was [~ batch +
@@ -185,8 +190,9 @@ excluded prior to DMR calling.
 ### Hi-C Methods
 
 ```text
-Hi-C data for [biosample] were obtained from the ENCODE Project (ENCODE
-Project Consortium 2020) under accession [ENCSR accession]. Chromatin
+[intact Hi-C / in situ Hi-C] data for [biosample] were obtained from the
+ENCODE Project (ENCODE Project Consortium 2020) under accession [ENCSR
+accession]. Chromatin
 was crosslinked, digested with [restriction enzyme], proximity-ligated,
 and sequenced on an Illumina [sequencer] to generate [read count]M
 [paired-end] reads of [read length] bp across [number] biological
@@ -211,10 +217,15 @@ at [resolution]. [N] loops and [N] TADs were identified.
 
 ### CUT&RUN Methods
 
+ENCODE has no released CUT&RUN experiments, so this template describes
+your own CUT&RUN data (processed with the pipeline-cutandrun skill). An
+ENCODE Histone ChIP-seq experiment of the same mark and biosample can
+serve as a reference data set (for example ENCSR000AKA, H3K4me3 in
+GM12878); describe it with the ChIP-seq template above.
+
 ```text
-Cleavage Under Targets and Release Using Nuclease (CUT&RUN) data for
-[target] in [biosample] were obtained from the ENCODE Project (ENCODE
-Project Consortium 2020) under accession [ENCSR accession]. [Number]
+Cleavage Under Targets and Release Using Nuclease (CUT&RUN) was performed
+for [target] in [biosample]. [Number]
 biological replicates of [cells/nuclei] each were incubated with
 [antibody] and processed with protein A-MNase. Released DNA fragments
 were sequenced on an Illumina [sequencer] to generate [read count]M
@@ -387,7 +398,7 @@ A master table listing all ENCODE experiments used in the study.
 |--------|-------------|--------|
 | ENCODE Accession | ENCSR identifier | encode_get_experiment |
 | Assay | Assay type (ChIP-seq, ATAC-seq, etc.) | encode_get_experiment |
-| Target | Antibody target (for ChIP/CUT&RUN) | encode_get_experiment |
+| Target | Antibody target (for ChIP-seq) | encode_get_experiment |
 | Biosample | Tissue or cell type | encode_get_experiment |
 | Organism | Species | encode_get_experiment |
 | Assembly | Genome build | encode_get_experiment |
@@ -395,8 +406,8 @@ A master table listing all ENCODE experiments used in the study.
 | Biological Replicates | Number of bio reps | encode_get_experiment |
 | Sequencing Reads | Total reads per replicate | File metadata |
 | Read Length | bp, paired/single | File metadata |
-| Sequencer | Instrument model | encode_get_experiment |
-| Library | Library preparation method | encode_get_experiment |
+| Sequencer | Instrument model | Experiment page on encodeproject.org |
+| Library | Library preparation method | Experiment page on encodeproject.org |
 | Date Released | Release date on ENCODE portal | encode_get_experiment |
 | Audit Status | ENCODE quality audit level | encode_get_experiment |
 
@@ -409,7 +420,7 @@ encode_export_data(format="csv")
 
 Assay-specific QC metrics for all experiments. Columns depend on the assay type.
 
-**ChIP-seq columns**: Accession, Target, Total reads, Mapped reads, Mapping rate, Duplicate rate, NRF, PBC1, PBC2, NSC, RSC, FRiP, Peak count, IDR peaks
+**ChIP-seq columns**: Accession, Target, Total reads, Mapped reads, Mapping rate, Duplicate rate, NRF, PBC1, PBC2, NSC, RSC, FRiP, Peak count, IDR thresholded peaks (TF) or replicated peaks (histone)
 
 **ATAC-seq columns**: Accession, Total reads, Mapped reads, Mapping rate, Mitochondrial rate, Duplicate rate, NRF, TSS enrichment, Fragment size distribution (NFR/mono/di), FRiP, Peak count
 
@@ -422,7 +433,7 @@ Assay-specific QC metrics for all experiments. Columns depend on the assay type.
 **QC thresholds** (include as table footnotes):
 - ChIP-seq: FRiP >= 1%, NSC > 1.05, RSC > 0.8, NRF >= 0.8 (Landt et al. 2012)
 - ATAC-seq: TSS enrichment >= 5 (GRCh38), >= 6 (hg19), >= 10 (mm10); nucleosomal ladder visible (ENCODE data standards; Yan et al. 2020)
-- RNA-seq: Mapping 70-90%, rRNA < 10%, replicate r >= 0.9 (Conesa et al. 2016; ENCODE data standards)
+- RNA-seq: Mapping 70-90%, rRNA < 10%, replicate Spearman r > 0.9 (isogenic) or > 0.8 (anisogenic) (Conesa et al. 2016; ENCODE data standards)
 - WGBS: Conversion >= 98%, CpG coverage >= 10x for DMRs (ENCODE data standards)
 - Hi-C: Cis/trans > 60%, long-range cis > 40% (Yardimci et al. 2019)
 
@@ -559,7 +570,7 @@ Every bioinformatics tool used in an analysis must be cited with its full public
 | SEACR | Meers MP et al. | Epigenetics & Chromatin | 2019 | 10.1186/s13072-019-0287-4 |
 | Hotspot2 | John S et al. | -- | 2022 | github.com/Altius/hotspot2 |
 | HOMER | Heinz S et al. | Molecular Cell | 2010 | 10.1016/j.molcel.2010.05.004 |
-| F-Seq2 | Zhao H et al. | Bioinformatics | 2020 | 10.1093/bioinformatics/btab273 |
+| F-Seq2 | Zhao N & Boyle AP | NAR Genomics and Bioinformatics | 2021 | 10.1093/nargab/lqab012 |
 | deepTools | Ramirez F et al. | Nucleic Acids Research | 2016 | 10.1093/nar/gkw257 |
 | bedtools | Quinlan AR & Hall IM | Bioinformatics | 2010 | 10.1093/bioinformatics/btq033 |
 | bedGraphToBigWig | Kent WJ et al. | Bioinformatics | 2010 | 10.1093/bioinformatics/btq351 |
@@ -583,7 +594,7 @@ Every bioinformatics tool used in an analysis must be cited with its full public
 |------|----------|---------|------|-----|
 | Bismark | Krueger F & Andrews SR | Bioinformatics | 2011 | 10.1093/bioinformatics/btr167 |
 | MethylDackel | Ryan DP | GitHub | -- | github.com/dpryan79/MethylDackel |
-| DMRcate | Peters TJ et al. | Epigenetics & Chromatin | 2021 | 10.1186/s13072-021-00428-1 |
+| DMRcate | Peters TJ et al. | Nucleic Acids Research | 2021 | 10.1093/nar/gkab637 |
 | bsmap | Xi Y & Li W | BMC Bioinformatics | 2009 | 10.1186/1471-2105-10-232 |
 | methylKit | Akalin A et al. | Genome Biology | 2012 | 10.1186/gb-2012-13-10-r87 |
 
@@ -610,7 +621,7 @@ Every bioinformatics tool used in an analysis must be cited with its full public
 | Harmony | Korsunsky I et al. | Nature Methods | 2019 | 10.1038/s41592-019-0619-0 |
 | scVI | Lopez R et al. | Nature Methods | 2018 | 10.1038/s41592-018-0229-2 |
 | CellRanger | 10x Genomics | -- | -- | support.10xgenomics.com |
-| STARsolo | Kaminow B et al. | Cell Genomics | 2021 | 10.1016/j.xgen.2021.100004 |
+| STARsolo | Kaminow B et al. | bioRxiv | 2021 | 10.1101/2021.05.05.442755 |
 | Scrublet | Wolock SL et al. | Cell Systems | 2019 | 10.1016/j.cels.2018.11.005 |
 | DoubletFinder | McGinnis CS et al. | Cell Systems | 2019 | 10.1016/j.cels.2019.03.003 |
 | SoupX | Young MD & Behjati S | GigaScience | 2020 | 10.1093/gigascience/giaa151 |
@@ -709,19 +720,19 @@ final_peaks.bed
   <- tool: bedtools v2.31.0, params: intersect -v blacklist
   <- filtered_peaks.bed
        <- tool: awk, params: '$7 >= 4.5'
-       <- ENCFF123ABC.bed (IDR thresholded peaks, ENCSR456DEF)
+       <- ENCFF228GWY.bed (replicated peaks, ENCSR000AKA)
 ```
 
 Auto-generated methods:
 ```text
-H3K27ac ChIP-seq data for human pancreas were obtained from the ENCODE
-Project (ENCODE Project Consortium 2020) under accession ENCSR456DEF.
-IDR-thresholded peaks (ENCFF123ABC) aligned to GRCh38 were selected for
+H3K4me3 ChIP-seq data for GM12878 were obtained from the ENCODE Project
+(ENCODE Project Consortium 2020) under accession ENCSR000AKA.
+Replicated peaks (ENCFF228GWY) aligned to GRCh38 were selected for
 downstream analysis. Peaks were filtered to retain only those with MACS2
-signal value >= 4.5 (retaining 34,521 of 45,231 peaks; 76.3%). Peaks
+signal value >= 4.5 (retaining 30,481 of 56,360 peaks; 54.1%). Peaks
 overlapping ENCODE Blacklist v2 regions (Amemiya et al. 2019) were
 excluded using bedtools intersect (v2.31.0; Quinlan & Hall 2010),
-yielding 34,198 peaks (99.1% of filtered set) for downstream analysis.
+yielding 30,318 peaks (99.5% of filtered set) for downstream analysis.
 ```
 
 ## Pitfalls
@@ -740,7 +751,7 @@ yielding 34,198 peaks (99.1% of filtered set) for downstream analysis.
 
 6. **Missing blacklist filtering mention**: Peaks or signal tracks without blacklist filtering contain artifact regions. Always report: "ENCODE Blacklist v2 regions (Amemiya et al. 2019) were excluded."
 
-7. **Not reporting IDR threshold for ChIP-seq**: IDR analysis is standard for ENCODE ChIP-seq. Report: "IDR threshold of 0.05" or whichever threshold was used.
+7. **Not reporting how replicate peaks were combined**: ENCODE TF ChIP-seq uses IDR; report "IDR threshold of 0.05" or whichever threshold was used. ENCODE Histone ChIP-seq has no IDR step: its peak sets are replicated peaks (overlap of two replicates) or pseudoreplicated peaks (overlap of pseudoreplicates; ENCODE can mark these as the preferred default even for replicated experiments). State which one you used.
 
 8. **Omitting spike-in normalization details for CUT&RUN**: CUT&RUN relies on spike-in normalization. Report the spike-in organism, calibration method, and scaling factor.
 
@@ -793,13 +804,13 @@ Expected output (experiment fields abridged; each row also carries `tracked_at` 
 ```json
 {
   "experiments": [
-    {"accession": "ENCSR000AKA", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "notes": "GM12878 H3K27ac", "publication_count": 1, "derived_file_count": 1},
-    {"accession": "ENCSR637ENO", "assay_title": "ATAC-seq", "target": "", "notes": "GM12878 accessibility", "publication_count": 0, "derived_file_count": 0}
+    {"accession": "ENCSR000AKA", "assay_title": "Histone ChIP-seq", "target": "H3K4me3", "notes": "GM12878 H3K4me3", "publication_count": 2, "derived_file_count": 1},
+    {"accession": "ENCSR095QNB", "assay_title": "ATAC-seq", "target": "", "notes": "GM12878 accessibility", "publication_count": 0, "derived_file_count": 0}
   ],
   "count": 2,
   "stats": {
     "tracked_experiments": 2,
-    "publications": 1,
+    "publications": 2,
     "pipeline_records": 2,
     "quality_metrics": 0,
     "derived_files": 1,
@@ -812,22 +823,24 @@ Expected output (experiment fields abridged; each row also carries `tracked_at` 
 ### Step 2: Get provenance for derived files
 
 ```
-encode_get_provenance(file_path="/data/analysis/enhancers_filtered.bed")
+encode_get_provenance(file_path="/data/analysis/h3k4me3_filtered.bed")
 ```
 
-Expected output:
+Expected output (a tracked experiment accession resolves to its metadata; a file accession is reported as not tracked):
 ```json
 {
   "id": 4,
-  "file_path": "/data/analysis/enhancers_filtered.bed",
-  "source_accessions": ["ENCFF001ABC"],
-  "description": "Blacklist-filtered H3K27ac peaks",
+  "file_path": "/data/analysis/h3k4me3_filtered.bed",
+  "source_accessions": ["ENCSR000AKA", "ENCFF228GWY"],
+  "description": "Blacklist-filtered H3K4me3 peaks",
+  "created_at": 1790035200.0,
   "file_type": "filtered_peaks",
   "tool_used": "bedtools v2.31.0",
   "parameters": "intersect -a peaks.bed -b hg38-blacklist.v2.bed -v",
   "notes": "",
   "source_experiments": [
-    {"accession": "ENCFF001ABC", "tracked": false}
+    {"accession": "ENCSR000AKA", "assay_title": "Histone ChIP-seq", "biosample_summary": "Homo sapiens GM12878", "organism": "Homo sapiens"},
+    {"accession": "ENCFF228GWY", "tracked": false}
   ]
 }
 ```
@@ -841,7 +854,7 @@ encode_summarize_collection()
 ### Step 4: Draft methods paragraph
 
 Using provenance data, generate:
-"H3K27ac ChIP-seq data for GM12878 (ENCSR000AKA) were obtained from the ENCODE Portal (ENCODE Project Consortium, 2012). IDR-thresholded peaks (ENCFF001ABC) were filtered against the ENCODE blacklist v2 (Amemiya et al., 2019) using bedtools v2.31.0 (Quinlan & Hall, 2010)."
+"H3K4me3 ChIP-seq data for GM12878 (ENCSR000AKA) were obtained from the ENCODE Portal (ENCODE Project Consortium, 2020). Replicated peaks (ENCFF228GWY) were filtered against the ENCODE blacklist v2 (Amemiya et al., 2019) using bedtools v2.31.0 (Quinlan & Hall, 2010)."
 
 ### Integration with downstream skills
 - Provenance data from → **data-provenance** provides tool versions and parameters
@@ -856,16 +869,16 @@ Using provenance data, generate:
 encode_list_tracked()
 ```
 
-Expected output:
+Expected output (experiment fields abridged):
 ```json
 {
   "experiments": [
-    {"accession": "ENCSR000AKA", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "assembly": "GRCh38", "publication_count": 1, "derived_file_count": 1}
+    {"accession": "ENCSR000AKA", "assay_title": "Histone ChIP-seq", "target": "H3K4me3", "biosample_summary": "Homo sapiens GM12878", "publication_count": 2, "derived_file_count": 1}
   ],
   "count": 1,
   "stats": {
     "tracked_experiments": 1,
-    "publications": 1,
+    "publications": 2,
     "pipeline_records": 1,
     "quality_metrics": 0,
     "derived_files": 1,
@@ -885,13 +898,14 @@ Expected output:
 {
   "id": 5,
   "file_path": "/data/peaks_filtered.bed",
-  "source_accessions": ["ENCFF001ABC"],
+  "source_accessions": ["ENCFF228GWY"],
   "description": "Blacklist-filtered peaks",
+  "created_at": 1790035200.0,
   "file_type": "filtered_peaks",
   "tool_used": "bedtools v2.31.0",
   "parameters": "intersect -v",
   "notes": "",
-  "source_experiments": [{"accession": "ENCFF001ABC", "tracked": false}]
+  "source_experiments": [{"accession": "ENCFF228GWY", "tracked": false}]
 }
 ```
 
@@ -900,23 +914,34 @@ Expected output:
 encode_get_citations(accession="ENCSR000AKA")
 ```
 
-Expected output:
+These are the publications the ENCODE portal links to the experiment, stored when it was tracked with `fetch_publications=True`. Expected output (abstracts and author lists shortened with "..."):
 ```json
 {
   "publications": [
     {
       "id": 1,
       "experiment_accession": "ENCSR000AKA",
-      "pmid": "22955616",
-      "doi": "10.1038/nature11247",
-      "title": "An integrated encyclopedia of DNA elements in the human genome",
-      "authors": "ENCODE Project Consortium",
-      "journal": "Nature",
-      "year": "2012",
-      "abstract": ""
+      "pmid": "32737473",
+      "doi": "10.1038/s41592-020-0907-8",
+      "title": "Supervised enhancer prediction with epigenetic pattern recognition and targeted validation",
+      "authors": "Sethi A, Gu M, Gumusgoz E, ..., Pennacchio LA, Gerstein M",
+      "journal": "Nature methods",
+      "year": "2020",
+      "abstract": "..."
+    },
+    {
+      "id": 2,
+      "experiment_accession": "ENCSR000AKA",
+      "pmid": "32728046",
+      "doi": "10.1038/s41467-020-14743-w",
+      "title": "An integrative ENCODE resource for cancer genomics",
+      "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ..., Kevin White, Mark Gerstein",
+      "journal": "Nature Communications",
+      "year": "2020",
+      "abstract": "..."
     }
   ],
-  "count": 1
+  "count": 2
 }
 ```
 

@@ -63,7 +63,7 @@
 
 ### Huber et al. 2015 — Orchestrating high-throughput genomic analysis with Bioconductor
 
-- **Citation:** Huber W, Carey VJ, Gentleman R, Anders S, Brainard M, Davis S, Dudoit S, Ellis B, Gatto L, Girke T, Gottardo R, Hahne F, Hansen KD, Irizarry RA, Lawrence M, Love MI, MacDonald J, Obenchain V, Oleś AK, Pagès H, Reyes A, Shannon P, Smyth GK, Tenenbaum D, Waldron L, Morgan M. Orchestrating high-throughput genomic analysis with Bioconductor. Nature Methods, 12(2):115-121, 2015.
+- **Citation:** Huber W, Carey VJ, Gentleman R, Anders S, Carlson M, Carvalho BS, Bravo HC, Davis S, Gatto L, Girke T, Gottardo R, Hahne F, Hansen KD, Irizarry RA, Lawrence M, Love MI, MacDonald J, Obenchain V, Oleś AK, Pagès H, Reyes A, Shannon P, Smyth GK, Tenenbaum D, Waldron L, Morgan M. Orchestrating high-throughput genomic analysis with Bioconductor. Nature Methods, 12(2):115-121, 2015.
 - **DOI:** [10.1038/nmeth.3252](https://doi.org/10.1038/nmeth.3252)
 - **PMID:** 25633503 | **PMC:** PMC4509590
 - **Citations:** ~3,500

@@ -356,6 +356,8 @@ def tool_output_fields() -> dict[str, set[str]]:
     Followed from the source: the keys the tool function writes, plus those of the functions and
     methods it calls (three levels deep, matched by name), the fields of the models those use
     (with nested models and base classes), and the columns of the SQL rows they return.
+    The set is a superset: it also holds keys that only nested records or the code the tool calls
+    use (HTTP headers, query parameters), so a wrong top-level key can still pass.
     """
     functions: dict[str, list[ast.AST]] = {}
     classes: dict[str, ast.ClassDef] = {}
@@ -430,7 +432,10 @@ def example_keys(body: str):
 def check_output_examples(contracts: dict[str, set[str]]) -> list[str]:
     problems = []
     catalogs = catalog_values()
-    catalog_value_re = re.compile(rf'"({"|".join(catalogs)})"\s*:\s*"([^"]*)"')
+    # a record's "life_stage" is ENCODE's life_stage_age text ("child 16 years"), not a filter
+    # value; facet replies (below) list the real life_stage terms under the same key
+    record_fields = [field for field in catalogs if field != "life_stage"]
+    catalog_value_re = re.compile(rf'"({"|".join(record_fields)})"\s*:\s*"([^"]*)"')
     # arrays: facet counts ("assay_title": [{"term": "total RNA-seq", "count": 12}, ...]) and
     # plain lists ("assembly": ["GRCh38"])
     facet_re = re.compile(rf'"({"|".join(catalogs)})"\s*:\s*\[(.*?)\]', re.S)

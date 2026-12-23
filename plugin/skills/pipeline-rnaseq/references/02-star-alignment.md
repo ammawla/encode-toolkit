@@ -1,7 +1,7 @@
 # Stage 2: STAR Alignment
 
 ## Tools
-- **STAR 2.7.11b**: Splice-aware aligner (Dobin et al. 2013, ~12,000 citations)
+- **STAR 2.7.11b**: Splice-aware aligner (Dobin et al. 2013, ~52,000 citations)
 - **Samtools 1.19**: BAM conversion, sorting, indexing, and statistics
 
 ## Why STAR Instead of HISAT2 or Bowtie2
@@ -11,7 +11,8 @@ STAR is preferred for ENCODE RNA-seq because:
 3. Built-in gene count quantification (`--quantMode GeneCounts`)
 4. Native bedGraph signal generation (`--outWigType bedGraph`)
 5. Chimeric read detection for gene fusion analysis
-6. Standard in the ENCODE RNA-seq uniform pipeline
+6. Standard in the ENCODE RNA-seq uniform pipeline (which runs STAR in a single pass;
+   this workflow adds 2-pass mode)
 
 ## Reference Genome and Annotation
 
@@ -86,7 +87,7 @@ attempt number on a retry, up to `--max_memory`.
 | Intron min | `--alignIntronMin 20` | Minimum intron length |
 | Intron max | `--alignIntronMax 1000000` | Maximum intron length (1 Mb) |
 | Quant mode | `TranscriptomeSAM GeneCounts` | Output transcriptome BAM + gene counts |
-| Signal output | `--outWigType bedGraph --outWigStrand Stranded` | Strand-specific bedGraph (`Unstranded` when `--strandedness none`) |
+| Signal output | `--outWigType bedGraph --outWigStrand Stranded` | Strand-specific bedGraph (`Unstranded` when `--strandedness none`), RPM-scaled by STAR's default `--outWigNorm RPM` |
 
 ## Expected Output
 
@@ -94,7 +95,10 @@ All of these are published to `star/`, prefixed with the sample ID:
 
 - `<sample>.Aligned.sortedByCoord.out.bam` (+ `.bai`) -- genome-sorted BAM
 - `<sample>.Aligned.toTranscriptome.out.bam` -- transcriptome BAM (input for RSEM)
-- `<sample>.ReadsPerGene.out.tab` -- STAR gene counts (column 2: unstranded, 3: sense, 4: antisense)
+- `<sample>.ReadsPerGene.out.tab` -- STAR gene counts (column 2: unstranded; 3: read 1 on
+  the gene's strand, htseq-count `-s yes`, use with `--strandedness forward`; 4: read 1
+  opposite the gene's strand, htseq-count `-s reverse`, use with `--strandedness reverse`,
+  the dUTP default)
 - `<sample>.SJ.out.tab` -- splice junction table (novel + annotated)
 - `<sample>.Signal.UniqueMultiple.str1.out.bg` -- fragments whose read 1 maps to the + strand
 - `<sample>.Signal.UniqueMultiple.str2.out.bg` -- the remaining fragments (absent when `--strandedness none`)
@@ -118,7 +122,8 @@ to `star/`, but only the `UniqueMultiple` pair is converted to bigWig.
 | Splice junctions (novel) | Thousands expected | Very few suggests annotation mismatch |
 
 ## Notes
-- STAR 2-pass mode is slower than 1-pass but discovers 10-20% more novel splice junctions.
+- STAR 2-pass mode is slower than 1-pass but maps more reads across novel splice junctions,
+  because the junctions found in the first pass are inserted before the second.
 - The transcriptome BAM (`Aligned.toTranscriptome.out.bam`) must NOT be coordinate-sorted;
   RSEM requires it in its native transcript-coordinate order.
 - `--outFilterMultimapNmax 20` is essential for RSEM. Do not reduce this before RSEM.

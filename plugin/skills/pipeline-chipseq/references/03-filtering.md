@@ -21,8 +21,8 @@ The default blacklist is downloaded per `--genome`; override it with `--blacklis
 - **Mouse (mm10)**: `https://github.com/Boyle-Lab/Blacklist/raw/master/lists/mm10-blacklist.v2.bed.gz`
 - Reference: Amemiya et al. 2019 (Scientific Reports, ~1,372 citations)
 
-The hg38 blacklist contains ~900 regions covering ~40 Mb of problematic sequence
-including high-signal artifacts, satellite repeats, and assembly gaps. Gzipped BED is
+The hg38-blacklist.v2.bed contains 636 regions covering ~227 Mb (most of it large
+centromeric/satellite high-signal blocks), plus low-mappability regions. Gzipped BED is
 accepted directly.
 
 ## Samtools Flag Filtering
@@ -74,7 +74,7 @@ The intermediate `filtered.bam` and `dedup.bam` stay in the Nextflow work direct
 | Check | Threshold | Action if Failed |
 |-------|-----------|------------------|
 | Duplication rate | <30% (Picard `PERCENT_DUPLICATION`) | Low-input library; consider re-prep |
-| Post-filter read count | >=20M TF / >=45M histone | May need deeper sequencing |
+| Usable fragments (`filtered/<sample>.final.flagstat.txt`) | >=20M TF and narrow histone / >=45M broad histone | May need deeper sequencing |
 | Blacklist overlap | <1% of reads | Expected; higher suggests artifacts |
 
 ## Library Complexity Metrics (manual)
@@ -88,7 +88,7 @@ PBC needs per-position read counts. Compute them from the pre-deduplication BAM 
 - **PBC2** = positions with exactly 1 read / positions with exactly 2 reads
 
 ```bash
-# From the published pre-deduplication BAM (already MAPQ >= 30 from the alignment step)
+# From the published pre-deduplication BAM (unfiltered; the view below applies the Stage 3 filters)
 samtools view -F 1804 -q 30 results/aligned/sample.bam | \
   awk 'BEGIN{OFS="\t"}{print $3, $4, ($2%32>=16 ? "-" : "+")}' | \
   sort | uniq -c | \

@@ -41,7 +41,7 @@
 
 ## Single-Cell Multi-Modal Integration
 
-### Yan et al. 2020 — MAESTRO for scRNA/scATAC integration
+### Wang et al. 2020 — MAESTRO for scRNA/scATAC integration
 
 - **Citation:** Wang C, Sun D, Huang X, Wan C, Li Z, Han Y, Qin Q, Fan J, Qiu X, Xie Y, Meyer CA, Brown M, Tang M, Long H, Liu T, Liu XS. Integrative analyses of single-cell transcriptome and regulome using MAESTRO. *Genome Biology*, 21(1), 198, 2020.
 - **DOI:** [10.1186/s13059-020-02116-x](https://doi.org/10.1186/s13059-020-02116-x)
@@ -65,7 +65,7 @@
 
 - **Citation:** Welch JD, Kozareva V, Ferreira A, Vanderburg C, Martin C, Macosko EZ. Single-cell multi-omic integration compares and contrasts features of brain cell identity. *Cell*, 177(7), 1873-1887.e17, 2019.
 - **DOI:** [10.1016/j.cell.2019.05.006](https://doi.org/10.1016/j.cell.2019.05.006)
-- **PMID:** 31178122 | **PMC:** PMC6716966
+- **PMID:** 31178122 | **PMC:** PMC6716797
 - **Citations:** ~1,000
 - **Key findings:** Introduced LIGER (Linked Inference of Genomic Experimental Relationships), which uses integrative non-negative matrix factorization (iNMF) to identify shared and dataset-specific factors across different single-cell modalities. Applied to integrating snRNA-seq with snATAC-seq in brain, revealing shared cell-type identities and modality-specific regulatory features. LIGER provides an alternative to anchor-based methods for multi-omics factor discovery in ENCODE integration workflows.
 
@@ -73,9 +73,9 @@
 
 ### Argelaguet et al. 2020 — MOFA+ for multi-omics factor analysis
 
-- **Citation:** Argelaguet R, Arnol D, Ber D, Helber Y, Gonzalez-Blas CB, Mber I, Jawaid W, Cber W, Laber O, Gerstung M, Edber BT, Reik W, Stegle O. MOFA+: a statistical framework for comprehensive integration of multi-modal single-cell data. *Genome Biology*, 21(1), 111, 2020.
+- **Citation:** Argelaguet R, Arnol D, Bredikhin D, Deloro Y, Velten B, Marioni JC, Stegle O. MOFA+: a statistical framework for comprehensive integration of multi-modal single-cell data. *Genome Biology*, 21(1), 111, 2020.
 - **DOI:** [10.1186/s13059-020-02015-1](https://doi.org/10.1186/s13059-020-02015-1)
-- **PMID:** 32393329 | **PMC:** PMC7213753
+- **PMID:** 32393329 | **PMC:** PMC7212577
 - **Citations:** ~700
 - **Key findings:** Extended MOFA to scale to millions of cells across multiple data modalities (RNA, ATAC, methylation, protein), decomposing variation into interpretable factors that capture shared biology and modality-specific technical effects. MOFA+ is particularly suited for multi-omics integration where the goal is to identify latent biological factors driving variation across ENCODE data types, providing interpretable dimensionality reduction for complex multi-assay datasets.
 
@@ -97,7 +97,7 @@
 
 ### Corces et al. 2018 — TCGA chromatin accessibility atlas
 
-- **Citation:** Corces MR, Granja JM, Shams S, Louber BH, Ber EH, Zhang J, Greenside PG, Ghber M, Atber A, Demir E, Cerber L, Frer JR, Mber K, Gao GF, Gaber M, Meyerson M, Kundaje A, Margolais EK, Chang HY, Greenleaf WJ. The chromatin accessibility landscape of primary human cancers. *Science*, 362(6413), eaav1898, 2018.
+- **Citation:** Corces MR, Granja JM, Shams S, Louie BH, Seoane JA, Zhou W, Silva TC, Groeneveld C, Wong CK, Cho SW, et al. The chromatin accessibility landscape of primary human cancers. *Science*, 362(6413), eaav1898, 2018.
 - **DOI:** [10.1126/science.aav1898](https://doi.org/10.1126/science.aav1898)
 - **PMID:** 30361341 | **PMC:** PMC6408149
 - **Citations:** ~1,500
@@ -107,9 +107,9 @@
 
 ### Granja et al. 2021 — ArchR for integrative scATAC analysis
 
-- **Citation:** Granja JM, Corces MR, Pierce SE, Bagdatli ST, Chouber H, Zheng H, Zhu M, Dumm RE, Chang HY, Greenleaf WJ. ArchR is a scalable software package for integrative single-cell chromatin accessibility analysis. *Nature Genetics*, 53(3), 403-411, 2021.
+- **Citation:** Granja JM, Corces MR, Pierce SE, Bagdatli ST, Choudhry H, Chang HY, Greenleaf WJ. ArchR is a scalable software package for integrative single-cell chromatin accessibility analysis. *Nature Genetics*, 53(3), 403-411, 2021.
 - **DOI:** [10.1038/s41588-021-00790-6](https://doi.org/10.1038/s41588-021-00790-6)
-- **PMID:** 33633365 | **PMC:** PMC7945488
+- **PMID:** 33633365 | **PMC:** PMC8012210
 - **Citations:** ~600
 - **Key findings:** Presented ArchR, a scalable R package for integrative scATAC-seq analysis including gene activity scoring, peak-to-gene linking, motif enrichment, footprinting, and integration with scRNA-seq. ArchR scales to millions of cells and provides the analytical framework for connecting chromatin accessibility with gene expression at single-cell resolution. For multi-omics integration of ENCODE data, ArchR bridges the gap between bulk ENCODE regulatory annotations and cell-type-resolved regulatory landscapes.
 

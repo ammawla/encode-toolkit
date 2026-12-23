@@ -12,7 +12,7 @@
 ### Castro-Mondragon et al. 2022 — JASPAR 2022: the 9th release
 
 - **Citation:** Castro-Mondragon JA, Riudavets-Puig R, Rauluseviciute I, Lemma
-  RB, Turber L, Blanc-Mathieu R, Lucas J, Boddie P, Khan A, Manosalva Perez N,
+  RB, Turchi L, Blanc-Mathieu R, Lucas J, Boddie P, Khan A, Manosalva Perez N,
   et al. JASPAR 2022: the 9th release of the open-access database of
   transcription factor binding profiles. Nucleic Acids Research,
   50(D1):D165-D173, 2022.
@@ -27,7 +27,7 @@
   protein binding microarray experiments, each assigned a quality score based
   on the level of experimental validation and independent confirmation. The
   RESTful API (jaspar.elixir.no/api/v1/) supports programmatic retrieval of
-  position frequency matrices (PFMs), position weight matrices (PWMs), and TF
+  position frequency matrices (PFMs, in JASPAR, TRANSFAC and MEME formats) and TF
   metadata including structural classification, UniProt accession, and source
   publication. JASPAR's defining feature is manual curation — every profile is
   reviewed by domain experts and cross-validated against independent data,
@@ -62,7 +62,7 @@
 
 ### Mathelier et al. 2016 — JASPAR 2016: major expansion with ChIP-seq profiles
 
-- **Citation:** Mathelier A, Fornes O, Arenillas DJ, Chen CY, Denber G, Lee J,
+- **Citation:** Mathelier A, Fornes O, Arenillas DJ, Chen CY, Denay G, Lee J,
   Shi W, Shyr C, Tan G, Worsley-Hunt R, et al. JASPAR 2016: a major expansion
   and update of the open-access database of transcription factor binding
   profiles. Nucleic Acids Research, 44(D1):D110-D115, 2016.
@@ -88,7 +88,7 @@
 ### Khan et al. 2018 — JASPAR 2018: TF flexible models and expanded API
 
 - **Citation:** Khan A, Fornes O, Stigliani A, Gheorghe M, Castro-Mondragon
-  JA, van der Lee R, Besber A, Cheneby J, Kulkarni SR, Tan G, et al. JASPAR
+  JA, van der Lee R, Bessy A, Cheneby J, Kulkarni SR, Tan G, et al. JASPAR
   2018: update of the open-access database of transcription factor binding
   profiles and its web framework. Nucleic Acids Research, 46(D1):D260-D266,
   2018.

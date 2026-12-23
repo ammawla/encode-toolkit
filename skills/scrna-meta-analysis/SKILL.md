@@ -1,6 +1,6 @@
 ---
 name: scrna-meta-analysis
-description: Conduct rigorous cross-study meta-analysis of scRNA-seq data from ENCODE, integrating multiple single-cell transcriptomic datasets for a tissue/cell type. Use when the user wants to answer "what cell types exist in my tissue and what genes define them?" by combining scRNA-seq data across donors, labs, and platforms. Follows the Mawla et al. 2019 framework for assessing cross-study reproducibility, TIN-based quality filtering, and detection-limit-aware interpretation. Handles batch correction (Harmony/Seurat), dropout awareness, cross-contamination artifacts, and platform-specific biases. Use this skill for ANY scRNA-seq integration task, cross-dataset comparison, cell atlas construction, or reproducibility assessment involving ENCODE single-cell data.
+description: Conduct rigorous cross-study meta-analysis of scRNA-seq data from ENCODE, integrating multiple single-cell transcriptomic datasets for a tissue/cell type. Use when the user wants to answer "what cell types exist in my tissue and what genes define them?" by combining scRNA-seq data across donors, labs, and platforms. Follows the Mawla & Huising 2019 framework for assessing cross-study reproducibility, TIN-based quality filtering, and detection-limit-aware interpretation. Handles batch correction (Harmony/Seurat), dropout awareness, cross-contamination artifacts, and platform-specific biases. Use for scRNA-seq integration, cross-dataset comparison, cell atlas construction, or reproducibility assessment involving ENCODE single-cell data.
 ---
 
 # Cross-Study Meta-Analysis of scRNA-seq Data
@@ -21,9 +21,9 @@ Integrate multiple ENCODE scRNA-seq datasets for a tissue/cell type into a unifi
 
 Unlike bulk genomic assays (ChIP-seq, ATAC-seq) where signal detection is largely binary, single-cell transcriptomics operates at or below the limit of detection for most genes. This means that **heterogeneous detection is the norm, not the exception** — and distinguishing true biological heterogeneity from technical dropout is the central challenge of any scRNA-seq meta-analysis.
 
-### The Core Problem (Mawla et al. 2019)
+### The Core Problem (Mawla & Huising 2019)
 
-Mawla, van der Meulen & Huising (2019, Diabetes) conducted a landmark meta-analysis of five independent human pancreatic islet scRNA-seq studies and revealed:
+Mawla & Huising (2019, Diabetes) conducted a meta-analysis of five independent human pancreatic islet scRNA-seq studies and revealed:
 
 1. **Sparse overlap in reported heterogeneity**: Not a single gene was highlighted as heterogeneously expressed across all five studies. Only 24 genes (1.2% of the top 2,000 variable genes per study) emerged as common drivers of beta-cell clustering across all five datasets.
 
@@ -33,22 +33,22 @@ Mawla, van der Meulen & Huising (2019, Diabetes) conducted a landmark meta-analy
 
 4. **Cross-contamination from ambient RNA**: Species-mixing experiments (Macosko et al. 2015) showed 0.26–2.44% of reads in each single cell map to the wrong species. For highly abundant transcripts (INS, GCG), this ambient contamination alone can explain cross-detection between cell types.
 
-5. **Known heterogeneity markers underdetected**: Established beta-cell heterogeneity markers (NPY, TH, UCN3, DKK3) were not independently identified by any "unbiased" scRNA-seq approach.
+5. **Known heterogeneity markers underdetected**: Established beta-cell heterogeneity markers (NPY, TH, UCN3, DKK3) were missing from the short list of genes the five studies reported as heterogeneously expressed.
 
 **Therefore: a meta-analysis of scRNA-seq data must prioritize reproducibility across studies and explicitly account for detection limits, rather than treating all zero values as biological absence.**
 
 ### Literature Support
 
-- **Mawla, van der Meulen & Huising 2019** (Diabetes): Foundational cross-study meta-analysis framework. Introduced TIN-based quality assessment for scRNA-seq, demonstrated detection-limit artifacts, and proposed guidance for when to use single-cell vs bulk approaches. [DOI](https://doi.org/10.2337/dbi18-0019)
+- **Mawla & Huising 2019** (Diabetes): Foundational cross-study meta-analysis framework. Applied TIN (transcript integrity number) scoring to compare scRNA-seq with bulk RNA-seq coverage quality, demonstrated detection-limit artifacts, and proposed guidance for when to use single-cell vs bulk approaches. [DOI](https://doi.org/10.2337/dbi18-0019)
 - **Tran et al. 2020** (Genome Biology, 854 citations): Benchmarked 14 batch-correction methods across 5 scenarios. Recommends Harmony first (fastest), then LIGER and Seurat 3 as alternatives. Evaluated using kBET, LISI, ASW, and ARI metrics. [DOI](https://doi.org/10.1186/s13059-019-1850-9)
 - **Luecken & Theis 2019** (Molecular Systems Biology, 1,631 citations): Current best practices for scRNA-seq analysis — QC, normalization, batch correction, feature selection, dimensionality reduction, clustering, and differential expression. The standard reference for any scRNA-seq workflow. [DOI](https://doi.org/10.15252/msb.20188746)
-- **Andreatta et al. 2023** (Nature Communications): STACAS — semi-supervised integration that leverages prior cell type knowledge. Outperforms unsupervised methods when partial cell type labels are available. Particularly relevant when integrating across studies where some cell types are shared but not all. [DOI](https://doi.org/10.1038/s41467-024-45062-7)
-- **Zappia et al. 2025** (Nature Methods): Benchmarked feature selection methods for integration. Confirms highly variable gene selection is effective; provides guidance on number of features, batch-aware selection, and interaction with integration models. [DOI](https://doi.org/10.1038/s41592-025-02625-w)
+- **Andreatta et al. 2024** (Nature Communications): STACAS — semi-supervised integration that leverages prior cell type knowledge. Outperforms unsupervised methods when partial cell type labels are available. Particularly relevant when integrating across studies where some cell types are shared but not all. [DOI](https://doi.org/10.1038/s41467-024-45240-z)
+- **Zappia et al. 2025** (Nature Methods): Benchmarked feature selection methods for integration. Confirms highly variable gene selection is effective; provides guidance on number of features, batch-aware selection, and interaction with integration models. [DOI](https://doi.org/10.1038/s41592-025-02624-3)
 - **Stuart et al. 2019** (Cell, 8,400+ citations): Seurat v3 — CCA-based anchor identification for cross-dataset integration. The most widely used integration framework. [DOI](https://doi.org/10.1016/j.cell.2019.05.031)
 - **Korsunsky et al. 2019** (Nature Methods, 3,200+ citations): Harmony — fast, scalable iterative soft clustering for batch correction. Works in PCA space, preserving biological variance while removing batch effects. [DOI](https://doi.org/10.1038/s41592-019-0619-0)
 - **Macosko et al. 2015** (Cell): Drop-seq — original species-mixing experiment quantifying ambient RNA contamination at 0.26–2.44% of reads per cell. Critical control for interpreting cross-cell-type transcript detection. [DOI](https://doi.org/10.1016/j.cell.2015.05.002)
 - **Squair et al. 2021** (Nature Communications, 700+ citations): Demonstrated that pseudobulk differential expression dramatically outperforms single-cell-level tests (Wilcoxon, MAST, etc.) for multi-sample comparisons. Now the recommended standard. [DOI](https://doi.org/10.1038/s41467-021-25960-2)
-- **Young & Beber 2020** (Genome Biology, SoupX): Ambient RNA removal from droplet-based scRNA-seq. Essential preprocessing step to remove contaminating transcripts from lysed cells before integration.
+- **Young & Behjati 2020** (GigaScience, SoupX): Ambient RNA removal from droplet-based scRNA-seq. Essential preprocessing step to remove contaminating transcripts from lysed cells before integration. [DOI](https://doi.org/10.1093/gigascience/giaa151)
 - **Lopez et al. 2018** (Nature Methods, 2,700+ citations): scVI — deep generative model for single-cell transcriptomics. Provides a probabilistic framework for batch correction, visualization, clustering, and differential expression, accounting for both biological and technical noise. [DOI](https://doi.org/10.1038/s41592-018-0229-2)
 - **Xu et al. 2021** (Molecular Systems Biology): scANVI — semi-supervised variant of scVI for cell type annotation during integration. Leverages existing cell state annotations to improve both integration quality and automatic annotation transfer across datasets. [DOI](https://doi.org/10.15252/msb.20209620)
 - **Luecken et al. 2022** (Nature Methods, 700+ citations): Benchmarked 68 method+preprocessing combinations across 85 batches (>1.2 million cells) in 13 atlas-level integration tasks. Found scANVI, Scanorama, scVI, and scGen perform best on complex tasks. HVG selection improves performance; scaling hurts biology preservation. Provides the scIB benchmarking framework (14 metrics). [DOI](https://doi.org/10.1038/s41592-021-01336-8)
@@ -67,7 +67,16 @@ encode_search_experiments(
 )
 ```
 
-If no results for "scRNA-seq", broaden the search:
+ENCODE files its single-cell RNA data under two assay titles. `scRNA-seq` has 30 released experiments, 7 of them human (GM12878, cerebellar granule cells, pyramidal neurons and Purkinje cells, all from the Wold lab); it has none for pancreas. Most human tissue data is single-nucleus: `snRNA-seq` has 136 released human experiments, all from the Snyder lab, including 6 pancreas donors, 75 heart and 14 liver experiments. Search both:
+```
+encode_search_experiments(
+    assay_title="snRNA-seq",
+    organ="pancreas",
+    limit=100
+)
+```
+
+If neither assay title returns results, broaden the search:
 ```
 encode_search_experiments(
     search_term="single cell RNA",
@@ -76,11 +85,11 @@ encode_search_experiments(
 )
 ```
 
-Also check for 10x Chromium, Smart-seq2, Drop-seq, or other specific platforms:
+Check which organs have data before choosing a tissue:
 ```
 encode_get_facets(
-    assay_title="scRNA-seq",
-    organ="pancreas"
+    assay_title="snRNA-seq",
+    organism="Homo sapiens"
 )
 ```
 
@@ -103,7 +112,7 @@ encode_get_experiment(accession="ENCSR...")
 
 ### Include if:
 - Released status with no ERROR audit flags
-- Has gene quantification files (TSV format)
+- Has gene-level counts: sparse gene count matrices (tar) for droplet experiments, or per-library TSV gene quantifications for the plate-based Wold lab experiments
 - Reported cell counts >500 (very small datasets add noise disproportionate to information)
 - Library complexity reported (unique genes/cell)
 
@@ -129,23 +138,34 @@ encode_track_experiment(accession="ENCSR...", notes="scRNA-seq meta-analysis")
 
 ## Step 3: Download Gene Quantification Files
 
-For each passing experiment:
+For each passing experiment that has sparse count matrices (every human snRNA-seq experiment has them), list the cell-filtered count matrix:
 
+```
+encode_list_files(
+    experiment_accession="ENCSR...",
+    output_type="sparse gene count matrix of unique reads",
+    assembly="GRCh38"      # human; mm10 for mouse
+)
+```
+
+The `... of all reads` matrix also counts multi-mapping reads, and it is the file marked `preferred_default`, so `preferred_default=True` returns that one instead. The `unfiltered ...` matrices keep every barcode (use them for CellBender). Both come as tar archives of a sparse matrix with its barcode and gene lists.
+
+A few mouse experiments also have an AnnData file (14 scRNA-seq and 4 snRNA-seq h5ad gene count matrices on the whole portal, all mm10 or mm10-minimal; no human experiment has one). Do not add `preferred_default=True` here; the h5ad files are not the preferred-default file:
+```
+encode_list_files(
+    experiment_accession="ENCSR...",
+    file_format="h5ad",     # AnnData format, mouse only
+    output_type="sparse gene count matrix"
+)
+```
+
+Plate-based scRNA-seq experiments without a matrix (all of them from the Wold lab) have one TSV of RSEM gene quantifications per library, where a library is a single cell or a small pool:
 ```
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="tsv",
     output_type="gene quantifications",
-    assembly="GRCh38",     # human; mm10 for mouse
-    preferred_default=True
-)
-```
-
-If gene quantifications aren't available, check for:
-```
-encode_list_files(
-    experiment_accession="ENCSR...",
-    file_format="h5ad",     # AnnData format
+    assembly="GRCh38",
     preferred_default=True
 )
 ```
@@ -254,7 +274,7 @@ Use **CellHint** (Xu et al. 2023) to resolve these differences:
 3. Reveal when one dataset's annotation is a sub-type of another's
 4. Create a harmonized cell type ontology for the integrated atlas
 
-## Step 5: Reproducibility Assessment (Following Mawla et al. 2019)
+## Step 5: Reproducibility Assessment (Following Mawla & Huising 2019)
 
 This is the critical step that distinguishes a meta-analysis from simple dataset merging. After integration, assess what is reproducible:
 
@@ -265,7 +285,7 @@ For each cell type cluster, identify marker genes per original study independent
 - Compare the top N marker genes across studies
 - Report the **intersection** of markers found in ALL studies vs. study-specific markers
 
-**Interpretation framework** (from Mawla et al. 2019):
+**Interpretation framework** (from Mawla & Huising 2019):
 - Genes in the intersection across all studies = **high-confidence markers**
 - Genes found in only 1 study = likely technical artifacts, dropout patterns, or study-specific confounders
 - Use a Venn diagram or UpSet plot to visualize overlap
@@ -278,7 +298,7 @@ For datasets where BAM files are available, compute TIN scores to assess transcr
 - Genes with TIN 20–50: moderate quality, interpret with caution
 - Genes with TIN < 20: poor coverage, 3' bias dominates — dropout is likely technical
 
-**Over half of genes in single-cell libraries have TIN < 20** (Mawla et al. 2019). This means claims about heterogeneous expression for low-TIN genes should be tempered.
+**Over half of genes in single-cell libraries have TIN < 20** (Mawla & Huising 2019). This means claims about heterogeneous expression for low-TIN genes should be tempered.
 
 ### 5c. Detection Rate vs. Abundance Correlation
 
@@ -351,7 +371,7 @@ encode_log_derived_file(
 - Multiple studies may share donors (check!)
 - When possible, separate donor effects from platform/lab effects in the integration model
 
-### scRNA-seq vs. Bulk: When to Use What (Mawla et al. 2019 Guidance)
+### scRNA-seq vs. Bulk: When to Use What (Mawla & Huising 2019 Guidance)
 | Experimental Goal | Recommended Approach |
 |---|---|
 | Identify cell types | scRNA-seq |
@@ -393,25 +413,25 @@ For the final integrated atlas, report:
 - Known marker detection rates per cell type
 - Any TIN-based quality assessments performed
 
-## Walkthrough: Cross-Study scRNA-seq Meta-Analysis for ENCODE Brain Data
+## Walkthrough: Cross-Donor snRNA-seq Meta-Analysis for ENCODE Pancreas Data
 
-**Goal**: Integrate single-cell RNA-seq datasets from multiple ENCODE experiments and external sources to build a unified cell-type reference atlas for brain regulatory analysis.
-**Context**: Individual scRNA-seq experiments capture limited cell diversity. Meta-analysis across studies increases statistical power and cell-type coverage.
+**Goal**: Integrate the single-nucleus RNA-seq experiments ENCODE has for human pancreas, then add published studies, to build a unified cell-type reference atlas for pancreas regulatory analysis.
+**Context**: Each ENCODE snRNA-seq experiment is one donor. The six pancreas donors come from one lab, one platform (10x Genomics Chromium) and one processing pipeline, so within ENCODE the donor is the batch variable; published datasets (found with → **geo-connector**) add the cross-study dimension that Mawla & Huising 2019 assessed.
 
-### Step 1: Find ENCODE scRNA-seq experiments
+### Step 1: Find ENCODE pancreas single-cell experiments
 
 ```
-encode_search_experiments(assay_title="scRNA-seq", organ="brain", organism="Homo sapiens")
+encode_search_experiments(assay_title="snRNA-seq", organ="pancreas", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR700SCR", "assay_title": "scRNA-seq", "organ": "brain", "biosample_summary": "brain tissue male adult (54 years)", "status": "released"},
-    {"accession": "ENCSR701FRC", "assay_title": "scRNA-seq", "organ": "brain", "biosample_summary": "frontal cortex tissue female adult (53 years)", "status": "released"}
+    {"accession": "ENCSR261BXB", "assay_title": "snRNA-seq", "organ": "pancreas", "biosample_summary": "Homo sapiens pancreas tissue nuclear fraction male adult (26 years)", "lab": "Michael Snyder, Stanford", "status": "released"},
+    {"accession": "ENCSR478FQR", "assay_title": "snRNA-seq", "organ": "pancreas", "biosample_summary": "Homo sapiens pancreas tissue nuclear fraction female adult (47 years)", "lab": "Michael Snyder, Stanford", "status": "released"}
   ],
-  "total": 22,
+  "total": 6,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -419,19 +439,34 @@ Expected output:
 }
 ```
 
-**Interpretation**: 22 brain scRNA-seq experiments across multiple brain regions. Select experiments with compatible protocols (10x Chromium v3) for integration.
+**Interpretation**: Six donors (five female, one male; 16 to 61 years), all from the Snyder lab. Four of the experiment descriptions state that the nuclei were profiled by 10x multiome and name the paired snATAC-seq experiment. Each experiment carries one WARNING audit (mixed read lengths) and no ERROR or NOT_COMPLIANT audit. The portal's STARsolo metrics give 5,748 to 16,891 nuclei per donor (67,119 in total) and a median of 1,296 to 2,229 genes per nucleus. The same search with `assay_title="scRNA-seq"` returns no pancreas experiments.
 
 ### Step 2: Download count matrices
 
 ```
-encode_list_files(experiment_accession="ENCSR700SCR", file_format="h5ad", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR478FQR", output_type="sparse gene count matrix of unique reads", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (fields abridged):
 ```json
-[
-  {"accession": "ENCFF800H5A", "output_type": "gene quantifications", "file_format": "h5ad", "assembly": "GRCh38", "file_size": 335544320, "file_size_human": "320.0 MB", "status": "released"}
-]
+{
+  "files": [
+    {"accession": "ENCFF906UPF", "output_type": "sparse gene count matrix of unique reads", "file_format": "tar", "assembly": "GRCh38", "file_size": 30997562, "file_size_human": "29.6 MB", "preferred_default": false, "status": "released"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
+```
+
+The same call on the other five donors returns ENCFF891KNV (ENCSR261BXB), ENCFF480YUM (ENCSR281NBH), ENCFF898HAT (ENCSR472RRP), ENCFF533GTN (ENCSR445LCA) and ENCFF128EVP (ENCSR684KYI). Download all six:
+
+```
+encode_download_files(
+    file_accessions=["ENCFF891KNV", "ENCFF906UPF", "ENCFF480YUM", "ENCFF898HAT", "ENCFF533GTN", "ENCFF128EVP"],
+    download_dir="/path/to/scrna_meta/",
+    organize_by="experiment"
+)
 ```
 
 ### Step 3: Integrate datasets
@@ -439,31 +474,44 @@ Expected output (a JSON array of file records; fields abridged):
 Meta-analysis pipeline:
 1. **Quality filter** each dataset independently (genes in ≥3 cells, cells with ≥200 genes, <20% mitochondrial)
 2. **Normalize** with scran or Seurat SCTransform
-3. **Integrate** using Harmony, scVI, or Seurat CCA to remove batch effects while preserving biology
+3. **Integrate** using Harmony, scVI, or Seurat CCA to remove batch effects while preserving biology; use donor as the batch key, and add study once external datasets are included
 4. **Cluster** with Leiden algorithm at multiple resolutions
 5. **Annotate** clusters using known marker genes and CellxGene reference
 
 ### Step 4: Validate cell-type annotations
 
 Cross-reference with → **cellxgene-context** for consensus cell-type labels:
-- Neurons (excitatory, inhibitory subtypes)
-- Astrocytes, oligodendrocytes, OPCs
-- Microglia, endothelial cells
+- Acinar (PRSS1, CPA1) and ductal (KRT19, CFTR) cells
+- Endocrine alpha (GCG), beta (INS), delta (SST) and PP (PPY) cells
+- Stellate, endothelial and immune cells
+
+Whole-pancreas nuclei are mostly exocrine, so the endocrine clusters are small; check that each one contains nuclei from every donor before calling it reproducible.
 
 ### Step 5: Track all integrated experiments
 
 ```
-encode_track_experiment(accession="ENCSR700SCR", notes="Brain scRNA-seq for cross-study meta-analysis - 10x Chromium v3")
+encode_track_experiment(accession="ENCSR478FQR", notes="Pancreas snRNA-seq for cross-study meta-analysis - 10x multiome nuclei")
 ```
 
 Expected output:
 ```json
 {
-  "tracking": {"accession": "ENCSR700SCR", "action": "tracked"},
+  "tracking": {"accession": "ENCSR478FQR", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE286731"}],
   "publications_found": 0,
   "publications": [],
-  "pipelines_found": 0,
-  "pipelines": []
+  "pipelines_found": 1,
+  "pipelines": [
+    {
+      "title": "Lab custom GRCh38 V29",
+      "version": "",
+      "software": [
+        {"name": "STARsolo", "version": "2.7.10a"},
+        {"name": "mex_gene_archive", "version": "0.2.3"}
+      ],
+      "status": "released"
+    }
+  ]
 }
 ```
 
@@ -476,62 +524,73 @@ Expected output:
 
 ## Code Examples
 
-### 1. Survey scRNA-seq data availability
+### 1. Survey single-cell data availability
 ```
-encode_get_facets(assay_title="scRNA-seq", organism="Homo sapiens")
+encode_get_facets(assay_title="snRNA-seq", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (the organ facet, cut after pancreas; the reply has every facet):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 22},
-    {"term": "blood", "count": 15},
-    {"term": "lung", "count": 8},
-    {"term": "heart", "count": 6},
-    {"term": "liver", "count": 4}
+    {"term": "heart", "count": 75},
+    {"term": "endocrine gland", "count": 19},
+    {"term": "exocrine gland", "count": 14},
+    {"term": "liver", "count": 14},
+    {"term": "colon", "count": 7},
+    {"term": "intestine", "count": 7},
+    {"term": "large intestine", "count": 7},
+    {"term": "lung", "count": 7},
+    {"term": "pancreas", "count": 6}
   ]
 }
 ```
 
 ### 2. Compare experiments for batch effect awareness
 ```
-encode_compare_experiments(accession1="ENCSR700SCR", accession2="ENCSR701FRC")
+encode_compare_experiments(accession1="ENCSR478FQR", accession2="ENCSR261BXB")
 ```
 
 Expected output:
 ```json
 {
-  "experiment_1": {"accession": "ENCSR700SCR", "assay": "scRNA-seq", "biosample": "brain tissue male adult (54 years)"},
-  "experiment_2": {"accession": "ENCSR701FRC", "assay": "scRNA-seq", "biosample": "frontal cortex tissue female adult (53 years)"},
-  "verdict": "COMPATIBLE_WITH_CAVEATS",
-  "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
+  "experiment_1": {"accession": "ENCSR478FQR", "assay": "snRNA-seq", "biosample": "Homo sapiens pancreas tissue nuclear fraction female adult (47 years)"},
+  "experiment_2": {"accession": "ENCSR261BXB", "assay": "snRNA-seq", "biosample": "Homo sapiens pancreas tissue nuclear fraction male adult (26 years)"},
+  "verdict": "FULLY_COMPATIBLE",
+  "recommendation": "These experiments appear fully compatible for combined analysis.",
   "compatible_aspects": [
     "Same organism: Homo sapiens",
     "Same assembly: GRCh38",
-    "Same assay: scRNA-seq"
+    "Same assay: snRNA-seq",
+    "Same biosample type: tissue",
+    "Same organ: pancreas",
+    "Same lab: Michael Snyder, Stanford"
   ],
   "issues": [],
-  "warnings": [
-    "Different labs: Bing Ren, UCSD vs Joseph Ecker, Salk. Batch effects possible."
-  ]
+  "warnings": []
 }
 ```
+
+The verdict covers metadata only. The two donors still differ in sex and age, so keep donor as a batch covariate.
 
 ### 3. Get collection summary of integrated datasets
 ```
 encode_summarize_collection()
 ```
 
-Expected output:
+Expected output (after tracking the six pancreas donors and logging the integrated atlas in Step 7):
 ```json
 {
-  "total_experiments": 8,
-  "total_publications": 3,
-  "total_derived_files": 4,
+  "total_experiments": 6,
+  "total_publications": 0,
+  "total_derived_files": 1,
   "total_external_references": 6,
-  "by_assay": {"scRNA-seq": 5, "scATAC-seq": 3},
-  "by_organ": {"brain": 8}
+  "by_assay": {"snRNA-seq": 6},
+  "by_target": {"none": 6},
+  "by_organism": {"Homo sapiens": 6},
+  "by_organ": {"pancreas": 6},
+  "by_biosample_type": {"tissue": 6},
+  "by_lab": {"Michael Snyder, Stanford": 6}
 }
 ```
 

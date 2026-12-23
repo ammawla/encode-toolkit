@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
-// ENCODE ChIP-seq Pipeline — Nextflow DSL2
+// ENCODE Toolkit ChIP-seq pipeline — Nextflow DSL2
 // FASTQ -> QC -> Align -> Filter -> Peaks -> IDR -> Signal
 
 params.reads       = null
@@ -62,11 +62,11 @@ process TRIM_GALORE {
     script:
     if (params.single_end)
         """
-        trim_galore --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads}
+        trim_galore --gzip --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads}
         """
     else
         """
-        trim_galore --paired --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
+        trim_galore --paired --gzip --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
         """
 }
 
@@ -84,10 +84,16 @@ process BWA_MEM {
 
     script:
     def input_reads = params.single_end ? "${reads}" : "${reads[0]} ${reads[1]}"
+    // samtools sort buffers up to -m per thread. Keep 16 GB of the task for bwa mem (a human
+    // index alone takes 5-6 GB) and split the rest across the sort threads, so a lower
+    // --max_memory shrinks the buffer instead of pushing the task over its limit.
+    def sort_mem_mb = task.memory ? Math.max(256, ((task.memory.toMega() - 16384) / task.cpus) as long) : 2048
+    // No MAPQ or flag filter here: the published BAM and its flagstat describe the whole
+    // alignment, so the mapping rate is real. FILTER_SORT applies the filters.
     """
     bwa mem -t ${task.cpus} -M ${genome_index}/${params.genome}.fa ${input_reads} | \\
-      samtools view -@ ${task.cpus} -bS -q 30 - | \\
-      samtools sort -@ ${task.cpus} -m 2G -o ${sample_id}.bam -
+      samtools view -@ ${task.cpus} -bS - | \\
+      samtools sort -@ ${task.cpus} -m ${sort_mem_mb}M -o ${sample_id}.bam -
     samtools index ${sample_id}.bam
     samtools flagstat ${sample_id}.bam > ${sample_id}.flagstat.txt
     """
@@ -179,6 +185,34 @@ process MACS2_CALLPEAK {
     """
 }
 
+process MACS2_RELAXED {
+    tag "$sample_id"
+
+    input:
+    tuple val(sample_id), path(treatment_bam), path(treatment_bai)
+    path(control_bams)
+
+    output:
+    tuple val(sample_id), path("${sample_id}.relaxed.narrowPeak"), emit: peaks
+
+    script:
+    // IDR input only. IDR needs ranked lists that reach into the noise, not peaks already
+    // thresholded at q < 0.05, so this call uses p < 0.01 and keeps the 500,000 peaks with
+    // the strongest p-value, as the ENCODE pipeline does for MACS2. The published peaks are
+    // still the q < 0.05 calls from MACS2_CALLPEAK.
+    def format_flag  = params.single_end ? 'BAM' : 'BAMPE'
+    def control_flag = control_bams ? "-c ${control_bams}" : ''
+    def gsize        = genomeDefaults()[params.genome].gsize
+    """
+    macs2 callpeak \\
+      -t ${treatment_bam} ${control_flag} \\
+      -f ${format_flag} -g ${gsize} -n ${sample_id}_relaxed \\
+      -p 0.01 --nomodel --keep-dup all
+    sort -k8,8gr -k1,1 -k2,2n ${sample_id}_relaxed_peaks.narrowPeak > sorted.narrowPeak
+    head -n 500000 sorted.narrowPeak > ${sample_id}.relaxed.narrowPeak
+    """
+}
+
 process IDR_ANALYSIS {
     tag "${rep1_id}_vs_${rep2_id}"
     publishDir "${params.outdir}/peaks/idr", mode: 'copy'
@@ -263,11 +297,11 @@ process MULTIQC {
 
     output:
     path("multiqc_report.html"), emit: report
-    path("multiqc_data"),        emit: data
+    path("multiqc_report_data"), emit: data
 
     script:
     """
-    multiqc . -o . -f
+    multiqc --title "ENCODE Toolkit ChIP-seq pipeline" --filename multiqc_report -o . -f .
     """
 }
 
@@ -293,13 +327,25 @@ workflow {
         error "-profile aws requires --aws_queue <job-queue> and --aws_workdir s3://<bucket>/work"
     }
 
+    // FastQC, Trim Galore and MultiQC name their outputs after the FASTQ file, not the sample,
+    // so two input files with the same name (for example chip/rep1_R1.fq.gz and
+    // input/rep1_R1.fq.gz) overwrite each other's reports and make MultiQC fail at the end.
+    def fastq_names = files(params.reads).collect { f -> f.name }
+    if (params.control) {
+        fastq_names += files(params.control).collect { f -> f.name }
+    }
+    def repeated_names = fastq_names.findAll { name -> fastq_names.count(name) > 1 }.unique().sort()
+    if (repeated_names) {
+        error "FASTQ file names must be unique across --reads and --control, but these occur more than once: ${repeated_names.join(', ')}. Give the files distinct names, for example chip_ and input_ prefixes"
+    }
+
     // ---- Input channels ----
     def n_reads   = params.single_end ? 1 : 2
     def blacklist = params.blacklist ?: genomeDefaults()[params.genome].blacklist
 
     ch_treatment = channel.fromFilePairs(params.reads, size: n_reads, checkIfExists: true)
     ch_genome    = channel.fromPath(params.bwa_index ?: "${params.genome}_index", type: 'dir', checkIfExists: true).collect()
-    ch_black     = channel.fromPath(blacklist).collect()
+    ch_black     = channel.fromPath(blacklist, checkIfExists: true).collect()
     ch_chromsz   = channel.fromPath(params.chrom_sizes, checkIfExists: true).collect()
 
     // A process can be called only once per workflow, so control libraries travel through the
@@ -334,11 +380,12 @@ workflow {
     // Stage 4: Peak Calling (controls are pooled, as MACS2 does for multiple -c files)
     MACS2_CALLPEAK(ch_final.treatment, ch_control_bams)
 
-    // IDR (optional, narrow peaks with 2+ replicates)
+    // IDR (optional, narrow peaks with 2+ replicates), on relaxed p < 0.01 peak lists
     if (!params.skip_idr && params.peak_type == 'narrow') {
+        MACS2_RELAXED(ch_final.treatment, ch_control_bams)
         // IDR compares two replicates at a time, so every pair of samples is compared:
         // two samples give one comparison, three give three. One sample gives none.
-        ch_idr_pairs = MACS2_CALLPEAK.out.peaks
+        ch_idr_pairs = MACS2_RELAXED.out.peaks
             .toSortedList { a, b -> a[0] <=> b[0] }
             .flatMap { samples ->
                 [samples, samples].combinations()

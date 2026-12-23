@@ -1,6 +1,6 @@
 ---
 name: geo-connector
-description: Search, query, and cross-reference NCBI GEO (Gene Expression Omnibus) datasets with ENCODE experiments. Use when the user wants to find GEO accessions for ENCODE experiments, search GEO for complementary datasets, download GEO metadata or series matrices, cross-reference ENCODE and GEO data, find supplementary files from GEO, or link GEO series to ENCODE experiments for provenance tracking. Also use when the user mentions GEO, GSE, GSM, GPL, GDS, series matrix, SOFT format, or needs to find expression data in GEO that complements their ENCODE analysis.
+description: Search, query, and cross-reference NCBI GEO (Gene Expression Omnibus) datasets with ENCODE experiments. Use when the user wants to find GEO accessions for ENCODE experiments, search GEO for complementary datasets, download GEO metadata or series matrices, cross-reference ENCODE and GEO data, find supplementary files from GEO, or link GEO series to ENCODE experiments for provenance tracking. Also use when the user mentions GEO accessions (GSE, GSM, GPL, GDS), series matrices or SOFT files alongside ENCODE data, or needs GEO expression data that complements an ENCODE analysis.
 ---
 
 # Search and Cross-Reference NCBI GEO with ENCODE
@@ -26,7 +26,7 @@ GEO hosts >200,000 series across all organisms and assay types. Many ENCODE expe
 - ENCODE processed data is deposited at GEO as standard GSE submissions
 - Raw sequencing data goes to SRA (linked from both GEO and ENCODE)
 - The ENCODE Portal is canonical; GEO is secondary archive
-- GEO accessions are stored in ENCODE's `dbxrefs` field as `GEO:GSExxxxx`
+- GEO accessions are stored in ENCODE's `dbxrefs` field as `GEO:GSExxxxx`; older ENCODE2 experiments carry a sample accession instead (ENCSR000AKA has `GEO:GSM733708`)
 - NCBI maintains a dedicated ENCODE listing: https://www.ncbi.nlm.nih.gov/geo/encode/
 
 ## GEO Entity Hierarchy
@@ -46,13 +46,19 @@ Series (GSE) — An experiment/study
 
 ### From ENCODE → GEO
 
-ENCODE experiments may have GEO cross-references in their metadata. After tracking an experiment:
+ENCODE experiments may have GEO cross-references in their metadata. Track the experiment:
 
 ```
 encode_track_experiment(accession="ENCSR...")
 ```
 
-Check the experiment's `dbxrefs` field for `GEO:GSExxxxx` entries. If found, link it:
+Tracking reads the experiment's `dbxrefs` on the ENCODE Portal and links every `GEO:` entry (GSE or GSM) and every `PMID:` entry automatically. The newly linked ones are listed under `auto_linked_references` in the output (the key is absent when nothing new was linked). To see all GEO links for the experiment later:
+
+```
+encode_get_references(experiment_accession="ENCSR...", reference_type="geo_accession")
+```
+
+Neither `encode_get_experiment` nor `encode_track_experiment` returns the raw `dbxrefs` list; each result of `encode_search_experiments` does carry it (the `dbxrefs` field), so a search shows which experiments have a GEO accession before you track them. Use `encode_link_reference` only for GEO series found some other way, such as the GEO searches below; the experiment must be tracked first:
 
 ```
 encode_link_reference(
@@ -68,7 +74,7 @@ Search GEO for ENCODE-deposited data:
 
 ```bash
 # Via NCBI E-utilities
-curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=ENCODE[KEYWORD]+AND+gse[ETYP]&retmax=100&usehistory=y&tool=encode_mcp&email=YOUR_EMAIL"
+curl -g "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=ENCODE[PROJ]+AND+gse[ETYP]&retmax=100&usehistory=y&tool=encode_mcp&email=YOUR_EMAIL"
 ```
 
 ## Step 2: Search GEO for Complementary Datasets
@@ -81,6 +87,8 @@ curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=ENC
 
 **Rate limit**: 3 req/sec without API key, 10 req/sec with key. Get a key at https://www.ncbi.nlm.nih.gov/account/
 
+**curl and field tags**: pass `-g` (`--globoff`) whenever the URL contains a field tag such as `[ORGN]`. Without it curl reads the brackets as a URL glob and exits with error 3 before sending the request.
+
 ### Search Field Qualifiers
 
 | Qualifier | Purpose | Example |
@@ -90,15 +98,19 @@ curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=ENC
 | `[PDAT]` | Publication date | `2024[PDAT]` |
 | `[ACCN]` | Accession | `GPL96[ACCN]` |
 | `[suppFile]` | Supplementary file type | `bed[suppFile]`, `bw[suppFile]` |
+| `[PROJ]` | Project | `ENCODE[PROJ]` |
+| `[SRC]` | Sample source (tissue, cell line) | `HepG2[SRC]` |
+
+Only use field tags that `db=gds` defines (see `einfo.fcgi?db=gds`). An unknown tag such as `[KEYWORD]` or `[cell line]` is silently rewritten to `[All Fields]`; check `querytranslation` in the esearch response to confirm the query ran as intended. Add `gse[ETYP]` when you want series only, because `db=gds` also returns sample (GSM), platform (GPL), and DataSet (GDS) UIDs.
 
 ### Example Searches
 
 ```bash
 # Human pancreas ATAC-seq datasets with BED files
-curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=pancreas+AND+ATAC-seq+AND+%22Homo+sapiens%22[ORGN]+AND+gse[ETYP]+AND+bed[suppFile]&retmax=50&tool=encode_mcp&email=YOUR_EMAIL"
+curl -g "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=pancreas+AND+ATAC-seq+AND+%22Homo+sapiens%22[ORGN]+AND+gse[ETYP]+AND+bed[suppFile]&retmax=50&tool=encode_mcp&email=YOUR_EMAIL"
 
 # ChIP-seq datasets from a specific year
-curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=ChIP-seq+AND+H3K27ac+AND+gse[ETYP]+AND+2024[PDAT]&retmax=50&tool=encode_mcp&email=YOUR_EMAIL"
+curl -g "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=ChIP-seq+AND+H3K27ac+AND+gse[ETYP]+AND+2024[PDAT]&retmax=50&tool=encode_mcp&email=YOUR_EMAIL"
 
 # Datasets associated with a PubMed ID
 curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi?dbfrom=pubmed&db=gds&id=PMID&tool=encode_mcp&email=YOUR_EMAIL"
@@ -109,8 +121,8 @@ curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi?dbfrom=pubmed&db=
 ### Get Summary for GEO Records
 
 ```bash
-# Step 1: Search (returns UIDs, NOT accessions)
-curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=GSE12345[ACCN]&tool=encode_mcp&email=YOUR_EMAIL"
+# Step 1: Search (returns UIDs, NOT accessions; gse[ETYP] keeps the series and drops its GSM/GPL UIDs)
+curl -g "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=GSE12345[ACCN]+AND+gse[ETYP]&tool=encode_mcp&email=YOUR_EMAIL"
 
 # Step 2: Get summary (use UID from step 1)
 curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esummary.fcgi?db=gds&id=UID&version=2.0&tool=encode_mcp&email=YOUR_EMAIL"
@@ -178,11 +190,13 @@ wget "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE12nnn/GSE12345/suppl/GSE12345_R
 1. Find ENCODE experiments of interest:
    encode_search_experiments(assay_title="total RNA-seq", organ="pancreas")
 
-2. For each experiment, check for GEO accession:
-   encode_get_experiment(accession="ENCSR...")
-   → Look in dbxrefs for "GEO:GSExxxxx"
+2. Track each experiment; GEO accessions in its ENCODE dbxrefs are linked automatically:
+   encode_track_experiment(accession="ENCSR...")
+   → New links appear under "auto_linked_references"
+   encode_get_references(experiment_accession="ENCSR...", reference_type="geo_accession")
+   → All GEO accessions linked to the experiment
 
-3. If GEO accession found, link it:
+3. Link GEO series found by searching GEO (not in ENCODE dbxrefs):
    encode_link_reference(
        experiment_accession="ENCSR...",
        reference_type="geo_accession",
@@ -198,9 +212,11 @@ wget "https://ftp.ncbi.nlm.nih.gov/geo/series/GSE12nnn/GSE12345/suppl/GSE12345_R
 6. Log the cross-reference:
    encode_log_derived_file(
        file_path="/path/to/comparison.tsv",
-       source_accessions=["ENCSR...", "GSE12345"],
-       description="ENCODE-GEO cross-tissue comparison"
+       source_accessions=["ENCSR..."],
+       description="ENCODE-GEO cross-tissue comparison; GEO source GSE12345"
    )
+   → source_accessions takes ENCODE accessions only (a GSE is rejected),
+     so name the GEO series in the description
 ```
 
 ### Finding SRA Accessions from GEO
@@ -212,9 +228,8 @@ For sequencing data, raw reads are in SRA, not GEO:
 curl "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi?dbfrom=gds&db=sra&id=GDS_UID&tool=encode_mcp&email=YOUR_EMAIL"
 ```
 
-Python alternative using pysradb:
-```python
-from pysradb.search import SraSearch
+Alternative using the pysradb command line:
+```bash
 # Convert GSE to SRP
 pysradb gse-to-srp GSE12345
 # Get all SRR run accessions
@@ -224,10 +239,10 @@ pysradb gsm-to-srr GSM12345
 ## Pitfalls and Caveats
 
 1. **E-utils return UIDs, not accessions**: GEO search returns numeric UIDs. You must call ESummary to get the actual GSE/GDS accession numbers.
-2. **Not all ENCODE experiments have GEO accessions**: The `dbxrefs` field may be empty. ENCODE Portal is always the canonical source.
+2. **Not all ENCODE experiments have GEO accessions**: The `dbxrefs` field of the ENCODE Portal record may be empty, in which case tracking links no GEO accession. ENCODE Portal is always the canonical source.
 3. **GEO search max is 10,000 per call**: Use `usehistory=y` and paginate with `retstart` for large result sets.
-4. **Series matrix may be split**: Large studies can produce multiple matrix files (`*_series_matrix-1.txt.gz`, `*_series_matrix-2.txt.gz`).
-5. **SOFT format discontinued for new submissions** (early 2024): Existing records are still downloadable, but new submissions use different formats.
+4. **Series matrix may be split**: A series with samples on more than one platform has one matrix file per platform (GSE264684 has `GSE264684-GPL20301_series_matrix.txt.gz` and `GSE264684-GPL20795_series_matrix.txt.gz`). List the `matrix/` directory instead of assuming `GSE12345_series_matrix.txt.gz`.
+5. **SOFT is no longer a submission format**: GEO stopped accepting SOFT-format submissions in early 2024, but it still generates `soft/` and `miniml/` downloads for every series, including new ones.
 6. **Rate limits are strict**: Without API key, max 3 requests/second. Include `tool=` and `email=` parameters on every request.
 7. **GEO metadata quality varies**: User-submitted metadata may be inconsistent. Always verify organism, platform, and sample characteristics.
 
@@ -239,16 +254,16 @@ pysradb gsm-to-srr GSM12345
 ### Step 1: Identify the ENCODE experiment to complement
 
 ```
-encode_get_experiment(accession="ENCSR123HEP")
+encode_get_experiment(accession="ENCSR000AMO")
 ```
 
-Expected output:
+Expected output (excerpt; the full reply also lists the files, controls, replicate counts and audit counts):
 ```json
 {
-  "accession": "ENCSR123HEP",
+  "accession": "ENCSR000AMO",
   "assay_title": "Histone ChIP-seq",
   "target": "H3K27ac",
-  "biosample_summary": "HepG2",
+  "biosample_summary": "Homo sapiens HepG2",
   "organism": "Homo sapiens",
   "status": "released"
 }
@@ -260,32 +275,38 @@ Expected output:
 
 Using NCBI E-utilities (via skill guidance):
 ```
-GET https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=HepG2[cell+line]+AND+RNA-seq[strategy]+AND+Homo+sapiens[organism]&retmax=10
+GET https://eutils.ncbi.nlm.nih.gov/entrez/eutils/esearch.fcgi?db=gds&term=HepG2+AND+RNA-seq+AND+%22Homo+sapiens%22[ORGN]+AND+gse[ETYP]&retmax=10&retmode=json
 ```
 
-Expected response:
+Response shape (counts and UIDs change as GEO grows):
 ```json
 {
   "esearchresult": {
-    "count": "142",
-    "idlist": ["200156789", "200145678", "200134567"]
+    "count": "<number of matching series>",
+    "idlist": ["<GDS UID>", "..."],
+    "querytranslation": "HepG2[All Fields] AND RNA-seq[All Fields] AND \"Homo sapiens\"[ORGN] AND gse[ETYP]"
   }
 }
 ```
 
+Pass the UIDs to esummary (see "Step 3: Retrieve GEO Metadata") to get the GSE accessions. To match only samples whose source is HepG2, use `HepG2[SRC]` instead of the free-text term.
+
 ### Step 3: Link ENCODE experiment to GEO dataset
 
+`encode_link_reference` only works on tracked experiments (otherwise it returns `"Experiment ENCSR000AMO not tracked. Track it first."`), so track the experiment first. Tracking also links the experiment's own ENCODE dbxref, `GSM733743`. GSE237514 (HepG2 RNA-seq, SUV39H1 overexpression vs control, 6 samples) is one of the series the search above returns:
+
 ```
-encode_link_reference(experiment_accession="ENCSR123HEP", reference_type="geo_accession", reference_id="GSE156789", description="HepG2 RNA-seq for enhancer-expression integration")
+encode_track_experiment(accession="ENCSR000AMO")
+encode_link_reference(experiment_accession="ENCSR000AMO", reference_type="geo_accession", reference_id="GSE237514", description="HepG2 RNA-seq, SUV39H1 overexpression vs control")
 ```
 
 Expected output:
 ```json
 {
   "action": "linked",
-  "experiment_accession": "ENCSR123HEP",
+  "experiment_accession": "ENCSR000AMO",
   "reference_type": "geo_accession",
-  "reference_id": "GSE156789"
+  "reference_id": "GSE237514"
 }
 ```
 
@@ -299,9 +320,12 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR456RNA", "assay_title": "total RNA-seq", "biosample_summary": "HepG2", "biosample_type": "cell line", "status": "released"}
+    {"accession": "ENCSR245ATJ", "assay_title": "total RNA-seq", "biosample_summary": "Homo sapiens HepG2", "biosample_type": "cell line", "status": "released"},
+    {"accession": "ENCSR181ZGR", "assay_title": "total RNA-seq", "biosample_summary": "Homo sapiens HepG2", "biosample_type": "cell line", "status": "released"},
+    {"accession": "ENCSR061SFU", "assay_title": "total RNA-seq", "biosample_summary": "Homo sapiens HepG2 nuclear fraction", "biosample_type": "cell line", "status": "released"},
+    "... 3 more (cytosolic, membrane and insoluble cytoplasmic fractions)"
   ],
-  "total": 15,
+  "total": 6,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -309,7 +333,9 @@ Expected output:
 }
 ```
 
-**Interpretation**: ENCODE already has 15 HepG2 RNA-seq experiments! Always check ENCODE first before going to GEO. GEO becomes essential when ENCODE lacks expression data for your specific biosample or experimental condition (e.g., drug treatment, knockdown).
+Each result has more fields than shown here (lab, date_released, assembly, audit counts, `dbxrefs`, url and others).
+
+**Interpretation**: ENCODE already has 6 released HepG2 total RNA-seq experiments (four of them on subcellular fractions), and other RNA-seq assay titles such as polyA plus RNA-seq add more. Always check ENCODE first before going to GEO. GEO becomes essential when ENCODE lacks expression data for your specific biosample or experimental condition (e.g., drug treatment, knockdown).
 
 ### Integration with downstream skills
 - GEO expression data feeds into → **peak-annotation** for enhancer target gene validation
@@ -321,12 +347,14 @@ Expected output:
 
 ### 1. Link an ENCODE experiment to GEO
 
+The experiment must already be tracked with `encode_track_experiment`. ENCSR000AKA is H3K4me3 Histone ChIP-seq in GM12878; GSE318083 is GM12878 (and HepG2) RNA-seq after BAF inhibition from a non-ENCODE study.
+
 ```
 encode_link_reference(
   experiment_accession="ENCSR000AKA",
   reference_type="geo_accession",
-  reference_id="GSE76079",
-  description="Complementary RNA-seq from same lab"
+  reference_id="GSE318083",
+  description="GM12878 RNA-seq after BAF inhibition (BRM014)"
 )
 ```
 
@@ -336,7 +364,7 @@ Expected output:
   "action": "linked",
   "experiment_accession": "ENCSR000AKA",
   "reference_type": "geo_accession",
-  "reference_id": "GSE76079"
+  "reference_id": "GSE318083"
 }
 ```
 
@@ -346,7 +374,7 @@ Expected output:
 encode_get_references(experiment_accession="ENCSR000AKA")
 ```
 
-Expected output (each row also carries `linked_at`, a float epoch timestamp; rows are ordered newest first):
+Expected output (`linked_at` is a float epoch timestamp; rows are ordered newest first). Row 1 was added by `encode_track_experiment` from the experiment's ENCODE dbxref `GEO:GSM733708`:
 ```json
 {
   "references": [
@@ -354,15 +382,17 @@ Expected output (each row also carries `linked_at`, a float epoch timestamp; row
       "id": 2,
       "experiment_accession": "ENCSR000AKA",
       "reference_type": "geo_accession",
-      "reference_id": "GSE76079",
-      "description": "Complementary RNA-seq from same lab"
+      "reference_id": "GSE318083",
+      "description": "GM12878 RNA-seq after BAF inhibition (BRM014)",
+      "linked_at": 1790150412.53812
     },
     {
       "id": 1,
       "experiment_accession": "ENCSR000AKA",
-      "reference_type": "pmid",
-      "reference_id": "27429435",
-      "description": "Primary publication"
+      "reference_type": "geo_accession",
+      "reference_id": "GSM733708",
+      "description": "Auto-extracted from ENCODE dbxrefs",
+      "linked_at": 1790150398.12047
     }
   ],
   "count": 2

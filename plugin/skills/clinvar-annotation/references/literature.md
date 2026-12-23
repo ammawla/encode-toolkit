@@ -36,28 +36,22 @@
 
 ---
 
-### Harrison et al. 2021 — ClinVar 2021: public archive of variant interpretations
+### Harrison et al. 2016 — Using ClinVar as a Resource to Support Variant Interpretation
 
-- **Citation:** Harrison SM, Biesecker LG, Rehm HL. ClinVar as a resource to
-  track and share variant interpretations. Current Protocols, 1(12):e315,
-  2021.
-- **DOI:** [10.1002/cpz1.315](https://doi.org/10.1002/cpz1.315)
-- **PMID:** 34964606 | **PMC:** PMC8858745
-- **Citations:** ~500
-- **Key findings:** Documented ClinVar's growth to >1.7 million unique
-  variants with >2.3 million submitted interpretations as of 2021, with
-  submission rates accelerating as clinical next-generation sequencing becomes
-  standard of care. Detailed the variant aggregation algorithm that assigns an
-  overall "review status" and "aggregate classification" when multiple
-  submitters report on the same variant, automatically flagging conflicting
-  interpretations for attention. Provided practical guidance for integrating
-  ClinVar into variant annotation pipelines, including the critical
-  distinction between GRCh37 and GRCh38 coordinate systems (variants must be
-  queried in the correct assembly), the importance of checking submission
-  dates (older submissions may use outdated classification criteria), and the
-  use of ClinVar's XML or VCF downloads for high-throughput annotation. Also
-  documented the E-utilities API (esearch/efetch with db=clinvar) and the
-  Variation Services API for programmatic access.
+- **Citation:** Harrison SM, Riggs ER, Maglott DR, et al. Using ClinVar as a
+  Resource to Support Variant Interpretation. Current Protocols in Human
+  Genetics, 89:8.16.1-8.16.23, 2016.
+- **DOI:** [10.1002/0471142905.hg0816s89](https://doi.org/10.1002/0471142905.hg0816s89)
+- **PMID:** 27037489 | **PMC:** PMC4832236
+- **Citations:** ~60 (Crossref)
+- **Key findings:** A protocol unit for clinical and research users of
+  ClinVar. Explains how ClinVar aggregates submissions for the same variant,
+  displays the supporting evidence from each submission, and marks the
+  submitted interpretations as concordant or conflicting. Walks through
+  finding sequence and structural variants of interest by several search
+  routes, including Variation Viewer, and reading the per-submission display
+  to judge the evidence behind each interpretation before using it in variant
+  curation.
 
 ---
 
@@ -95,12 +89,12 @@
 
 ### Nykamp et al. 2017 — Sherloc: comprehensive variant classification framework
 
-- **Citation:** Nykamp K, Anderson M, Powers M, Garcia J, Herber B, Kim YH,
-  Ferber M, Lebo M, Seidman C, Seidman J, et al. Sherloc: a comprehensive
+- **Citation:** Nykamp K, Anderson M, Powers M, Garcia J, Herrera B, Ho YY,
+  Kobayashi Y, Patil N, Thusberg J, Westbrook M, et al. Sherloc: a comprehensive
   refinement of the ACMG-AMP variant classification criteria. Genetics in
   Medicine, 19(10):1105-1117, 2017.
 - **DOI:** [10.1038/gim.2017.37](https://doi.org/10.1038/gim.2017.37)
-- **PMID:** 28492532 | **PMC:** PMC5632834
+- **PMID:** 28492532 | **PMC:** PMC5632818
 - **Citations:** ~600
 - **Key findings:** Sherloc (Semiquantitative, Hierarchical Evidence-based
   Rules for Locus interpretation) refined the ACMG/AMP criteria by assigning
@@ -123,8 +117,8 @@
 ### Plon et al. 2008 — IARC classification system for sequence variants
 
 - **Citation:** Plon SE, Eccles DM, Easton D, Foulkes WD, Genuardi M,
-  Greenblatt MS, Hogervorst FB, Hoogerbrugge N, Lancaster JM, Nathanson KL, et
-  al. Sequence variant classification and reporting: recommendations for
+  Greenblatt MS, Hogervorst FB, Hoogerbrugge N, Spurdle AB, Tavtigian SV; IARC
+  Unclassified Genetic Variants Working Group. Sequence variant classification and reporting: recommendations for
   improving the interpretation of cancer susceptibility genetic test results.
   Human Mutation, 29(11):1282-1291, 2008.
 - **DOI:** [10.1002/humu.20880](https://doi.org/10.1002/humu.20880)
@@ -173,8 +167,9 @@
   modifications. Gene-disease validity assessments systematically evaluate
   genetic evidence (case-level variant data, segregation studies, case-control
   statistics) and experimental evidence (functional assays, animal models,
-  rescue experiments). ClinGen expert panel reviews represent the highest tier
-  of variant curation (4-star review status in ClinVar) and are increasingly
+  rescue experiments). ClinGen expert panel reviews carry 3-star review status
+  in ClinVar ("reviewed by expert panel"; 4 stars is reserved for practice
+  guidelines) and are increasingly
   recognized as the reference standard by clinical laboratories — when a
   ClinGen VCEP publishes a variant classification, it supersedes individual
   laboratory submissions.

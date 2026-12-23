@@ -32,6 +32,36 @@ echo "============================================"
 echo ""
 
 MODE="${1:---docker}"
+case "$MODE" in
+    --docker|--singularity|--both) ;;
+    *)
+        echo "Unknown mode: $MODE"
+        echo "Usage: bash install-nextflow.sh [--docker | --singularity | --both]"
+        exit 1
+        ;;
+esac
+
+java_install_hints() {
+    echo "Install Java first:"
+    echo "  macOS:  brew install openjdk@17"
+    echo "  Ubuntu: sudo apt-get install -y openjdk-17-jdk"
+    echo "  conda:  conda install -c conda-forge 'openjdk>=17'"
+}
+
+# Major Java version, or nothing when it cannot be read. `java -version` prints lines such as
+# 'openjdk version "17.0.2"' or 'java version "1.8.0_503"' (Java 8), possibly after a
+# 'Picked up JAVA_TOOL_OPTIONS' line.
+java_major_version() {
+    local version
+    version="$(java -version 2>&1 | grep -m1 'version "' | awk -F '"' '{print $2}' || true)"
+    case "$version" in
+        1.*) version="${version#1.}" ;;
+    esac
+    echo "${version%%[!0-9]*}"
+}
+
+# Removed on exit when the download does not end up installed
+tmp_file=""
 
 # --- Install Nextflow ---
 install_nextflow() {
@@ -49,24 +79,23 @@ install_nextflow() {
         if [ -n "$existing_version" ]; then
             echo "Found Nextflow ${existing_version} at $(command -v nextflow); the pipelines are validated against ${NEXTFLOW_VERSION}."
         fi
-        # Check Java
+        # Check Java before anything is downloaded or moved: the pinned release cannot start on an older one
         if ! command -v java &> /dev/null; then
             echo "ERROR: Java 17+ is required for Nextflow."
-            echo "Install Java first:"
-            echo "  macOS:  brew install openjdk@17"
-            echo "  Ubuntu: sudo apt-get install -y openjdk-17-jdk"
-            echo "  conda:  conda install -c conda-forge 'openjdk>=17'"
+            java_install_hints
+            exit 1
+        fi
+        local java_major
+        java_major="$(java_major_version)"
+        if [ -z "$java_major" ] || [ "$java_major" -lt 17 ]; then
+            echo "ERROR: Nextflow ${NEXTFLOW_VERSION} requires Java 17+; found Java ${java_major:-of unknown version} ($(command -v java))."
+            java_install_hints
             exit 1
         fi
 
-        JAVA_VER=$(java -version 2>&1 | head -1 | awk -F '"' '{print $2}' | awk -F '.' '{print $1}')
-        if [ "$JAVA_VER" -lt 17 ] 2>/dev/null; then
-            echo "WARNING: Java $JAVA_VER detected. Nextflow ${NEXTFLOW_VERSION} requires Java 17+."
-        fi
-
         # Download the pinned, self-contained release and verify it before it is ever executed
-        local tmp_file
         tmp_file="$(mktemp)"
+        trap 'rm -f "$tmp_file"' EXIT
         echo "Downloading Nextflow ${NEXTFLOW_VERSION}..."
         curl -fsSL "$NEXTFLOW_URL" -o "$tmp_file"
 
@@ -76,7 +105,6 @@ install_nextflow() {
             echo "ERROR: checksum mismatch for Nextflow ${NEXTFLOW_VERSION}; refusing to install."
             echo "  expected: $NEXTFLOW_SHA256"
             echo "  actual:   $actual_sha"
-            rm -f "$tmp_file"
             exit 1
         fi
         echo "Checksum verified."
@@ -95,6 +123,7 @@ install_nextflow() {
             echo "Kept the launcher that was there as $nextflow_bin.previous"
         fi
         mv "$tmp_file" "$nextflow_bin"
+        trap - EXIT
         chmod 755 "$nextflow_bin"
         echo "Nextflow installed to $nextflow_bin"
 
@@ -124,7 +153,7 @@ install_docker() {
                 ;;
             Linux)
                 echo "Linux detected. Install Docker Engine:"
-                echo "  curl -fsSL https://get.docker.com | sh"
+                echo "  https://docs.docker.com/engine/install/"
                 echo "  sudo usermod -aG docker \$USER"
                 echo "  newgrp docker"
                 ;;
@@ -170,11 +199,6 @@ case "$MODE" in
     --both)
         install_docker
         install_singularity
-        ;;
-    *)
-        echo "Unknown mode: $MODE"
-        echo "Usage: bash install-nextflow.sh [--docker | --singularity | --both]"
-        exit 1
         ;;
 esac
 

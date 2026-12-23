@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Validate narrowPeak files from ENCODE ATAC-seq/DNase-seq accessibility aggregation.
 
-Checks narrowPeak format, coordinate validity, typical accessibility peak sizes,
-Tn5 bias artifacts, and reports summary statistics.
+Checks narrowPeak format (coordinates, score, strand, signalValue, pValue, qValue and
+summit offset), typical accessibility peak sizes, Tn5 bias artifacts, and reports summary
+statistics.
 
 Usage:
     python validate_peaks.py input.narrowPeak [--blacklist hg38-blacklist.v2.bed] [--assay atac|dnase]
@@ -13,12 +14,14 @@ Plain and gzipped (.gz) inputs and blacklists are both accepted.
 
 import argparse
 import gzip
+import math
 import statistics
 import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
 VALID_CHROMS = {f"chr{i}" for i in range(1, 23)} | {"chrX", "chrY", "chrM"}
+VALID_STRANDS = {"+", "-", "."}
 NARROWPEAK_COLS = 10
 
 # Typical ATAC-seq peak widths: 100-500bp (nucleosome-free regions)
@@ -26,6 +29,8 @@ NARROWPEAK_COLS = 10
 ATAC_LARGE_THRESHOLD = 2000
 DNASE_LARGE_THRESHOLD = 3000
 ATAC_SMALL_THRESHOLD = 50  # Sub-nucleosomal Tn5 artifacts
+# Distinct peaks that share one start coordinate before the Tn5 pileup warning fires
+TN5_PILEUP_MIN_PEAKS = 5
 
 MAX_COLUMN_ERRORS = 5
 MAX_WARNINGS = 20
@@ -101,6 +106,51 @@ def overlaps_blacklist(chrom, start, end, blacklist):
     return False
 
 
+def check_values(fields, has_summit):
+    """Problems with columns 5-10 of a narrowPeak/broadPeak row, and the row's signalValue.
+
+    Score (col 5) is a non-negative integer; raw MACS2 output is not capped at 1000, so no upper
+    bound is enforced. Strand (col 6) is +, - or '.'. signalValue (col 7) is a finite, non-negative
+    number. pValue and qValue (cols 8-9) are finite -log10 values, or -1 when not assigned. The
+    narrowPeak summit (col 10) is a non-negative integer offset from the start, or -1. It is not
+    required to lie inside the peak: ENCODE DNase-seq Hotspot2 files write a fixed offset of 75 on
+    every row, also on peaks narrower than 76 bp.
+    """
+    problems = []
+    try:
+        score = int(fields[4])
+    except ValueError:
+        score = -1
+    if score < 0:
+        problems.append(f"invalid score '{fields[4]}' in column 5 (expected a non-negative integer)")
+    if fields[5] not in VALID_STRANDS:
+        problems.append(f"invalid strand '{fields[5]}' in column 6 (expected +, -, or .)")
+
+    values = {}
+    for col_idx, col_name in [(6, "signalValue"), (7, "pValue"), (8, "qValue")]:
+        try:
+            value = float(fields[col_idx])
+        except ValueError:
+            value = math.nan
+        values[col_name] = value
+        if not math.isfinite(value):
+            problems.append(f"invalid {col_name} '{fields[col_idx]}' in column {col_idx + 1}")
+        elif col_name == "signalValue" and value < 0:
+            problems.append(f"negative signalValue ({value})")
+        elif value < 0 and value != -1:
+            problems.append(f"negative {col_name} ({value}); only -1 (not assigned) is allowed below 0")
+
+    if has_summit:
+        try:
+            summit = int(fields[9])
+        except ValueError:
+            summit = None
+        if summit is None or summit < -1:
+            problems.append(f"invalid summit offset '{fields[9]}' in column 10 (expected -1 or a non-negative integer)")
+
+    return problems, values["signalValue"]
+
+
 def validate_accessibility_peaks(input_path, blacklist_path, assay):
     errors = []
     warnings = []
@@ -108,7 +158,12 @@ def validate_accessibility_peaks(input_path, blacklist_path, assay):
     chrom_counts = Counter()
     peak_sizes = []
     signal_values = []
-    start_positions = Counter()  # Track exact start positions for Tn5 pileup detection
+    # Distinct intervals per exact start position, for Tn5 pileup detection. MACS2 --call-summits
+    # (used by the ENCODE ATAC pipeline) writes one row per summit, each with its peak's start and
+    # end, so a repeated interval is one multi-summit peak, not a pileup.
+    start_positions = Counter()
+    seen_intervals = set()
+    repeated_intervals = 0
     total_lines = 0
     # Every line excluded from the statistics below counts as malformed, so
     # total_lines == valid_peaks + bad_lines always holds.
@@ -151,8 +206,6 @@ def validate_accessibility_peaks(input_path, blacklist_path, assay):
                     errors.append(
                         f"Line {line_num}: expected {NARROWPEAK_COLS} columns (narrowPeak), got {len(fields)}"
                     )
-                elif column_errors == MAX_COLUMN_ERRORS + 1:
-                    errors.append("... suppressing further column-count errors")
                 continue
 
             chrom = fields[0]
@@ -187,28 +240,27 @@ def validate_accessibility_peaks(input_path, blacklist_path, assay):
                 bad_lines += 1
                 continue
 
-            # signalValue, pValue and qValue are checked before anything is counted: a row with
-            # an unusable value is malformed and stays out of every statistic
-            scores = {}
-            for col_idx, col_name in [(6, "signalValue"), (7, "pValue"), (8, "qValue")]:
-                try:
-                    scores[col_name] = float(fields[col_idx])
-                except ValueError:
-                    errors.append(f"Line {line_num}: invalid {col_name} in column {col_idx + 1}")
-            if scores.get("signalValue", 0) < 0:
-                errors.append(f"Line {line_num}: negative signalValue ({scores['signalValue']})")
-            if len(scores) < 3 or scores["signalValue"] < 0:
+            # Columns 5-10 are checked before anything is counted: a row with an unusable value
+            # is malformed, is counted once, and stays out of every statistic
+            peak_size = end - start
+            problems, signal_value = check_values(fields, has_summit=True)
+            if problems:
+                errors.extend(f"Line {line_num}: {problem}" for problem in problems)
                 bad_lines += 1
                 continue
 
-            peak_size = end - start
             peak_sizes.append(peak_size)
             chrom_counts[chrom] += 1
-            signal_values.append(scores["signalValue"])
+            signal_values.append(signal_value)
 
-            # Track start positions for Tn5 pileup detection (ATAC-specific)
-            if assay == "atac":
-                start_positions[(chrom, start)] += 1
+            interval = (chrom, start, end)
+            if interval in seen_intervals:
+                repeated_intervals += 1
+            else:
+                seen_intervals.add(interval)
+                # Track start positions for Tn5 pileup detection (ATAC-specific)
+                if assay == "atac":
+                    start_positions[(chrom, start)] += 1
 
             if chrom == "chrM":
                 chrm_peaks += 1
@@ -232,7 +284,7 @@ def validate_accessibility_peaks(input_path, blacklist_path, assay):
     # --- Tn5 Pileup Detection (ATAC-specific) ---
     tn5_pileup_count = 0
     if assay == "atac" and start_positions:
-        tn5_pileup_count = sum(1 for count in start_positions.values() if count >= 5)
+        tn5_pileup_count = sum(1 for count in start_positions.values() if count >= TN5_PILEUP_MIN_PEAKS)
 
     # --- Report Statistics ---
     assay_label = assay.upper() if assay != "unknown" else "Accessibility"
@@ -310,9 +362,16 @@ def validate_accessibility_peaks(input_path, blacklist_path, assay):
 
     if tn5_pileup_count > 0:
         msg = (
-            f"WARNING: {tn5_pileup_count:,} genomic positions have 5+ peaks "
+            f"WARNING: {tn5_pileup_count:,} genomic positions have {TN5_PILEUP_MIN_PEAKS}+ distinct peaks "
             f"sharing the exact same start coordinate. This may indicate Tn5 "
             f"insertion bias (positional pileup artifact)."
+        )
+        print(msg, file=sys.stderr)
+
+    if repeated_intervals > 0:
+        msg = (
+            f"INFO: {repeated_intervals:,} rows repeat an interval already listed (multi-summit peaks, "
+            f"one row per summit). Each row is counted in the statistics above."
         )
         print(msg, file=sys.stderr)
 
@@ -328,16 +387,24 @@ def validate_accessibility_peaks(input_path, blacklist_path, assay):
         print(f"  ... and {dropped_warnings} more warning(s) suppressed", file=sys.stderr)
 
     # --- Errors ---
-    if errors:
-        print(f"\n--- Errors ({len(errors)}) ---", file=sys.stderr)
+    # Column-count errors past the first MAX_COLUMN_ERRORS are not listed, but they are counted.
+    suppressed_column_errors = max(column_errors - MAX_COLUMN_ERRORS, 0)
+    error_count = len(errors) + suppressed_column_errors
+    if error_count:
+        print(f"\n--- Errors ({error_count}) ---", file=sys.stderr)
         for e in errors[:50]:
             print(f"  {e}", file=sys.stderr)
         if len(errors) > 50:
             print(f"  ... and {len(errors) - 50} more errors", file=sys.stderr)
+        if suppressed_column_errors:
+            print(
+                f"  ... suppressing further column-count errors ({suppressed_column_errors} more)",
+                file=sys.stderr,
+            )
 
-    has_errors = len(errors) > 0
+    has_errors = error_count > 0
     if has_errors:
-        print(f"\nRESULT: FAIL -- {len(errors)} error(s) found", file=sys.stderr)
+        print(f"\nRESULT: FAIL -- {error_count} error(s) found", file=sys.stderr)
     else:
         print("\nRESULT: PASS -- file is valid narrowPeak")
 

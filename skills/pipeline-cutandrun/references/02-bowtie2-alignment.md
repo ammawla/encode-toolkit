@@ -98,19 +98,25 @@ bowtie2 --very-sensitive --no-mixed --no-discordant --dovetail \
     -I 10 -X 700 --threads 8 \
     -x combined_index \
     -1 R1.fq.gz -2 R2.fq.gz \
-    | samtools view -bS - > combined.bam
+    | samtools sort -@ 8 -o combined.bam -
+samtools index combined.bam
 
-# Separate by genome
-samtools view -b combined.bam chr1 chr2 ... chrX chrY > genome.bam
-samtools view -b combined.bam ecoli_chr > spikein.bam
+# Separate by genome: region queries need the index, and the contig names come
+# from each FASTA's index (E. coli K-12 is usually U00096.3 or NC_000913.3)
+samtools faidx genome.fa
+samtools faidx ecoli_K12.fa
+samtools view -b combined.bam $(cut -f1 genome.fa.fai) > genome.bam
+samtools view -b combined.bam $(cut -f1 ecoli_K12.fa.fai) > spikein.bam
 ```
 
 ## Spike-in Read Counts
 
 ```bash
-# Count spike-in reads
+# Count spike-in reads; the genome count comes from the filtered BAM, so run
+# this after the filtering in 03-filtering-spikein.md (as in the QC table in
+# SKILL.md and in 05-qc-metrics.md)
 spikein_count=$(samtools view -c -F 1804 -f 2 sample_spikein.bam)
-genome_count=$(samtools view -c -F 1804 -f 2 sample_sorted.bam)
+genome_count=$(samtools view -c -F 1804 -f 2 sample_final.bam)  # filtered BAM from 03-filtering-spikein.md (the workflow publishes it as alignment/<sample>.filtered.bam)
 echo "Spike-in reads: ${spikein_count}"
 echo "Genome reads: ${genome_count}"
 echo "Spike-in fraction: $(echo "scale=4; $spikein_count / ($spikein_count + $genome_count)" | bc)"

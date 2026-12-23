@@ -75,12 +75,18 @@ bismark \
     --output_dir lambda_out/ \
     --unmapped
 
-# Extract methylation from lambda alignments
+# MethylDackel needs a coordinate-sorted, indexed BAM; Bismark's is neither.
+# Bismark names the BAM after read 1.
+samtools sort -o lambda.sorted.bam lambda_out/sample_R1_val_1_bismark_bt2_pe.bam
+samtools index lambda.sorted.bam
+
+# Extract methylation from lambda alignments; --opref names the output lambda_CpG.bedGraph
 MethylDackel extract \
     --mergeContext \
     --minDepth 1 \
+    --opref lambda \
     /ref/lambda/genome.fa \
-    lambda_out/sample_pe.bam
+    lambda.sorted.bam
 
 # Calculate conversion rate
 awk '!/^track/ {meth+=$5; unmeth+=$6} END {
@@ -92,6 +98,8 @@ awk '!/^track/ {meth+=$5; unmeth+=$6} END {
 ```
 
 ### Conversion Rate Thresholds
+
+`SKILL.md` condenses this table to pass (>=99%), warning (98-99%) and fail (<98%).
 
 | Rate | Status | Action |
 |------|--------|--------|
@@ -125,15 +133,18 @@ samtools depth -a bismark/alignments/sample.sorted.bam | \
     awk '{cov[$3]++} END {for (c in cov) print c, cov[c]}' | \
     sort -k1,1n > coverage_distribution.txt
 
-# Mean and median coverage (needs gawk for asort)
-samtools depth -a bismark/alignments/sample.sorted.bam | \
-    awk '{sum+=$3; n++; a[n]=$3; if ($3>=5) sum5++} END {
-        asort(a);
-        print "Mean:", sum/n;
-        print "Median:", a[int(n/2)];
-        print "Total bases:", n;
-        print "Bases >=5x:", sum5/n*100 "%"
-    }'
+# Mean, median and fraction at >=5x. The depths are sorted once so that the median works
+# with any awk (asort is gawk-only) and is exact for odd and even counts.
+samtools depth -a bismark/alignments/sample.sorted.bam | cut -f3 | sort -n > depths.txt
+awk '{sum+=$1; if ($1>=5) sum5++} END {
+        print "Mean:", sum/NR;
+        print "Total bases:", NR;
+        print "Bases >=5x:", sum5/NR*100 "%"
+    }' depths.txt
+awk '{a[NR]=$1} END {
+        if (NR % 2) print "Median:", a[(NR+1)/2];
+        else print "Median:", (a[NR/2] + a[NR/2+1]) / 2
+    }' depths.txt
 ```
 
 ## Mapping Statistics
@@ -156,11 +167,11 @@ Key values to extract:
 The workflow runs:
 
 ```bash
-multiqc --title "ENCODE WGBS Pipeline" --filename multiqc_report --force .
+multiqc --title "ENCODE Toolkit WGBS pipeline" --filename multiqc_report --force .
 ```
 
 `--filename` is required: without it MultiQC 1.21 derives the file name from `--title`
-and writes `ENCODE-WGBS-Pipeline_multiqc_report.html`, which would not match the declared
+and writes `ENCODE-Toolkit-WGBS-pipeline_multiqc_report.html`, which would not match the declared
 output.
 
 The inputs collected are the raw-read FastQC reports, the Trim Galore trimming reports,

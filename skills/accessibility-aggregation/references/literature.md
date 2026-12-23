@@ -45,9 +45,9 @@
 
 ### Zhao & Boyle 2021 — F-Seq2: improved peak calling for accessibility data
 
-- **Citation:** Zhao Z, Boyle AP. F-Seq2: improving the feature density based peak caller with dynamic statistics. NAR Genomics and Bioinformatics, 3(1):lqab012, 2021.
+- **Citation:** Zhao N, Boyle AP. F-Seq2: improving the feature density based peak caller with dynamic statistics. NAR Genomics and Bioinformatics, 3(1):lqab012, 2021.
 - **DOI:** [10.1093/nargab/lqab012](https://doi.org/10.1093/nargab/lqab012)
-- **PMID:** 33655203 | **PMC:** PMC7899645
+- **PMID:** 33655209 | **PMC:** PMC7902237
 - **Citations:** ~30
 - **Key findings:** Introduced F-Seq2, an improved feature density peak caller for DNase-seq and ATAC-seq that provides proper test statistics (p-values) enabling IDR analysis across replicates. Unlike the original F-Seq which used kernel density estimation without statistical testing, F-Seq2 models background with a dynamic Poisson distribution and supports both narrow and broad peak modes. Provides an alternative to MACS2 (for ATAC-seq) and Hotspot2 (for DNase-seq) that works uniformly across both accessibility platforms, which is advantageous for mixed-platform aggregation.
 
@@ -67,7 +67,7 @@
 
 - **Citation:** Orchard P, Kyono Y, Hensley J, Kitzman JO, Parker SCJ. Quantification, Dynamic Visualization, and Validation of Bias in ATAC-Seq Data with ataqv. Cell Systems, 10(3):298-306.e4, 2020.
 - **DOI:** [10.1016/j.cels.2020.02.009](https://doi.org/10.1016/j.cels.2020.02.009)
-- **PMID:** 32213349 | **PMC:** PMC7138743
+- **PMID:** 32213349 | **PMC:** PMC8245295
 - **Citations:** ~62
 - **Key findings:** Identified TSS enrichment as the primary quality indicator for ATAC-seq experiments. Analysis of 2,009 public ATAC-seq datasets revealed a 10-fold range in quality metrics, establishing that quality-gating is essential before aggregation. ATAC-seq experiments with TSS enrichment <6 should be excluded from aggregation to prevent dilution of the accessibility signal with background noise.
 
@@ -91,7 +91,7 @@
 
 - **Citation:** Gorkin DU, Barozzi I, Zhao Y, et al. An atlas of dynamic chromatin landscapes in mouse fetal development. Nature, 583(7818):744-751, 2020.
 - **DOI:** [10.1038/s41586-020-2093-3](https://doi.org/10.1038/s41586-020-2093-3)
-- **PMID:** 32728240 | **PMC:** PMC7402670
+- **PMID:** 32728240 | **PMC:** PMC7398618
 - **Citations:** ~301
 - **Key findings:** Integrated accessibility data across tissues and developmental stages using union peak sets combined with histone marks for chromatin state annotation. Demonstrated that comprehensive accessibility catalogs from union merging enable discovery of tissue-specific enhancers and developmental regulatory switches. Supports the aggregation-then-annotate workflow used in this skill.
 
@@ -107,4 +107,4 @@
 - **DOI:** [10.1093/bioinformatics/btq033](https://doi.org/10.1093/bioinformatics/btq033)
 - **PMID:** 20110278
 - **Citations:** ~12,000
-- **Key findings:** Core computational tool for accessibility peak aggregation. `bedtools merge` performs the union merge; `bedtools intersect -v` removes blacklisted regions; `bedtools multiIntersect` tracks which samples support each accessible region. The same BEDTools workflow is used for both ATAC-seq and DNase-seq peaks, enabling seamless cross-platform aggregation.
+- **Key findings:** Core computational tool for accessibility peak aggregation. `bedtools merge` performs the union merge; `bedtools intersect -v` removes blacklisted regions; `bedtools multiinter` (inputs must be coordinate-sorted) tracks which samples support each accessible region. The same BEDTools workflow is used for both ATAC-seq and DNase-seq peaks, enabling seamless cross-platform aggregation.

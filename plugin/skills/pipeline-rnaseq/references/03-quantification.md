@@ -1,8 +1,8 @@
 # Stage 3: Gene and Transcript Quantification
 
 ## Tools
-- **RSEM 1.3.3**: Gene/transcript quantification (Li & Dewey 2011, ~6,000 citations)
-- **Kallisto 0.50.1**: Fast pseudoalignment quantification (Bray et al. 2016, ~4,000 citations)
+- **RSEM 1.3.3**: Gene/transcript quantification (Li & Dewey 2011, ~22,600 citations)
+- **Kallisto 0.50.1**: Fast pseudoalignment quantification (Bray et al. 2016, ~10,000 citations)
 
 ## RSEM Quantification (Primary)
 
@@ -13,7 +13,8 @@ for overlapping gene families and repetitive elements.
 ### RSEM Index Preparation (one-time prep, outside the workflow)
 
 ```bash
-# Prepare RSEM reference (run once)
+# Prepare RSEM reference (run once). RSEM does not create the prefix's directory.
+mkdir -p rsem_index
 rsem-prepare-reference --gtf gencode.v38.primary_assembly.annotation.gtf \
   --star GRCh38.primary_assembly.genome.fa rsem_index/GRCh38
 ```
@@ -55,7 +56,7 @@ same three values:
 
 | Library Type | Pipeline and RSEM value | Description |
 |-------------|-----------|-------------|
-| dUTP / rf-stranded | `--strandedness reverse` | ENCODE standard, the pipeline default |
+| dUTP / rf-stranded | `--strandedness reverse` | most ENCODE libraries; the pipeline default |
 | fr-stranded | `--strandedness forward` | Directional ligation |
 | Unstranded | `--strandedness none` | SMARTer, SMART-Seq2, older protocols |
 
@@ -109,14 +110,16 @@ kallisto by hand with the right values.
 | Metric | Definition | Cross-Sample Comparable | Use Case |
 |--------|-----------|------------------------|----------|
 | **Raw counts** | Number of reads/fragments mapped to gene | No | Input for DESeq2/edgeR differential expression |
-| **TPM** (Transcripts Per Million) | Counts normalized by gene length then library size | Yes | Cross-sample expression comparison |
+| **TPM** (Transcripts Per Million) | Counts normalized by gene length then library size | Descriptive only; not for DE | Within-sample and descriptive cross-sample comparison |
 | **FPKM** (Fragments Per Kilobase per Million) | Counts normalized by library size then gene length | No | Legacy; avoid for cross-sample comparison |
 
 ### When to Use Each
 
 - **Differential expression**: Use raw `expected_count` from RSEM with DESeq2 or edgeR.
   These tools apply their own normalization (median-of-ratios or TMM).
-- **Cross-sample comparison**: Use TPM. It sums to 1M per sample, enabling direct comparison.
+- **Cross-sample comparison**: TPM sums to 1M per sample, so it is fine for describing
+  expression across samples (heatmaps, replicate correlation). It is not a substitute for
+  DE normalization: test differences between conditions on `expected_count` as above.
 - **Single-gene reporting**: TPM is appropriate for reporting expression of individual genes.
 - **Avoid FPKM**: FPKM does not sum to a constant across samples, making it unreliable
   for cross-sample comparison. TPM is strictly preferred.
@@ -130,5 +133,5 @@ quantifications (see `05-qc-metrics.md` for the detected-gene command).
 |-------|-----------|------------------|
 | Detected genes (TPM>1) | >12,000 (human) | Check sequencing depth, RNA quality |
 | RSEM mapping rate (from `<sample>.stat/`) | >70% of transcriptome BAM reads | Check strandedness setting |
-| TPM correlation between replicates | r > 0.95 (Pearson) | Check batch effects, sample swap |
+| Gene-level replicate correlation (ENCODE standard) | Spearman > 0.9 isogenic, > 0.8 anisogenic | Check batch effects, sample swap |
 | Gene count distribution | Log-normal shape expected | Skewed distribution suggests degradation |

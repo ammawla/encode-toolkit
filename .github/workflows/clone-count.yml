@@ -10,12 +10,20 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# The gist, the GIST_ID secret and the push all authenticate with SECRET_TOKEN;
+# GITHUB_TOKEN is only used by the checkout.
+permissions:
+  contents: read
+
 jobs:
   clone-count:
     runs-on: ubuntu-latest
 
     steps:
+      # Keep GITHUB_TOKEN out of .git/config; the push step sets its own authenticated remote.
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Fetch clone data from GitHub API
         env:
@@ -23,7 +31,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           SECRET_TOKEN: ${{ secrets.SECRET_TOKEN }}
         run: |
-          curl --user "$GH_ACTOR:$SECRET_TOKEN" \
+          curl -fsS --user "$GH_ACTOR:$SECRET_TOKEN" \
             -H "Accept: application/vnd.github.v3+json" \
             "https://api.github.com/repos/$GH_REPO/traffic/clones" \
             > clone.json
@@ -55,9 +63,12 @@ jobs:
               cp clone.json clone_before.json
           fi
 
+      # Third-party script, pinned to a commit and checked against its SHA-256 so that a change
+      # upstream cannot run in a job that holds SECRET_TOKEN.
       - name: Accumulate clone statistics
         run: |
-          curl https://raw.githubusercontent.com/MShawon/github-clone-count-badge/master/main.py > main.py
+          curl -fsSL https://raw.githubusercontent.com/MShawon/github-clone-count-badge/1ee27f9cbddc9d216ccbde2758ada05cbe1e4cfa/main.py -o main.py
+          echo '23cb8358641d8b18b7e5e9ad01d082b3ab084f857361d032ee19eabd5f7e6ef0  main.py' | sha256sum -c -
           python3 main.py
 
       - name: Update gist with accumulated data
@@ -69,10 +80,10 @@ jobs:
         run: |
           content=$(sed -e 's/\\/\\\\/g' -e 's/\t/\\t/g' -e 's/"/\\"/g' -e 's/\r//g' "clone.json" | sed -E ':a;N;$!ba;s/\r{0,1}\n/\\n/g')
           echo "{\"description\": \"$GH_REPO clone statistics\", \"files\": {\"clone.json\": {\"content\": \"$content\"}}}" > post_clone.json
-          curl -s -X PATCH \
+          curl -fsS -X PATCH \
             --user "$GH_ACTOR:$SECRET_TOKEN" \
             -H "Content-Type: application/json" \
-            -d @post_clone.json "https://api.github.com/gists/$GIST" > /dev/null 2>&1
+            -d @post_clone.json "https://api.github.com/gists/$GIST" -o /dev/null
 
           if [ ! -f CLONE.md ]; then
             shields="https://img.shields.io/badge/dynamic/json?color=success&label=Clone&query=count&url="

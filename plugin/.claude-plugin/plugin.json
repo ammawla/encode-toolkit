@@ -1,10 +1,14 @@
 {
   "name": "encode-toolkit",
-  "version": "0.3.4",
-  "description": "20 ENCODE API tools + 47 expert skills for genomics research. Search experiments, download files with MD5 verification, run pipelines, and cross-reference 14 databases.",
+  "displayName": "ENCODE Toolkit",
+  "version": "0.4.0",
+  "description": "Search, download and track ENCODE Project functional genomics data from Claude: a local MCP server with 20 tools, 47 skills for analysis and cross-database work, and 7 Nextflow pipelines for your own sequencing data. Independent project, not affiliated with the ENCODE Consortium.",
   "author": {
-    "name": "Dr. Alex M. Mawla, PhD"
+    "name": "Dr. Alex M. Mawla, PhD",
+    "email": "ammawla@ucdavis.edu",
+    "url": "https://github.com/ammawla"
   },
+  "homepage": "https://github.com/ammawla/encode-toolkit",
   "repository": "https://github.com/ammawla/encode-toolkit",
   "license": "AGPL-3.0-only",
   "keywords": [
@@ -17,5 +21,67 @@
     "rna-seq",
     "pipelines",
     "science"
-  ]
+  ],
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/ammawla/encode-toolkit#readme",
+  "supportUrl": "https://github.com/ammawla/encode-toolkit/issues",
+  "privacyPolicyUrl": "https://github.com/ammawla/encode-toolkit/blob/main/PRIVACY.md",
+  "network": {
+    "hosts": [
+      "www.encodeproject.org",
+      "encode-public.s3.amazonaws.com",
+      "encode-files.s3.amazonaws.com",
+      "encode-private.s3.amazonaws.com",
+      "s3.amazonaws.com",
+      "encode-public.s3.us-west-2.amazonaws.com",
+      "encode-files.s3.us-west-2.amazonaws.com",
+      "encode-private.s3.us-west-2.amazonaws.com",
+      "pypi.org",
+      "files.pythonhosted.org",
+      "rest.ensembl.org",
+      "eutils.ncbi.nlm.nih.gov",
+      "www.ncbi.nlm.nih.gov",
+      "ftp.ncbi.nlm.nih.gov",
+      "api.genome.ucsc.edu",
+      "hgdownload.soe.ucsc.edu",
+      "gtexportal.org",
+      "www.ebi.ac.uk",
+      "ftp.ebi.ac.uk",
+      "gnomad.broadinstitute.org",
+      "jaspar.elixir.no",
+      "github.com",
+      "conda.anaconda.org",
+      "cloud.r-project.org",
+      "www.bioinformatics.babraham.ac.uk",
+      "meme-suite.org",
+      "encodeproject.org",
+      "census.cellxgene.cziscience.com",
+      "cellxgene-census-public-us-west-2.s3.us-west-2.amazonaws.com",
+      "great.stanford.edu",
+      "hgdownload.gi.ucsc.edu",
+      "bioconductor.org",
+      "cran.r-project.org",
+      "release-assets.githubusercontent.com",
+      "codeload.github.com",
+      "ldlink.nih.gov",
+      "www.engreitzlab.org",
+      "cdn.jsdelivr.net"
+    ]
+  },
+  "userConfig": {
+    "encode_access_key": {
+      "type": "string",
+      "title": "ENCODE access key (optional)",
+      "description": "Only needed for restricted or unreleased ENCODE data. Leave empty for public data.",
+      "sensitive": true,
+      "default": ""
+    },
+    "encode_secret_key": {
+      "type": "string",
+      "title": "ENCODE secret key (optional)",
+      "description": "The secret that belongs to the access key. Leave empty for public data.",
+      "sensitive": true,
+      "default": ""
+    }
+  }
 }

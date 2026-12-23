@@ -57,7 +57,7 @@ samtools flagstat final.bam > final.flagstat.txt
 
 # Step 5: Separate nucleosome-free and mono-nucleosomal fragments
 alignmentSieve --bam final.bam --outFile nfr_unsorted.bam \
-  --maxFragmentLength 150 --numberOfProcessors 4
+  --maxFragmentLength 149 --numberOfProcessors 4
 samtools sort -@ 4 -o nfr.bam nfr_unsorted.bam && samtools index nfr.bam
 
 alignmentSieve --bam final.bam --outFile mononuc_unsorted.bam \
@@ -66,14 +66,16 @@ samtools sort -@ 4 -o mononuc.bam mononuc_unsorted.bam
 ```
 
 The fragment length boundary (150) is `--nfr_max`, and the mitochondrial contig name is
-`--mito_name`. There is no `samtools view -F 1804` step in this workflow: flag filtering
+`--mito_name`. `alignmentSieve` bounds are inclusive, so the NFR call uses `--nfr_max - 1`
+(149): a fragment of exactly 150 bp goes to the mono-nucleosome set only. There is no `samtools view -F 1804` step in this workflow: flag filtering
 (`-q 30 -f 2`) happens once, during alignment.
 
 ## Expected Output
 - `qc/<sample>.idxstats.txt` -- `samtools idxstats` of the BAM **before** mitochondrial
   reads are removed: one row per contig with name, length, mapped and unmapped counts. The
   mitochondrial fraction is the mapped count on the `--mito_name` row divided by the sum of
-  the mapped column; MultiQC's samtools module reads the same file and reports it. The step
+  the mapped column; MultiQC's samtools module reads the same file and plots mapped reads
+  per contig, with a normalised view that shows the chrM share. The step
   also works when the genome has no such contig -- nothing is removed. No `bc` is involved.
 - `filtered/<sample>.dup_metrics.txt` -- Picard duplication metrics
 - `filtered/shifted/<sample>.shifted.bam` + `.bai` -- Tn5-corrected, pre-blacklist
@@ -99,11 +101,11 @@ Both size-selected BAMs land in `filtered/nfr/`.
 | Mitochondrial fraction (`qc/<sample>.idxstats.txt`) | <20% (ideal <5%) | Optimize cell lysis |
 | Duplication rate | <30% (Picard `PERCENT_DUPLICATION`) | Low complexity library |
 | NFR fraction | >40% of fragments <150bp (manual) | Check transposition efficiency |
-| Post-filter reads | >=25M | May need deeper sequencing |
+| Post-filter reads (`filtered/<sample>.final.flagstat.txt`) | >=50M reads (25M fragments; ENCODE, paired-end, non-duplicate, non-mito) | May need deeper sequencing |
 
 ## Notes
 - `alignmentSieve --ATACshift` applies the +4/-5 offset automatically. It emits an unsorted
   BAM, so every `alignmentSieve` call is followed by `samtools sort`.
 - NRF and PBC are not computed by this workflow; see `references/05-qc-metrics.md`.
-- Blacklist: Amemiya et al. 2019 (hg38-blacklist.v2.bed.gz, ~900 regions, ~40 Mb). It is
+- Blacklist: Amemiya et al. 2019 (hg38-blacklist.v2.bed.gz, 636 regions, ~227 Mb). It is
   applied to the BAM, so peaks are already blacklist-clean.

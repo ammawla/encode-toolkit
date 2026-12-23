@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   validate:
     runs-on: ubuntu-latest
@@ -25,30 +28,32 @@ jobs:
       - name: Verify server imports
         run: python -c "from encode_connector.server.main import mcp; print('Server module imports OK')"
 
-      - name: Validate plugin.json
+      # plugin/ is what the marketplace installs; the root manifest serves a checkout used as a plugin
+      - name: Validate the plugin manifests
         run: |
           python -c "
           import json
-          d = json.load(open('.claude-plugin/plugin.json'))
-          assert 'name' in d
-          assert 'version' in d
-          print(f'plugin.json valid: {d[\"name\"]} v{d[\"version\"]}')
+          for path in ('plugin/.claude-plugin/plugin.json', '.claude-plugin/plugin.json'):
+              d = json.load(open(path))
+              assert 'name' in d
+              assert 'version' in d
+              print(f'{path} valid: {d[\"name\"]} v{d[\"version\"]}')
+          json.load(open('plugin/.mcp.json'))
+          json.load(open('.claude-plugin/marketplace.json'))
           "
 
       - name: Validate skill structure
         run: |
           python -c "
-          import os
+          import os, sys
           skills_dir = 'skills'
-          count = 0
-          for skill in sorted(os.listdir(skills_dir)):
-              skill_path = os.path.join(skills_dir, skill, 'SKILL.md')
-              if os.path.isfile(skill_path):
-                  count += 1
-                  print(f'  OK: {skill}')
-              else:
-                  print(f'  MISSING SKILL.md: {skill}')
-          print(f'Total skills validated: {count}')
+          skills = [s for s in sorted(os.listdir(skills_dir)) if os.path.isdir(os.path.join(skills_dir, s))]
+          missing = [s for s in skills if not os.path.isfile(os.path.join(skills_dir, s, 'SKILL.md'))]
+          for skill in skills:
+              print(f'  MISSING SKILL.md: {skill}' if skill in missing else f'  OK: {skill}')
+          print(f'Total skills validated: {len(skills) - len(missing)}')
+          if missing:
+              sys.exit(f'Skills without SKILL.md: {missing}')
           "
 
       # Every encode_* call shown in a skill must match the server's real signature, and every
@@ -60,11 +65,27 @@ jobs:
       - name: Check tool versions in images against the conda environments
         run: python .github/scripts/check-tool-versions.py
 
-      - name: The plugin's copies of skills/, agents/ and commands/ must be identical to the originals
+      - name: The plugin's copies of the server, skills/, agents/, commands/ and the license must be identical to the originals
         run: |
+          diff -r -x __pycache__ src/encode_connector plugin/encode_connector
           diff -r skills plugin/skills
           diff -r agents plugin/agents
           diff -r commands plugin/commands
+          diff LICENSE plugin/LICENSE
 
       - name: Run tests
         run: pytest tests/ -v --tb=short
+
+      # The plugin starts its server with uv from plugin/uv.lock. The lock must match
+      # plugin/pyproject.toml, and the command in plugin/.mcp.json must bring up a server
+      # that lists all 20 tools with their annotations.
+      - name: Install uv
+        run: pip install uv
+
+      - name: The plugin's lockfile is current
+        run: uv lock --check --project plugin --no-config
+
+      - name: The plugin's server starts with the command in plugin/.mcp.json
+        run: |
+          python .github/scripts/mcp-handshake.py -- uv run --directory "$PWD/plugin" --project "$PWD/plugin" \
+            --frozen --isolated --no-dev --no-build --no-config --no-python-downloads "$PWD/plugin/server.py"

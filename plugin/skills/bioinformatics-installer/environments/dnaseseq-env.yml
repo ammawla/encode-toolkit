@@ -2,6 +2,8 @@
 # Covers: DNase I hypersensitive site mapping
 # Standards: Thurman et al. 2012, ENCODE Consortium 2020
 # Usage: conda env create -f dnaseseq-env.yml
+#        conda run -n encode-dnaseseq pip install --no-build-isolation \
+#          "fseq2 @ https://github.com/Boyle-Lab/F-Seq2/archive/8788e7e4b53c99474b0afe213cb9740bd5280010.tar.gz"
 name: encode-dnaseseq
 channels:
   - conda-forge
@@ -29,9 +31,20 @@ dependencies:
   # Utilities
   - pigz
   - pip
-  # bioconda only builds RGT for Python 3.7 and does not package F-Seq2, so both come from PyPI
+  - setuptools<82  # RGT imports pkg_resources, which setuptools 82 removed
+  # bioconda only builds RGT for Python 3.7 and does not package F-Seq2. RGT comes from PyPI below;
+  # pip compiles its hmmlearn and MOODS dependencies, so the host needs a C/C++ compiler.
+  # F-Seq2 (feature density peak calling) is installed after the environment exists, with the
+  # command under Usage above: its setup.py imports numpy without declaring it as a build
+  # requirement, so it only builds without build isolation, which a pip: section cannot ask for.
+  # The command takes the source archive of F-Seq2 2.0.4 because the PyPI sdists leave out
+  # inv_cdf.pyx and fail to build wherever Cython is installed, and RGT installs Cython.
   - pip:
-      # Footprinting (HINT is part of RGT)
+      # RGT 1.0.2 imports numpy.mat (removed in NumPy 2); pinned as in the image
+      - numpy==1.26.4
+      - scipy==1.13.1
+      # Footprinting (HINT is part of RGT). RGT also drops its own, old bedGraphToBigWig into the
+      # environment's bin, on top of the conda one; run
+      #   conda install --force-reinstall ucsc-bedgraphtobigwig
+      # once after creating the environment so that a working binary is in place.
       - RGT==1.0.2
-      # Feature density peak calling
-      - fseq2==2.0.3

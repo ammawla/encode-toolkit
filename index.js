@@ -15,10 +15,13 @@
  */
 
 const { spawn } = require("child_process");
+// npm and PyPI release in lockstep. Pinning uvx to this version stops it from
+// reusing an older encode-toolkit that uv cached on an earlier run.
+const { version } = require("./package.json");
 
 // Try uvx first (recommended), fall back to encode-toolkit command
 function startServer() {
-  const uvx = spawn("uvx", ["encode-toolkit"], {
+  const uvx = spawn("uvx", [`encode-toolkit==${version}`], {
     stdio: "inherit",
     shell: process.platform === "win32",
   });
@@ -35,8 +38,8 @@ function startServer() {
         "Error: Could not start encode-toolkit server.\n\n" +
         "Please install the Python package first:\n" +
         "  pip install encode-toolkit\n\n" +
-        "Or install uv for automatic management:\n" +
-        "  curl -LsSf https://astral.sh/uv/install.sh | sh"
+        "Or install uv, which fetches and runs it for you:\n" +
+        "  https://docs.astral.sh/uv/getting-started/installation/"
       );
       process.exit(1);
     });

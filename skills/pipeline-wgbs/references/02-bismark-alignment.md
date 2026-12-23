@@ -8,7 +8,12 @@ converted genomes simultaneously.
 
 Build the bisulfite-converted genome index. The directory you prepare is what you pass as
 `--genome_dir`, and it must still contain the genome `.fa`, because MethylDackel reads the
-FASTA from the same directory later.
+FASTA from the same directory later. The workflow stops unless the folder holds exactly one
+`*.fa`: `bismark_genome_preparation` also accepts one FASTA per chromosome, but MethylDackel
+takes a single FASTA and would silently skip the contigs of the others. For a folder like
+that, or one with a spike-in `.fa` next to the genome, pass the whole-genome FASTA with
+`--genome_fasta`. The workflow builds the `.fai` index itself (`samtools faidx`, in the
+task directory), so the folder can be read-only.
 
 ```bash
 bismark_genome_preparation \
@@ -35,8 +40,6 @@ bismark \
     --bowtie2 \
     --parallel 4 \
     --score_min L,0,-0.2 \
-    --no_mixed \
-    --no_discordant \
     --maxins 1000 \
     --temp_dir $PWD/tmp \
     -1 sample_R1_val_1.fq.gz \
@@ -52,11 +55,13 @@ the later step.
 
 | Parameter | Value | Reason |
 |-----------|-------|--------|
-| `--parallel 4` | 4 instances | Each uses 2 Bowtie2 threads = 8 total threads |
-| `--score_min L,0,-0.2` | Linear penalty | ENCODE default; tolerates bisulfite mismatches |
-| `--no_mixed` | Discard | Both mates must align |
-| `--no_discordant` | Discard | Mates must be properly paired |
+| `--parallel 4` | 4 instances | Each instance already uses several cores (Bismark itself, 2 or 4 Bowtie2 threads, samtools, gzip, per the Bismark help), so the 8 CPUs the task requests are shared; compute and memory grow linearly with `--parallel` |
+| `--score_min L,0,-0.2` | Linear penalty | Bismark's default for end-to-end alignment, written out; allows about one mismatch per 30 bp |
 | `--maxins 1000` | 1000 bp | Maximum insert size for paired reads |
+
+Only concordant pairs are reported: for every paired-end run Bismark passes `--no-mixed` and
+`--no-discordant` to Bowtie2 itself. They are Bowtie2 options, not Bismark ones; given to
+Bismark as `--no_mixed`/`--no_discordant`, Bismark 0.24.2 stops with "Unknown option".
 
 ### Memory Requirements
 
@@ -81,8 +86,8 @@ bwameth.py index /ref/genome/genome.fa
 bwameth.py \
     --threads 8 \
     --reference /ref/genome/genome.fa \
-    sample_R1_trimmed.fq.gz \
-    sample_R2_trimmed.fq.gz \
+    sample_R1_val_1.fq.gz \
+    sample_R2_val_2.fq.gz \
     | samtools sort -@ 4 -o sample_bwameth.bam
 
 samtools index sample_bwameth.bam
@@ -98,7 +103,7 @@ samtools index sample_bwameth.bam
 | This workflow | The only aligner it runs | Not available; manual only |
 | Methylation calling | Built-in | Requires MethylDackel |
 
-Recommendation: Use Bismark for ENCODE compatibility. Use bwa-meth outside this workflow
+Recommendation: Use Bismark, the aligner this workflow runs (ENCODE3's dna-me-pipeline also used Bismark; ENCODE4 uses gemBS, so neither aligner reproduces ENCODE's current files). Use bwa-meth outside this workflow
 when processing many samples and speed is critical.
 
 ## Lambda/pUC19 Spike-in Alignment (not run by this workflow)
@@ -110,11 +115,15 @@ rate. The workflow does not do this and reports no conversion rate:
 bismark \
     --genome /ref/lambda/ \
     --bowtie2 \
-    -1 sample_R1_trimmed.fq.gz \
-    -2 sample_R2_trimmed.fq.gz \
+    -1 sample_R1_val_1.fq.gz \
+    -2 sample_R2_val_2.fq.gz \
     --output_dir lambda_out/ \
     --unmapped
 ```
+
+The inputs are the Trim Galore outputs (`*_val_1.fq.gz`, `*_val_2.fq.gz`). Bismark names the
+BAM after read 1, so this writes `lambda_out/sample_R1_val_1_bismark_bt2_pe.bam`;
+`05-qc-metrics.md` sorts it and computes the conversion rate from it.
 
 The lambda genome is fully unmethylated, so any detected methylation represents
 incomplete bisulfite conversion. Expect conversion rate ≥98%.

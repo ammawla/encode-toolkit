@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import io
+import os
+import stat
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -39,7 +42,7 @@ def sample_file():
     return FileSummary(
         accession="ENCFF635JIA",
         file_format="bed",
-        output_type="IDR thresholded peaks",
+        output_type="pseudoreplicated peaks",
         file_size=1024,
         download_url="https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
         experiment_accession="ENCSR133RZO",
@@ -202,6 +205,39 @@ class TestResolvePath:
         assert path.name == "ENCFF001AAA.bed.gz"
 
 
+class TestDownloadBase:
+    """Where a download directory named by the user ends up on disk."""
+
+    def test_home_shorthand_is_expanded(self, downloader, sample_file, tmp_path, monkeypatch):
+        monkeypatch.setenv("HOME", str(tmp_path))
+        path = downloader._resolve_path("~/encode", sample_file, "flat")
+        assert path.parent == (tmp_path / "encode").resolve()
+
+    def test_relative_path_starts_at_the_project_directory(self, downloader, sample_file, tmp_path, monkeypatch):
+        """The plugin starts the server in its own install folder; "data/encode" means the user's project."""
+        project = tmp_path / "project"
+        install_folder = tmp_path / "plugin-install"
+        project.mkdir()
+        install_folder.mkdir()
+        monkeypatch.chdir(install_folder)
+        monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project))
+        path = downloader._resolve_path("data/encode", sample_file, "flat")
+        assert path.parent == (project / "data" / "encode").resolve()
+
+    def test_relative_path_starts_at_the_working_directory_without_a_project(
+        self, downloader, sample_file, tmp_path, monkeypatch
+    ):
+        monkeypatch.delenv("CLAUDE_PROJECT_DIR", raising=False)
+        monkeypatch.chdir(tmp_path)
+        path = downloader._resolve_path("data/encode", sample_file, "flat")
+        assert path.parent == (tmp_path / "data" / "encode").resolve()
+
+    def test_absolute_path_ignores_the_project_directory(self, downloader, sample_file, tmp_path, monkeypatch):
+        monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(tmp_path / "project"))
+        path = downloader._resolve_path(tmp_path / "elsewhere", sample_file, "flat")
+        assert path.parent == (tmp_path / "elsewhere").resolve()
+
+
 # ---------------------------------------------------------------------------
 # TestDownloadFile
 # ---------------------------------------------------------------------------
@@ -244,7 +280,7 @@ class TestDownloadFile:
 
         # md5sum on sample_file is "abc123" which won't match
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(b"new content")
+            mock_stream.side_effect = lambda url, out: out.write(b"new content")
             result = await downloader.download_file(sample_file, tmp_path, verify_md5=True)
 
         # Download was attempted (MD5 won't match "abc123" either, so it will fail)
@@ -267,7 +303,7 @@ class TestDownloadFile:
         )
 
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(content)
+            mock_stream.side_effect = lambda url, out: out.write(content)
             result = await downloader.download_file(f, tmp_path, verify_md5=True)
 
         assert result.success
@@ -280,7 +316,7 @@ class TestDownloadFile:
         content = b"signal data"
 
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(content)
+            mock_stream.side_effect = lambda url, out: out.write(content)
             result = await downloader.download_file(sample_file_no_md5, tmp_path, verify_md5=True)
 
         assert result.success
@@ -291,7 +327,7 @@ class TestDownloadFile:
         content = b"some content"
 
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(content)
+            mock_stream.side_effect = lambda url, out: out.write(content)
             result = await downloader.download_file(sample_file, tmp_path, verify_md5=False)
 
         assert result.success
@@ -310,7 +346,7 @@ class TestDownloadFile:
         )
 
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(content)
+            mock_stream.side_effect = lambda url, out: out.write(content)
             result = await downloader.download_file(f, tmp_path, verify_md5=True)
 
         assert not result.success
@@ -382,7 +418,7 @@ class TestDownloadFile:
 
         new_content = b"new downloaded content"
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(new_content)
+            mock_stream.side_effect = lambda url, out: out.write(new_content)
             result = await downloader.download_file(sample_file, tmp_path, verify_md5=False)
 
         assert result.success
@@ -403,7 +439,7 @@ class TestDownloadFile:
 
         new_content = b"re-downloaded"
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(new_content)
+            mock_stream.side_effect = lambda url, out: out.write(new_content)
             result = await downloader.download_file(f, tmp_path, verify_md5=True)
 
         # Should still download (no md5sum to skip with)
@@ -422,7 +458,7 @@ class TestDownloadFile:
         )
 
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(b"data")
+            mock_stream.side_effect = lambda url, out: out.write(b"data")
             result = await downloader.download_file(f, tmp_path, organize_by="experiment")
 
         assert result.success
@@ -438,7 +474,7 @@ class TestDownloadFile:
 class TestStreamDownload:
     async def test_relative_url_prepends_base_url(self, downloader, tmp_path):
         """Relative URL (starts with /) gets base_url prepended."""
-        file_path = tmp_path / "test_file.bed"
+        out = io.BytesIO()
 
         # Mock the entire httpx.AsyncClient context manager chain
         mock_stream_response = AsyncMock()
@@ -455,7 +491,7 @@ class TestStreamDownload:
 
         with patch("encode_connector.client.downloader.httpx.AsyncClient") as mock_cls:
             mock_cls.return_value = _AsyncCtx(mock_client)
-            await downloader._stream_download("/files/ENCFF001AAA/@@download/ENCFF001AAA.bed.gz", file_path)
+            await downloader._stream_download("/files/ENCFF001AAA/@@download/ENCFF001AAA.bed.gz", out)
 
         # HEAD should be called with the full URL
         call_args = mock_client.head.call_args
@@ -463,7 +499,7 @@ class TestStreamDownload:
 
     async def test_redirect_with_location_header(self, downloader, tmp_path):
         """Redirect response uses location header URL with stripped auth."""
-        file_path = tmp_path / "test_file.bed"
+        out = io.BytesIO()
         redirect_url = "https://encode-public.s3.amazonaws.com/files/ENCFF001AAA.bed.gz"
 
         mock_head_response = MagicMock()
@@ -482,7 +518,7 @@ class TestStreamDownload:
             mock_cls.return_value = _AsyncCtx(mock_client)
             await downloader._stream_download(
                 "https://www.encodeproject.org/files/ENCFF001AAA/@@download/ENCFF001AAA.bed.gz",
-                file_path,
+                out,
             )
 
         # Stream should be called with the redirect URL
@@ -495,7 +531,7 @@ class TestStreamDownload:
 
     async def test_redirect_without_location_header(self, downloader, tmp_path):
         """Redirect response without location header falls back to original URL."""
-        file_path = tmp_path / "test_file.bed"
+        out = io.BytesIO()
         original_url = "https://www.encodeproject.org/files/ENCFF001AAA/@@download/ENCFF001AAA.bed.gz"
 
         mock_head_response = MagicMock()
@@ -512,7 +548,7 @@ class TestStreamDownload:
 
         with patch("encode_connector.client.downloader.httpx.AsyncClient") as mock_cls:
             mock_cls.return_value = _AsyncCtx(mock_client)
-            await downloader._stream_download(original_url, file_path)
+            await downloader._stream_download(original_url, out)
 
         # Should stream from original URL (not redirect)
         stream_call = mock_client.stream.call_args
@@ -520,7 +556,7 @@ class TestStreamDownload:
 
     async def test_non_redirect_calls_raise_for_status(self, downloader, tmp_path):
         """Non-redirect HEAD response calls raise_for_status."""
-        file_path = tmp_path / "test_file.bed"
+        out = io.BytesIO()
 
         mock_head_response = MagicMock()
         mock_head_response.is_redirect = False
@@ -538,14 +574,14 @@ class TestStreamDownload:
             mock_cls.return_value = _AsyncCtx(mock_client)
             await downloader._stream_download(
                 "https://www.encodeproject.org/files/ENCFF001AAA/@@download/ENCFF001AAA.bed.gz",
-                file_path,
+                out,
             )
 
         mock_head_response.raise_for_status.assert_called_once()
 
     async def test_redirect_strips_auth_headers(self, authed_downloader, tmp_path):
         """When following a redirect, authorization headers are stripped for safety."""
-        file_path = tmp_path / "test_file.bed"
+        out = io.BytesIO()
         redirect_url = "https://encode-public.s3.amazonaws.com/files/test.bed.gz"
 
         mock_head_response = MagicMock()
@@ -564,7 +600,7 @@ class TestStreamDownload:
             mock_cls.return_value = _AsyncCtx(mock_client)
             await authed_downloader._stream_download(
                 "https://www.encodeproject.org/files/test/@@download/test.bed.gz",
-                file_path,
+                out,
             )
 
         stream_call = mock_client.stream.call_args
@@ -574,13 +610,13 @@ class TestStreamDownload:
 
     async def test_invalid_download_url_raises(self, downloader, tmp_path):
         """Invalid download host raises ValueError during URL validation."""
-        file_path = tmp_path / "test_file.bed"
+        out = io.BytesIO()
         with pytest.raises(ValueError, match="not allowed"):
-            await downloader._stream_download("https://evil.com/malware.exe", file_path)
+            await downloader._stream_download("https://evil.com/malware.exe", out)
 
     async def test_belt_and_suspenders_revalidates_redirect_url(self, downloader, tmp_path):
         """Belt-and-suspenders: redirect URL is re-validated before GET."""
-        file_path = tmp_path / "test_file.bed"
+        out = io.BytesIO()
         redirect_url = "https://encode-public.s3.amazonaws.com/files/test.bed.gz"
         original_url = "https://www.encodeproject.org/files/test/@@download/test.bed.gz"
 
@@ -601,7 +637,7 @@ class TestStreamDownload:
             patch("encode_connector.client.downloader.validate_redirect_url", wraps=_identity) as mock_validate,
         ):
             mock_cls.return_value = _AsyncCtx(mock_client)
-            await downloader._stream_download(original_url, file_path)
+            await downloader._stream_download(original_url, out)
 
         # validate_redirect_url should be called twice:
         # once for the initial redirect, once for belt-and-suspenders
@@ -609,7 +645,7 @@ class TestStreamDownload:
 
     async def test_writes_streamed_chunks_to_file(self, downloader, tmp_path):
         """Streamed chunks are written correctly to the output file."""
-        file_path = tmp_path / "test_output.bed"
+        out = io.BytesIO()
         chunks = [b"chunk_one_", b"chunk_two_", b"chunk_three"]
 
         mock_head_response = MagicMock()
@@ -628,10 +664,10 @@ class TestStreamDownload:
             mock_cls.return_value = _AsyncCtx(mock_client)
             await downloader._stream_download(
                 "https://www.encodeproject.org/files/test/@@download/test.bed.gz",
-                file_path,
+                out,
             )
 
-        assert file_path.read_bytes() == b"chunk_one_chunk_two_chunk_three"
+        assert out.getvalue() == b"chunk_one_chunk_two_chunk_three"
 
 
 # ---------------------------------------------------------------------------
@@ -705,7 +741,7 @@ class TestDownloadBatch:
         ]
 
         with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
-            mock_stream.side_effect = lambda url, path: path.write_bytes(b"content")
+            mock_stream.side_effect = lambda url, out: out.write(b"content")
             results = await downloader.download_batch(files, tmp_path)
 
         assert len(results) == 3
@@ -771,6 +807,25 @@ class TestDownloadBatch:
             await downloader.download_batch([f], tmp_path, organize_by="format", verify_md5=False)
 
         mock_dl.assert_called_once_with(f, tmp_path, "format", False)
+
+    async def test_the_same_file_twice_in_one_batch_downloads_once(self, downloader, sample_file, tmp_path):
+        """Two copies of one accession in a batch are fetched once and reported twice."""
+        content = b"chunk one, chunk two"
+        sample_file.md5sum = hashlib.md5(content).hexdigest()
+
+        async def chunked(url, out):
+            for chunk in (content[:10], content[10:]):
+                out.write(chunk)
+                await asyncio.sleep(0)
+
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = chunked
+            results = await downloader.download_batch([sample_file, sample_file], tmp_path)
+
+        assert [(r.success, r.error, r.md5_verified) for r in results] == [(True, "", True), (True, "", True)]
+        assert mock_stream.await_count == 1
+        assert results[0] is not results[1]
+        assert sorted(p.name for p in tmp_path.iterdir()) == ["ENCFF635JIA.bed.gz"]
 
 
 # ---------------------------------------------------------------------------
@@ -902,3 +957,167 @@ class _AsyncCtx:
 def _identity(value):
     """Identity function used as a wraps target for validation patches."""
     return value
+
+
+# ---------------------------------------------------------------------------
+# A file already at the target path survives a failed download
+# ---------------------------------------------------------------------------
+
+
+class TestExistingFileSurvivesAFailedDownload:
+    OLD = b"an earlier download"
+
+    @pytest.fixture
+    def existing(self, downloader, sample_file, tmp_path) -> Path:
+        path = downloader._resolve_path(tmp_path, sample_file, "flat")
+        path.write_bytes(self.OLD)
+        return path
+
+    @pytest.mark.parametrize(
+        "error",
+        [
+            httpx.HTTPStatusError("gone", request=MagicMock(), response=MagicMock(status_code=404, reason_phrase="")),
+            httpx.TimeoutException("timed out"),
+            RuntimeError("disk full"),
+        ],
+        ids=["http-error", "timeout", "other-error"],
+    )
+    async def test_a_failed_download_leaves_the_file_and_no_partial_copy(
+        self, downloader, sample_file, tmp_path, existing, error
+    ):
+        def fail(url, out):
+            out.write(b"half")
+            raise error
+
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = fail
+            result = await downloader.download_file(sample_file, tmp_path)
+
+        assert not result.success
+        assert existing.read_bytes() == self.OLD
+        assert sorted(p.name for p in tmp_path.iterdir()) == [existing.name]
+
+    async def test_an_md5_mismatch_leaves_the_file(self, downloader, sample_file, tmp_path, existing):
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = lambda url, out: out.write(b"corrupt")
+            result = await downloader.download_file(sample_file, tmp_path, verify_md5=True)
+
+        assert "MD5 mismatch" in result.error
+        assert existing.read_bytes() == self.OLD
+        assert sorted(p.name for p in tmp_path.iterdir()) == [existing.name]
+
+    async def test_a_cancelled_download_leaves_the_file(self, downloader, sample_file, tmp_path, existing):
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = asyncio.CancelledError()
+            with pytest.raises(asyncio.CancelledError):
+                await downloader.download_file(sample_file, tmp_path)
+
+        assert existing.read_bytes() == self.OLD
+        assert sorted(p.name for p in tmp_path.iterdir()) == [existing.name]
+
+    async def test_a_verified_download_replaces_the_file(self, downloader, sample_file, tmp_path, existing):
+        new = b"the current file"
+        sample_file.md5sum = hashlib.md5(new).hexdigest()
+
+        with patch.object(downloader, "_stream_download", new_callable=AsyncMock) as mock_stream:
+            mock_stream.side_effect = lambda url, out: out.write(new)
+            result = await downloader.download_file(sample_file, tmp_path, verify_md5=True)
+
+        assert result.success and result.md5_verified
+        assert existing.read_bytes() == new
+        assert result.file_size == len(new)
+        assert sorted(p.name for p in tmp_path.iterdir()) == [existing.name]
+
+
+# ---------------------------------------------------------------------------
+# The temporary download file is private to one call
+# ---------------------------------------------------------------------------
+
+
+def _serve(chunks):
+    """Patch httpx so a download streams ``chunks``, yielding to the event loop between them."""
+
+    async def body(chunk_size=65536):
+        for chunk in chunks:
+            await asyncio.sleep(0)
+            yield chunk
+
+    head = MagicMock(is_redirect=False)
+    response = AsyncMock()
+    response.raise_for_status = MagicMock()
+    response.aiter_bytes = MagicMock(side_effect=body)
+    client = AsyncMock()
+    client.head = AsyncMock(return_value=head)
+    client.stream = MagicMock(side_effect=lambda *a, **k: _AsyncCtx(response))
+    mock = patch("encode_connector.client.downloader.httpx.AsyncClient")
+    started = mock.start()
+    started.side_effect = lambda *a, **k: _AsyncCtx(client)
+    return mock
+
+
+class TestTemporaryDownloadFile:
+    CONTENT = [b"first half, ", b"second half"]
+
+    @pytest.fixture
+    def served(self, sample_file):
+        sample_file.md5sum = hashlib.md5(b"".join(self.CONTENT)).hexdigest()
+        mock = _serve(self.CONTENT)
+        yield
+        mock.stop()
+
+    async def test_a_link_at_the_old_partial_path_is_not_followed(self, downloader, sample_file, tmp_path, served):
+        victim = tmp_path / "victim.txt"
+        victim.write_bytes(b"not yours")
+        target = downloader._resolve_path(tmp_path, sample_file, "flat")
+        link = target.with_name(f"{target.name}.part")
+        link.symlink_to(victim)
+
+        result = await downloader.download_file(sample_file, tmp_path)
+
+        assert result.success and result.md5_verified
+        assert victim.read_bytes() == b"not yours"
+        assert target.read_bytes() == b"".join(self.CONTENT)
+        assert link.is_symlink()
+
+    async def test_overlapping_downloads_of_one_target_both_succeed(self, downloader, sample_file, tmp_path, served):
+        results = await asyncio.gather(
+            downloader.download_file(sample_file, tmp_path),
+            downloader.download_file(sample_file, tmp_path),
+        )
+
+        assert [(r.success, r.error, r.md5_verified) for r in results] == [(True, "", True), (True, "", True)]
+        target = Path(results[0].file_path)
+        assert target.read_bytes() == b"".join(self.CONTENT)
+        assert sorted(p.name for p in tmp_path.iterdir()) == [target.name]
+
+    @pytest.mark.parametrize("umask", [0o022, 0o002, 0o077])
+    async def test_the_finished_file_mode_follows_the_umask(self, downloader, sample_file, tmp_path, served, umask):
+        old = os.umask(umask)
+        try:
+            result = await downloader.download_file(sample_file, tmp_path)
+        finally:
+            os.umask(old)
+
+        assert result.success
+        assert stat.S_IMODE(Path(result.file_path).stat().st_mode) == 0o666 & ~umask
+
+    async def test_the_process_umask_is_left_alone(self, downloader, sample_file, tmp_path, served):
+        # The umask is process-wide: setting it, even briefly, changes files other threads create.
+        with patch("encode_connector.client.downloader.os.umask", side_effect=AssertionError("umask set")):
+            result = await downloader.download_file(sample_file, tmp_path)
+
+        assert (result.success, result.error) == (True, "")
+
+    async def test_a_failed_download_removes_only_its_own_temporary_file(
+        self, downloader, sample_file, tmp_path, served
+    ):
+        target = downloader._resolve_path(tmp_path, sample_file, "flat")
+        other = target.with_name(f"{target.name}.part")
+        other.write_bytes(b"another download in progress")
+        sample_file.md5sum = "0" * 32
+
+        result = await downloader.download_file(sample_file, tmp_path)
+
+        assert "MD5 mismatch" in result.error
+        assert other.read_bytes() == b"another download in progress"
+        assert sorted(p.name for p in tmp_path.iterdir()) == [other.name]

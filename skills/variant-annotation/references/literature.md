@@ -95,7 +95,7 @@
 
 ### Karczewski et al. 2020 — gnomAD constraint metrics
 
-- **Citation:** Karczewski KJ, Francioli LC, Tiao G, Cummings BB, Alfoldi J, Wang Q, Collins RL, Laricchia KM, Ganna A, Birnbaum DP, Gauthier LD, Brand H, Solomonson M, Watts NA, Rhodes D, Singer-Berk M, England EM, Seaby EG, Kosmicki JA, Walters RK, Tashman K, Farjoun Y, Banks E, Poterba T, Wang A, Seed C, Whiffin N, Chong JX, Samocha KE, Pierce-Hoffman E, Zappala Z, O'Donnell-Luria AH, Minikel EV, Weisburd B, Lek M, Ware JS, Vittal C, Armean IM, Bergelson L, Cibulskis K, Connolly KM, Covarrubias M, Donnelly S, Ferriera S, Gabriel S, Getz J, Gupta N, Hennigan C, Lebo M, Llanwarne C, Mahjneh I, Malecka-Trzaska M, Minikel EV, Neale BM, Nguyen TH, Ongchev I, Pontikos N, Poplin R, Sathirapongsasuti JF, Seed C, Singh T, Smith KS, VanderWeele M, Weisburd B, Weng Z, Zappala Z, MacArthur DG. The mutational constraint spectrum quantified from variation in 141,456 humans. *Nature*, 581(7809), 434-443, 2020.
+- **Citation:** Karczewski KJ, Francioli LC, Tiao G, Cummings BB, Alföldi J, Wang Q, Collins RL, Laricchia KM, Ganna A, Birnbaum DP, et al. The mutational constraint spectrum quantified from variation in 141,456 humans. *Nature*, 581(7809), 434-443, 2020.
 - **DOI:** [10.1038/s41586-020-2308-7](https://doi.org/10.1038/s41586-020-2308-7)
 - **PMID:** 32461654 | **PMC:** PMC7334197
 - **Citations:** ~5,000

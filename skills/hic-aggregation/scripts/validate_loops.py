@@ -110,8 +110,6 @@ def validate_loops(input_path, min_distance, expected_resolution):
                 column_errors += 1
                 if column_errors <= MAX_COLUMN_ERRORS:
                     errors.append(f"Line {line_num}: expected >= {MIN_BEDPE_COLS} columns (BEDPE), got {len(fields)}")
-                elif column_errors == MAX_COLUMN_ERRORS + 1:
-                    errors.append("... suppressing further column-count errors")
                 continue
 
             chr1 = fields[0]
@@ -294,16 +292,24 @@ def validate_loops(input_path, min_distance, expected_resolution):
         print(w, file=sys.stderr)
 
     # --- Errors ---
-    if errors:
-        print(f"\n--- Errors ({len(errors)}) ---", file=sys.stderr)
+    # Column-count errors past the first MAX_COLUMN_ERRORS are not listed, but they are counted.
+    suppressed_column_errors = max(column_errors - MAX_COLUMN_ERRORS, 0)
+    error_count = len(errors) + suppressed_column_errors
+    if error_count:
+        print(f"\n--- Errors ({error_count}) ---", file=sys.stderr)
         for e in errors[:50]:
             print(f"  {e}", file=sys.stderr)
         if len(errors) > 50:
             print(f"  ... and {len(errors) - 50} more errors", file=sys.stderr)
+        if suppressed_column_errors:
+            print(
+                f"  ... suppressing further column-count errors ({suppressed_column_errors} more)",
+                file=sys.stderr,
+            )
 
-    has_errors = len(errors) > 0
+    has_errors = error_count > 0
     if has_errors:
-        print(f"\nRESULT: FAIL -- {len(errors)} error(s) found", file=sys.stderr)
+        print(f"\nRESULT: FAIL -- {error_count} error(s) found", file=sys.stderr)
     else:
         print("\nRESULT: PASS -- file is valid BEDPE")
 

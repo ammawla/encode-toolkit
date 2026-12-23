@@ -1,7 +1,7 @@
 #!/usr/bin/env nextflow
 nextflow.enable.dsl=2
 
-// ENCODE RNA-seq Pipeline — Nextflow DSL2
+// ENCODE Toolkit RNA-seq pipeline — Nextflow DSL2
 // FASTQ -> QC -> STAR 2-pass -> RSEM -> Kallisto (optional) -> Signal -> RSeQC
 
 params.reads          = null
@@ -66,13 +66,15 @@ process TRIM_GALORE {
     path("*_fastqc.{html,zip}"),                                              emit: fastqc
 
     script:
+    // --gzip keeps the output names *.fq.gz when the input FASTQs are not compressed; STAR
+    // reads the trimmed files with zcat.
     if (params.single_end)
         """
-        trim_galore --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads}
+        trim_galore --gzip --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads}
         """
     else
         """
-        trim_galore --paired --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
+        trim_galore --paired --gzip --quality 20 --length 36 --fastqc --cores ${task.cpus} ${reads[0]} ${reads[1]}
         """
 }
 
@@ -247,11 +249,11 @@ process MULTIQC {
 
     output:
     path("multiqc_report.html"), emit: report
-    path("multiqc_data"),        emit: data
+    path("multiqc_report_data"), emit: data
 
     script:
     """
-    multiqc . -o . -f
+    multiqc --title "ENCODE Toolkit RNA-seq pipeline" --filename multiqc_report -o . -f .
     """
 }
 

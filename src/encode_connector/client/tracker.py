@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sqlite3
 import threading
 import time
@@ -24,6 +25,17 @@ logger = logging.getLogger(__name__)
 DEFAULT_DB_PATH = Path.home() / ".encode_connector" / "tracker.db"
 
 ASSEMBLY_SEPARATOR = ", "
+ORGAN_SEPARATOR = ", "
+# "A, B, and C" / "A, B & C" -> ["A", "B", "C"]: ENCODE author strings may end in
+# ", and <name>" or " & <name>"
+_AUTHOR_SEPARATOR = re.compile(r"\s*(?:,\s*(?:and\s+)?|&)\s*")
+# "&" (a table column) and "%" (a comment) break a BibTeX text field
+_BIBTEX_SPECIALS = str.maketrans({c: "\\" + c for c in "&%"})
+
+
+def _author_names(authors: str) -> list[str]:
+    """Names of a stored author string, without an "and" before the last name."""
+    return [name for name in (n.strip() for n in _AUTHOR_SEPARATOR.split(authors)) if name]
 
 
 def _assembly_text(assembly: str | list[str] | None) -> str:
@@ -556,7 +568,8 @@ class ExperimentTracker:
         """Get full provenance chain for a derived file."""
         conn = self._get_conn()
         row = conn.execute(
-            "SELECT * FROM derived_files WHERE file_path = ?",
+            # a path logged again (a re-run) has several records; the newest describes the file
+            "SELECT * FROM derived_files WHERE file_path = ? ORDER BY created_at DESC, id DESC LIMIT 1",
             (file_path,),
         ).fetchone()
         if not row:
@@ -645,12 +658,17 @@ class ExperimentTracker:
             else:
                 compatible_aspects.append(f"Same biosample type: {exp1['biosample_type']}")
 
-        # Check organ
+        # Check organ. The organ slims are stored joined in the portal's order, which differs
+        # between experiments on the same biosample term, so compare them as sets.
         if exp1.get("organ") and exp2.get("organ"):
-            if exp1["organ"] != exp2["organ"]:
-                warnings.append(f"Different organs/tissues: {exp1['organ']} vs {exp2['organ']}.")
+            organs1 = sorted(set(exp1["organ"].split(ORGAN_SEPARATOR)))
+            organs2 = sorted(set(exp2["organ"].split(ORGAN_SEPARATOR)))
+            if organs1 != organs2:
+                warnings.append(
+                    f"Different organs/tissues: {ORGAN_SEPARATOR.join(organs1)} vs {ORGAN_SEPARATOR.join(organs2)}."
+                )
             else:
-                compatible_aspects.append(f"Same organ: {exp1['organ']}")
+                compatible_aspects.append(f"Same organ: {ORGAN_SEPARATOR.join(organs1)}")
 
         # Check target (for ChIP-seq)
         if exp1.get("target") or exp2.get("target"):
@@ -707,8 +725,12 @@ class ExperimentTracker:
     # Citation export
     # ------------------------------------------------------------------
 
-    def export_citations_bibtex(self, accessions: list[str] | None = None) -> str:
-        """Export publications as BibTeX format."""
+    def _papers(self, accessions: list[str] | None) -> list[dict]:
+        """Publications of the selected experiments, one entry per paper.
+
+        A paper linked to several experiments is stored once per experiment; it is merged here
+        (by PMID, then DOI, then title) and carries every experiment in ``experiment_accessions``.
+        """
         conn = self._get_conn()
         if accessions:
             placeholders = ",".join("?" for _ in accessions)
@@ -719,27 +741,49 @@ class ExperimentTracker:
         else:
             rows = conn.execute("SELECT * FROM publications").fetchall()
 
-        entries = []
+        papers: dict[object, dict] = {}
         for r in rows:
             pub = dict(r)
-            key = pub.get("pmid", "") or pub.get("doi", "") or f"encode_{pub.get('experiment_accession', '')}"
+            identity = pub.get("pmid") or pub.get("doi") or pub.get("title") or id(pub)
+            paper = papers.setdefault(identity, {**pub, "experiment_accessions": []})
+            if pub.get("experiment_accession") not in paper["experiment_accessions"]:
+                paper["experiment_accessions"].append(pub.get("experiment_accession", ""))
+        return list(papers.values())
+
+    @staticmethod
+    def _experiments_note(paper: dict) -> str:
+        found = sorted(paper["experiment_accessions"])
+        return f"ENCODE experiment{'s' if len(found) > 1 else ''}: {', '.join(found)}"
+
+    def export_citations_bibtex(self, accessions: list[str] | None = None) -> str:
+        """Export publications as BibTeX format, one entry per paper."""
+        entries = []
+        used_keys: set[str] = set()
+        for pub in self._papers(accessions):
+            key = pub.get("pmid", "") or pub.get("doi", "") or f"encode_{pub['experiment_accessions'][0]}"
             key = key.replace("/", "_").replace(".", "_")
+            # two papers without PMID or DOI on one experiment would share the fallback key
+            base, n = key, 2
+            while key in used_keys:
+                key, n = f"{base}_{n}", n + 1
+            used_keys.add(key)
 
             entry = f"@article{{{key},\n"
             if pub.get("title"):
-                entry += f"  title = {{{pub['title']}}},\n"
+                entry += f"  title = {{{pub['title'].translate(_BIBTEX_SPECIALS)}}},\n"
             if pub.get("authors"):
                 # stored as "A, B, C"; BibTeX separates names with " and "
-                entry += f"  author = {{{' and '.join(pub['authors'].split(', '))}}},\n"
+                authors = " and ".join(_author_names(pub["authors"]))
+                entry += f"  author = {{{authors.translate(_BIBTEX_SPECIALS)}}},\n"
             if pub.get("journal"):
-                entry += f"  journal = {{{pub['journal']}}},\n"
+                entry += f"  journal = {{{pub['journal'].translate(_BIBTEX_SPECIALS)}}},\n"
             if pub.get("year"):
                 entry += f"  year = {{{pub['year']}}},\n"
             if pub.get("doi"):
                 entry += f"  doi = {{{pub['doi']}}},\n"
             if pub.get("pmid"):
                 entry += f"  pmid = {{{pub['pmid']}}},\n"
-            entry += f"  note = {{ENCODE experiment: {pub.get('experiment_accession', '')}}},\n"
+            entry += f"  note = {{{self._experiments_note(pub)}}},\n"
             entry += "}"
             entries.append(entry)
 
@@ -747,24 +791,13 @@ class ExperimentTracker:
 
     def export_citations_ris(self, accessions: list[str] | None = None) -> str:
         """Export publications as RIS format (compatible with Endnote, Zotero, Mendeley)."""
-        conn = self._get_conn()
-        if accessions:
-            placeholders = ",".join("?" for _ in accessions)
-            rows = conn.execute(
-                f"SELECT * FROM publications WHERE experiment_accession IN ({placeholders})",
-                accessions,
-            ).fetchall()
-        else:
-            rows = conn.execute("SELECT * FROM publications").fetchall()
-
         entries = []
-        for r in rows:
-            pub = dict(r)
+        for pub in self._papers(accessions):
             lines = ["TY  - JOUR"]
             if pub.get("title"):
                 lines.append(f"TI  - {pub['title']}")
             if pub.get("authors"):
-                for author in pub["authors"].split(", "):
+                for author in _author_names(pub["authors"]):
                     lines.append(f"AU  - {author}")
             if pub.get("journal"):
                 lines.append(f"JO  - {pub['journal']}")
@@ -774,7 +807,7 @@ class ExperimentTracker:
                 lines.append(f"DO  - {pub['doi']}")
             if pub.get("pmid"):
                 lines.append(f"AN  - PMID:{pub['pmid']}")
-            lines.append(f"N1  - ENCODE experiment: {pub.get('experiment_accession', '')}")
+            lines.append(f"N1  - {self._experiments_note(pub)}")
             if pub.get("abstract"):
                 lines.append(f"AB  - {pub['abstract']}")
             lines.append("ER  - ")
@@ -867,6 +900,8 @@ class ExperimentTracker:
                 "reference_id": reference_id,
             }
         except sqlite3.IntegrityError:
+            # the failed INSERT left the implicit transaction open; the next BEGIN would fail
+            conn.rollback()
             return {
                 "action": "already_linked",
                 "experiment_accession": accession,
@@ -1019,6 +1054,8 @@ class ExperimentTracker:
         by_target: dict[str, int] = {}
         by_organism: dict[str, int] = {}
         by_organ: dict[str, int] = {}
+        # The portal lists one tissue's organs in varying order: one group, named as first met here.
+        organ_names: dict[frozenset[str], str] = {}
         by_biosample_type: dict[str, int] = {}
         by_lab: dict[str, int] = {}
 
@@ -1033,6 +1070,7 @@ class ExperimentTracker:
             by_organism[org] = by_organism.get(org, 0) + 1
 
             organ_val = exp.get("organ", "") or "unknown"
+            organ_val = organ_names.setdefault(frozenset(organ_val.split(ORGAN_SEPARATOR)), organ_val)
             by_organ[organ_val] = by_organ.get(organ_val, 0) + 1
 
             btype = exp.get("biosample_type", "") or "unknown"
@@ -1115,12 +1153,12 @@ def parse_encode_publications(references: list[dict]) -> list[dict]:
                 elif ident.startswith("doi:"):
                     doi = ident.replace("doi:", "")
 
-        # Extract authors (limit to first 10; handle both string and list formats)
+        # Extract authors, all of them: a cut list exports as a complete but wrong citation
         authors_raw = ref.get("authors", "")
         if isinstance(authors_raw, list):
-            authors = ", ".join(str(a) for a in authors_raw[:10])
+            authors = ", ".join(str(a) for a in authors_raw)
         elif isinstance(authors_raw, str):
-            authors = ", ".join(authors_raw.split(", ")[:10])
+            authors = authors_raw
         else:
             authors = str(authors_raw)
 
@@ -1138,29 +1176,46 @@ def parse_encode_publications(references: list[dict]) -> list[dict]:
     return pubs
 
 
-def parse_encode_pipelines(analyses: list[dict]) -> list[dict]:
-    """Parse ENCODE API analyses array into pipeline records."""
+def _files_software(files: list) -> list[dict]:
+    """Software name and version that made the files, without duplicates.
+
+    Each file names the analysis step version that made it; its software_versions list the
+    software that ran (file -> analysis_step_version -> software_versions -> software.title).
+    """
+    software: list[dict] = []
+    for file in files:
+        step_version = file.get("analysis_step_version") if isinstance(file, dict) else None
+        if not isinstance(step_version, dict):
+            continue
+        for sv in step_version.get("software_versions", []):
+            if isinstance(sv, dict) and isinstance(sv.get("software"), dict):
+                entry = {"name": sv["software"].get("title", ""), "version": sv.get("version", "")}
+                if entry not in software:
+                    software.append(entry)
+    return software
+
+
+def parse_encode_pipelines(analyses: list[dict], files_by_analysis: dict[str, list] | None = None) -> list[dict]:
+    """Parse ENCODE API analyses array into pipeline records.
+
+    The software is what made the analysis's files, read from each file's analysis step version.
+    The current steps of the pipelines an analysis names can differ from the step versions that
+    ran, so they are not used. Pass the files of each analysis, keyed by the analysis @id, in
+    ``files_by_analysis`` (a File search with the analysis_step_version.software_versions fields);
+    otherwise the analysis's own files are read, which add software only when embedded that deep.
+    """
+    files_by_analysis = files_by_analysis or {}
     pipelines = []
     for analysis in analyses:
         if not isinstance(analysis, dict):
             continue
 
-        # Extract pipeline info
-        software_list = []
-        for sw in analysis.get("pipeline_run_software", []):
-            if isinstance(sw, dict):
-                software_list.append(
-                    {
-                        "name": sw.get("name", ""),
-                        "version": sw.get("version", ""),
-                    }
-                )
-
+        files = files_by_analysis.get(analysis.get("@id", "")) or analysis.get("files") or []
         pipelines.append(
             {
                 "title": analysis.get("title", analysis.get("pipeline_title", "")),
                 "version": analysis.get("pipeline_version", ""),
-                "software": software_list,
+                "software": _files_software(files),
                 "status": analysis.get("status", ""),
             }
         )

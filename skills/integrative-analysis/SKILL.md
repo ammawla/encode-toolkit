@@ -123,24 +123,32 @@ The compatibility check evaluates:
 
 ## Step 4: Select Matched Files
 
-For each experiment, retrieve files using `encode_list_files`:
+For each experiment, retrieve files using `encode_list_files`. ENCODE names peak sets differently per assay, so set `output_type` for the assay of each arm:
+
+| Assay | Peak `output_type` |
+|-------|--------------------|
+| Histone ChIP-seq | "replicated peaks" (replicated experiments) or "pseudoreplicated peaks" (available for replicated and unreplicated experiments) |
+| ATAC-seq | "pseudoreplicated peaks" (usually the preferred default; "IDR thresholded peaks" also exist, so use one type for every ATAC-seq arm) |
+| TF ChIP-seq | "IDR thresholded peaks" (some experiments carry "optimal IDR thresholded peaks" instead) |
 
 ```
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="pseudoreplicated peaks",  # per the table above
     assembly="GRCh38",
     preferred_default=True
 )
 ```
+
+Set `output_type` as well as `preferred_default=True`: a replicated histone experiment can have both its "replicated peaks" and its "pseudoreplicated peaks" marked as preferred default.
 
 ### File Matching Rules
 
 All files entering the same integration MUST be matched on:
 
 1. **Same assembly** (GRCh38 for human, mm10 for mouse)
-2. **Same output type** (e.g., all "IDR thresholded peaks" or all "fold change over control")
+2. **Same output type within an assay** (e.g., all H3K27ac arms use "pseudoreplicated peaks", all signal tracks use "fold change over control"). Peak output types differ between assays, so a histone arm and a TF ChIP-seq arm will not share one.
 3. **Same file format** (all narrowPeak, all bigWig, all TSV)
 4. **Same pipeline version** when possible (check ENCODE pipeline annotations)
 
@@ -215,11 +223,11 @@ This is the core decision point. The strategy depends on the data types being co
 
 | Integration Type | Data Sources | Tool/Method | Key Considerations |
 |-----------------|-------------|-------------|-------------------|
-| **Peak overlap** | ChIP + ChIP, or ChIP + ATAC | BEDTools intersect (Quinlan & Hall 2010) | Filter blacklist regions first; use IDR peaks; report overlap fraction both ways |
+| **Peak overlap** | ChIP + ChIP, or ChIP + ATAC | BEDTools intersect (Quinlan & Hall 2010) | Filter blacklist regions first; use each assay's peak output type from Step 4; report overlap fraction both ways |
 | **Signal correlation** | bigWig + bigWig | deepTools multiBigwigSummary + plotCorrelation (Ramirez et al. 2016) | All samples must use the same normalization (e.g., fold change over control); bin size affects resolution |
 | **Differential binding** | ChIP-seq peaks across conditions | DiffBind (Ross-Innes et al. 2012) | Need >=2 biological replicates per condition; use consensus peak set; includes normalization |
 | **Differential expression** | RNA-seq counts across conditions | DESeq2 (Love et al. 2014) | Need >=3 replicates per condition for statistical power; use raw counts, NOT TPM/FPKM |
-| **Chromatin state** | 5+ histone marks from same biosample | ChromHMM (Ernst & Kellis 2012) | Requires core 5-mark panel minimum; binarized signal input; 200bp bins standard |
+| **Chromatin state** | 5+ histone marks from same biosample | ChromHMM (Ernst & Kellis 2012) | Roadmap core 5-mark panel (H3K4me3, H3K4me1, H3K36me3, H3K27me3, H3K9me3) is the usual minimum; binarized input; 200bp bins standard |
 | **Enhancer-gene linkage** | ATAC/H3K27ac + RNA-seq + Hi-C | ABC model (Nasser et al. 2021) | Needs accessibility + expression + contact data; outperforms nearest-gene by ~2x |
 | **Multi-omic overlay** | Mixed assays at same locus | Genome browser + deepTools heatmap | Visual validation essential; no single statistical test covers all combinations |
 
@@ -261,10 +269,14 @@ bedtools intersect -a peaks_A.clean.bed -b peaks_B.clean.bed -wa -u | wc -l  # A
 bedtools intersect -a peaks_B.clean.bed -b peaks_A.clean.bed -wa -u | wc -l  # B in A count
 ```
 
-For multi-sample overlap, use `bedtools multiIntersect`:
+For multi-sample overlap, use `bedtools multiinter`. It stops with an error unless every input is sorted by chromosome, then start, and ENCODE peak files are not guaranteed to be coordinate-sorted, so sort them first:
 ```bash
-bedtools multiIntersect \
-    -i sample1.bed sample2.bed sample3.bed \
+for s in sample1 sample2 sample3; do
+    sort -k1,1 -k2,2n ${s}.bed > ${s}.sorted.bed
+done
+
+bedtools multiinter \
+    -i sample1.sorted.bed sample2.sorted.bed sample3.sorted.bed \
     -header \
     -names tissue1 tissue2 tissue3 \
     > multi_overlap.bed
@@ -307,17 +319,19 @@ samples <- data.frame(
     Condition = c("A", "A", "B", "B"),
     Replicate = c(1, 2, 1, 2),
     bamReads = c("condA_r1.bam", "condA_r2.bam", "condB_r1.bam", "condB_r2.bam"),
-    Peaks = c("condA_r1.narrowPeak", "condA_r2.narrowPeak", "condB_r1.narrowPeak", "condB_r2.narrowPeak")
+    Peaks = c("condA_r1.narrowPeak", "condA_r2.narrowPeak", "condB_r1.narrowPeak", "condB_r2.narrowPeak"),
+    PeakCaller = "narrow"  # narrowPeak layout; the default "raw" reads column 4 (the peak name) as the score
 )
 
 dba <- dba(sampleSheet = samples)
 dba <- dba.count(dba)
-dba <- dba.contrast(dba, categories = DBA_CONDITION)
+# minMembers defaults to 3; with 2 replicates per condition no contrast is added without this
+dba <- dba.contrast(dba, categories = DBA_CONDITION, minMembers = 2)
 dba <- dba.analyze(dba, method = DBA_DESEQ2)
 results <- dba.report(dba, th = 0.05)
 ```
 
-**Requirements**: >=2 biological replicates per condition (>=3 preferred). BAM files needed for counting reads in peaks.
+**Requirements**: >=2 biological replicates per condition (>=3 preferred; with 2, pass `minMembers = 2` as above). BAM files needed for counting reads in peaks.
 
 ### 7d. Differential Expression (DESeq2)
 
@@ -325,8 +339,10 @@ results <- dba.report(dba, th = 0.05)
 # R code for DESeq2 analysis (Love et al. 2014)
 library(DESeq2)
 
-# Use RAW counts from ENCODE gene quantification TSV (not TPM)
-countData <- read.table("count_matrix.tsv", header=TRUE, row.names=1)
+# count_matrix.tsv: genes x samples, built from the expected_count column of each
+# ENCODE gene quantification TSV (not TPM). RSEM expected counts are fractional and
+# DESeq2 accepts only integers, so round them.
+countData <- round(as.matrix(read.table("count_matrix.tsv", header=TRUE, row.names=1)))
 colData <- data.frame(condition = factor(c("A", "A", "A", "B", "B", "B")))
 
 dds <- DESeqDataSetFromMatrix(countData, colData, design = ~ condition)
@@ -334,35 +350,40 @@ dds <- DESeq(dds)
 results <- results(dds, contrast = c("condition", "B", "A"), alpha = 0.05)
 ```
 
-**Critical**: DESeq2 requires raw counts. ENCODE gene quantification files provide both TPM and expected counts. Use the raw/expected count column, never TPM or FPKM, as DESeq2 performs its own normalization internally.
+**Critical**: DESeq2 requires raw integer counts. ENCODE RSEM gene quantification files provide both TPM and expected counts. Use the `expected_count` column, never TPM or FPKM, as DESeq2 performs its own normalization internally. Expected counts are fractional, and `DESeqDataSetFromMatrix` stops with "some values in assay are not integers" unless they are rounded as above. Alternatively, import the files with `tximport(files, type = "rsem", txIn = FALSE, txOut = FALSE)` and build the dataset with `DESeqDataSetFromTximport`; set zero lengths to 1 first (`txi$length[txi$length == 0] <- 1`), because RSEM gives genes shorter than the fragment length an effective length of 0 and `DESeqDataSetFromTximport` requires all lengths > 0.
 
 ### 7e. Chromatin State Segmentation (ChromHMM)
 
-Requires the core 5-mark histone panel from the same biosample:
+The Roadmap core 15-state model uses five marks from the same biosample:
 - H3K4me3 (active promoter)
-- H3K27ac (active enhancer/promoter)
 - H3K4me1 (enhancer priming)
-- H3K27me3 (polycomb repression)
 - H3K36me3 (transcription)
+- H3K27me3 (polycomb repression)
+- H3K9me3 (heterochromatin)
+
+Adding H3K27ac (active enhancer/promoter) gives the 18-state model.
 
 ```bash
-# Binarize signal data (200bp bins)
-java -jar ChromHMM.jar BinarizeBed chromsizes.txt input_dir cell_mark_table.txt output_dir
+# Binarize into 200bp bins. BinarizeBed takes aligned reads in BED format;
+# add -peaks to binarize peak files instead (a bin is 1 where a peak overlaps it).
+java -jar ChromHMM.jar BinarizeBed CHROMSIZES/hg38.txt input_dir cell_mark_table.txt binarized_dir
 
-# Learn model (15 or 18 states)
-java -jar ChromHMM.jar LearnModel binarized_dir output_dir 15 GRCh38
+# Learn model (15 states for the core 5 marks, 18 with H3K27ac)
+java -jar ChromHMM.jar LearnModel binarized_dir output_dir 15 hg38
 ```
+
+ChromHMM uses UCSC assembly names (hg38, mm10), not GRCh38. With an assembly it has no COORDS/ directory for, LearnModel still trains the model but prints a warning and skips the overlap and neighborhood enrichment outputs.
 
 See Ernst & Kellis (2012) for parameter selection and state interpretation.
 
 ### 7f. Enhancer-Gene Linkage (ABC Model)
 
-The ABC model (Nasser et al. 2021) predicts enhancer-gene connections by multiplying enhancer Activity (H3K27ac signal) by Contact frequency (Hi-C):
+The ABC model (Nasser et al. 2021) predicts enhancer-gene connections by multiplying enhancer Activity (geometric mean of accessibility and H3K27ac signal) by Contact frequency (Hi-C), normalized by the sum of Activity x Contact over all candidate elements near the gene:
 
 **Required inputs**:
 - ATAC-seq or DNase-seq peaks (accessibility)
 - H3K27ac ChIP-seq signal (activity)
-- Hi-C contact matrix (3D contact)
+- Hi-C contact matrix (3D contact); most ENCODE Hi-C experiments have assay_title "intact Hi-C", with fewer under "in situ Hi-C", "dilution Hi-C", "Hi-C", and "capture Hi-C"
 - Gene expression (RNA-seq TPM)
 
 **Advantages over nearest-gene**: Nearest-gene assignment fails for >40% of enhancers. The ABC model correctly handles cases where enhancers skip the nearest gene to regulate a more distal target.
@@ -441,7 +462,7 @@ Different data types require different normalization. Using the wrong normalizat
 |-----------|-------------------------------|--------------------------------------|-------------------|
 | ChIP-seq signal | Fold change over input control | Raw counts in peak regions (DiffBind handles internally) | "fold change over control" bigWig |
 | ATAC-seq signal | RPM or CPM | Raw counts (DESeq2 handles internally) | "signal of unique reads" or "fold change over control" bigWig |
-| RNA-seq expression | TPM for cross-gene comparison | Raw expected counts for DESeq2 | "gene quantifications" TSV |
+| RNA-seq expression | TPM for cross-gene comparison | Expected counts, rounded to integers, for DESeq2 | "gene quantifications" TSV |
 | Hi-C contacts | KR or ICE normalized | Raw contact matrices for statistical comparison | "contact matrix" HiC |
 | DNA methylation | Beta values (0-1) | M-values (log2(beta/(1-beta))) for statistical testing | WGBS bed files |
 
@@ -454,7 +475,7 @@ Different data types require different normalization. Using the wrong normalizat
 
 1. **Assembly mismatch**: All files must use the same genome assembly. GRCh38 and hg19 coordinates are NOT interchangeable. Use `encode_compare_experiments` to verify before starting. LiftOver is acceptable but introduces edge effects at assembly-discordant regions.
 
-2. **Peak caller differences**: IDR thresholded peaks, MACS2 peaks, and SPP peaks have different properties (number, width, signal distribution). Mixing peak types across conditions introduces systematic bias. Always use the same output type across all experiments in a comparison.
+2. **Peak caller differences**: IDR thresholded peaks, MACS2 peaks, and SPP peaks have different properties (number, width, signal distribution). Mixing peak types across conditions introduces systematic bias. Always use the same output type across all experiments of the same assay in a comparison (Step 4 lists the type per assay).
 
 3. **Normalization inconsistency**: Signal tracks must be normalized comparably. ENCODE "fold change over control" bigWigs are input-normalized and can be compared directly. "Signal of unique reads" bigWigs are NOT comparable across experiments with different sequencing depths without additional normalization.
 
@@ -483,12 +504,12 @@ Expected output (top-level keys are ENCODE facet field names):
 ```json
 {
   "target.label": [
-    {"term": "H3K27ac", "count": 24},
-    {"term": "H3K4me3", "count": 20},
-    {"term": "H3K27me3", "count": 18},
-    {"term": "H3K4me1", "count": 15},
-    {"term": "H3K36me3", "count": 12},
-    {"term": "H3K9me3", "count": 8}
+    {"term": "H3K4me3", "count": 96},
+    {"term": "H3K27ac", "count": 85},
+    {"term": "H3K27me3", "count": 82},
+    {"term": "H3K4me1", "count": 31},
+    {"term": "H3K36me3", "count": 28},
+    {"term": "H3K9me3", "count": 26}
   ]
 }
 ```
@@ -496,20 +517,28 @@ Expected output (top-level keys are ENCODE facet field names):
 ### Step 2: Search for matching experiments from the same biosample
 
 ```
-encode_search_experiments(assay_title="Histone ChIP-seq", biosample_term_name="GM12878", organism="Homo sapiens", limit=20)
+encode_search_experiments(assay_title="Histone ChIP-seq", organ="brain", biosample_type="tissue", organism="Homo sapiens", limit=100)
 ```
+
+These experiments span many brain regions and donors (dorsolateral prefrontal cortex is the largest group). ChromHMM assumes all marks come from the same sample, so take every mark from one biosample term, and from one donor where possible.
 
 ### Step 3: Download peak files for all marks
 
+For each chosen experiment, list its preferred peak file (see Step 4 of the main workflow for the output type), then download them:
+
 ```
-encode_download_files(file_accessions=["ENCFF001AC", "ENCFF002K4", "ENCFF003K27", "ENCFF004K4M1"], download_dir="/data/integrative")
+encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="pseudoreplicated peaks", assembly="GRCh38", preferred_default=True)
+encode_download_files(file_accessions=["ENCFF...", "ENCFF...", "ENCFF...", "ENCFF...", "ENCFF..."], download_dir="/data/integrative")
 ```
 
 ### Step 4: Run ChromHMM for chromatin state segmentation
 
 ```bash
-# Learn 15-state model
-ChromHMM.sh LearnModel -p 8 input_marks/ output_model/ 15 GRCh38
+# Binarize the peak files into 200bp bins (cell_mark_table.txt: cell, mark, file per line)
+java -jar ChromHMM.jar BinarizeBed -peaks CHROMSIZES/hg38.txt input_marks/ cell_mark_table.txt binarized/
+
+# Learn 15-state model (ChromHMM uses the UCSC name hg38)
+java -jar ChromHMM.jar LearnModel -p 8 binarized/ output_model/ 15 hg38
 ```
 
 **Interpretation**: ChromHMM produces 15 chromatin states: active TSS, active enhancer, poised enhancer, heterochromatin, etc. Map states to biological functions using the emission probabilities.
@@ -531,9 +560,9 @@ Expected output (one entry per experiment; tally the `target` values to see whic
 ```json
 {
   "results": [
-    {"accession": "ENCSR000AKC", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "GM12878"}
+    {"accession": "ENCSR000AKC", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "Homo sapiens GM12878"}
   ],
-  "total": 12,
+  "total": 15,
   "limit": 100,
   "offset": 0,
   "has_more": false,
@@ -541,41 +570,44 @@ Expected output (one entry per experiment; tally the `target` values to see whic
 }
 ```
 
-### 2. Download signal tracks for ChromHMM input
+### 2. Find signal tracks for the same experiments
 ```
 encode_search_files(file_format="bigWig", output_type="fold change over control", assay_title="Histone ChIP-seq", search_term="GM12878", assembly="GRCh38")
 ```
 
-Expected output (files carry no `target`; group them by `experiment_accession` and look the mark up on the experiment):
+ChromHMM does not read bigWig; use these tracks for signal correlation (Step 7b) and browser display, and binarize reads or peak files for ChromHMM (Step 7e).
+
+Expected output (files carry no `target` and an empty `biosample_summary`; group them by `experiment_accession` and look the mark up on the experiment):
 ```json
 {
   "results": [
-    {"accession": "ENCFF100BW", "file_format": "bigWig", "output_type": "fold change over control", "assembly": "GRCh38", "file_size": 47185920, "file_size_human": "45.0 MB", "experiment_accession": "ENCSR000AKC", "experiment_assay": "Histone ChIP-seq", "biosample_summary": "GM12878"}
+    {"accession": "ENCFF218QBO", "file_format": "bigWig", "output_type": "fold change over control", "assembly": "GRCh38", "file_size": 108756948, "file_size_human": "103.7 MB", "experiment_accession": "ENCSR000AKC", "experiment_assay": "Histone ChIP-seq", "biosample_summary": ""}
   ],
-  "total": 15,
+  "total": 91,
   "limit": 25,
   "offset": 0,
-  "has_more": false,
-  "next_offset": null
+  "has_more": true,
+  "next_offset": 25
 }
 ```
 
 ### 3. Track experiments used for integrative analysis
 ```
-encode_track_experiment(accession="ENCSR000AKA", notes="GM12878 H3K27ac for ChromHMM integrative analysis")
+encode_track_experiment(accession="ENCSR000AKC", notes="GM12878 H3K27ac for ChromHMM integrative analysis")
 ```
 
-Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`):
+Expected output (`notes` is stored, not echoed — read it back with `encode_list_tracked`; `publications` and `pipelines` shortened to one entry each, long strings cut; the pipeline shown is the released ENCODE4 analysis, the second of the five the tool lists, with its full `software` list):
 ```json
 {
-  "tracking": {"accession": "ENCSR000AKA", "action": "tracked"},
-  "publications_found": 1,
+  "tracking": {"accession": "ENCSR000AKC", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSM733771"}],
+  "publications_found": 4,
   "publications": [
-    {"pmid": "32728249", "doi": "10.1038/s41586-020-2493-4", "title": "Expanded encyclopaedias of DNA elements in the human and mouse genomes", "authors": "Abascal F, Acosta R, Addleman NJ", "journal": "Nature", "year": "2020", "abstract": ""}
+    {"pmid": "32728046", "doi": "10.1038/s41467-020-14743-w", "title": "An integrative ENCODE resource for cancer genomics", "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ...", "journal": "Nature Communications", "year": "2020", "abstract": "ENCODE comprises thousands of functional ..."}
   ],
-  "pipelines_found": 1,
+  "pipelines_found": 5,
   "pipelines": [
-    {"title": "Histone ChIP-seq 2 (unreplicated)", "version": "1.7.1", "software": [{"name": "bowtie2", "version": "2.3.4.3"}], "status": "released"}
+    {"title": "ENCODE4 v1.5.1 GRCh38", "version": "1.5.1", "software": [{"name": "MACS", "version": "2.2.4"}, {"name": "BEDTools", "version": "2.29.0"}, {"name": "overlap_peaks.py", "version": "ATAC v1.6.1"}, {"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "Samtools", "version": "1.9"}, {"name": "Sambamba", "version": "0.6.6"}, {"name": "Picard", "version": "2.20.7"}, {"name": "cutadapt", "version": "2.5"}, {"name": "bedToBigBed", "version": "377"}, {"name": "overlap_peaks.py", "version": "ATAC v1.3.0"}], "status": "released"}
   ]
 }
 ```

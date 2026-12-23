@@ -7,7 +7,7 @@ Juicer tools.
 ## HiCCUPS Loop Calling
 
 ```bash
-java -Xmx13g -jar juicer_tools.jar hiccups \
+java -Xmx13g -XX:OnOutOfMemoryError='kill -9 %p' -jar juicer_tools.jar hiccups \
     --cpu \
     --threads 4 \
     -k KR \
@@ -23,11 +23,19 @@ java -Xmx13g -jar juicer_tools.jar hiccups \
 This is the command `main.nf` runs with the default `--hiccups_resolutions`
 (`5000,10000,25000`). The heap is 85% of the task's memory allocation, so it is
 13 GB on the first attempt of the 16 GB request in `nextflow.config` and grows
-with each retry, rather than being a fixed number. `--cpu` is
-required with the container image, which has no CUDA runtime; drop it only with
-`--hiccups_gpu` on a host with an NVIDIA GPU. CPU mode restricts the search to a
-band along the diagonal (8 Mb by default), so very long-range loops are not
-reported.
+with each retry, rather than being a fixed number. The retry needs
+`-XX:OnOutOfMemoryError='kill -9 %p'`: without it, an OutOfMemoryError in one of
+HiCCUPS' worker threads drops that region while the run still exits 0, and one in
+the main thread exits 1, which is not retried. With it the JVM is killed, the task
+exits 137, and Nextflow retries it with more memory.
+
+`--cpu` is required with the container image, which has no CUDA runtime.
+`--hiccups_gpu true` drops it, which works only with a CUDA-enabled image you build
+yourself and pass with `--container`, plus GPU passthrough you add to the config
+(`--gpus all` in `docker.runOptions`, or `singularity.runOptions = '--nv'`). With the
+shipped image HiCCUPS stops with exit code 26 ("GPU/CUDA Installation Not
+Detected"). CPU mode restricts the search to a band along the diagonal (8 Mb by
+default), so very long-range loops are not reported.
 
 ### Key Parameters
 
@@ -51,34 +59,38 @@ workflow runs `-r 10000 -f 0.1 -p 2 -i 5 -d 20000`.
 
 ### Resolution Selection
 
-| Resolution | Detects | Minimum Contacts |
-|------------|---------|------------------|
-| 5 kb | Fine-scale loops | >1 billion |
-| 10 kb | Standard loops | >500 million |
-| 25 kb | Large-scale loops | >100 million |
+The minimum contact counts per resolution are in the depth table in `SKILL.md`
+(5 kb >500 million, 10 kb >200 million, 25 kb >50 million).
+
+| Resolution | Detects |
+|------------|---------|
+| 5 kb | Fine-scale loops |
+| 10 kb | Standard loops |
+| 25 kb | Large-scale loops |
 
 ## HiCCUPS Output Format
 
 HiCCUPS produces a BEDPE-like file with loop anchors. juicer_tools 2.20.00
-writes the BEDPE core columns first, then the loop attributes in alphabetical
-order, on a header line that starts with `#`:
+writes the BEDPE core columns first, then the loop attributes in a fixed order,
+on a header line that starts with `#`:
 
 ```
-#chr1  x1  x2  chr2  y1  y2  name  score  strand1  strand2  color  centroid1  centroid2  expectedBL  expectedDonut  expectedH  expectedV  fdrBL  fdrDonut  fdrH  fdrV  numCollapsed  observed  radius
+#chr1  x1  x2  chr2  y1  y2  name  score  strand1  strand2  color  observed  expectedBL  expectedDonut  expectedH  expectedV  fdrBL  fdrDonut  fdrH  fdrV  numCollapsed  centroid1  centroid2  radius
 ```
 
 Key columns (1-based, in that order):
 - `chr1 x1 x2` (1-3) -- Upstream anchor
 - `chr2 y1 y2` (4-6) -- Downstream anchor
-- `centroid1`, `centroid2` (12-13) -- Centroid of the merged pixel cluster on each side
-- `expectedDonut` (15) -- Expected count from the donut background model
-- `fdrDonut` (19) -- FDR from the donut model (primary significance)
-- `numCollapsed` (22) -- Enriched pixels merged into this call
-- `observed` (23) -- Observed contact count
+- `observed` (12) -- Observed contact count
+- `expectedDonut` (14) -- Expected count from the donut background model
+- `fdrDonut` (18) -- FDR from the donut model (primary significance)
+- `numCollapsed` (21) -- Enriched pixels merged into this call
+- `centroid1`, `centroid2` (22-23) -- Centroid of the merged pixel cluster on each side
 - `radius` (24) -- Radius of the merged cluster
 
-The header line is the only `#` line; skip it before any arithmetic on the
-file.
+A second line, `# juicer_tools version 2.20.00`, follows the header, so skip
+every line that starts with `#` (for example `grep -v '^#'`) before any
+arithmetic on the file.
 
 ## Merge Loops Across Resolutions
 
@@ -89,7 +101,9 @@ no `hiccups_merge` tool).
 
 `main.nf` copies that merged file to `loops/{sample}.hiccups_loops.bedpe`,
 which is the only loop file published; the per-resolution files stay in the
-Nextflow work directory.
+Nextflow work directory. When no loop passes the FDR at any resolution, HiCCUPS
+writes no `merged_loops.bedpe`; `main.nf` then publishes an empty loop file and
+prints a warning instead of failing the run.
 
 ## Alternative: Mustache Loop Caller (manual, not in the image)
 
@@ -101,11 +115,14 @@ image and the workflow does not run it:
 mustache \
     -f sample.mcool \
     -r 10000 \
-    -ch hg38.chrom.sizes \
     -o mustache_loops.bedpe \
     -pt 0.05 \
     -st 0.8
 ```
+
+With an `.mcool` input Mustache runs every chromosome longer than 1 Mb. To limit
+the run, pass chromosome names with `-ch` (for example `-ch chr1 chr2`); `-ch`
+takes names, not a chrom.sizes file.
 
 ### HiCCUPS vs Mustache
 
@@ -116,7 +133,7 @@ mustache \
 | Speed | Faster with GPU | Moderate |
 | Sensitivity | Standard | Higher (more loops) |
 | ENCODE standard | Yes | Alternative |
-| Concordance | ~50% overlap between callers (Wolff 2022) |
+| Concordance | Loop callers agree on at most ~50% of calls (Wolff et al. 2022, GigaScience) | |
 
 ## Loop QC Metrics
 
@@ -136,7 +153,7 @@ done
 
 These per-resolution files are not published by the workflow; they remain in
 the task's work directory. From a finished run, count the merged file instead,
-excluding its header line:
+excluding its `#` lines:
 
 ```bash
 grep -vc '^#' results/loops/sample.hiccups_loops.bedpe
@@ -150,11 +167,12 @@ Expected loop counts (human cell line, >1B contacts):
 ### Loop Size Distribution
 
 ```bash
-# Loop size = y1 - x1, i.e. column 5 minus column 2; skip the header line
+# Loop size = y1 - x1, i.e. column 5 minus column 2; skip the # lines
 awk '!/^#/ {print $5 - $2}' results/loops/sample.hiccups_loops.bedpe | \
     sort -n | \
     awk '{a[NR]=$1} END {
-        print "Median loop size:", a[int(NR/2)];
+        median = (NR % 2) ? a[(NR+1)/2] : (a[NR/2] + a[NR/2+1]) / 2;
+        print "Median loop size:", median;
         print "Min:", a[1];
         print "Max:", a[NR]
     }'

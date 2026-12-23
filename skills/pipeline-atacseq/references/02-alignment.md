@@ -1,7 +1,7 @@
 # Stage 2: Alignment
 
 ## Tools
-- **Bowtie2 2.5.4** (image version): Primary aligner for ATAC-seq (Langmead & Salzberg 2012, ~30,000 citations)
+- **Bowtie2 2.5.4** (image version): Primary aligner for ATAC-seq (Langmead & Salzberg 2012, ~47,300 citations)
 - **Samtools 1.19** (image version): BAM conversion, sorting, indexing, and statistics
 
 ## Why Bowtie2 Instead of BWA
@@ -63,7 +63,8 @@ bowtie2 --very-sensitive -X 2000 --no-mixed --no-discordant \
   samtools sort -@ 8 -m 2G -o aligned.bam -
 samtools index aligned.bam
 
-# Alignment statistics (the workflow runs flagstat only)
+# Counts of the reads kept by the MAPQ >= 30 / proper-pair filter. Every read in this BAM
+# is mapped, so flagstat shows 100% mapped; the alignment rate is in sample.bowtie2.log.
 samtools flagstat aligned.bam > flagstat.txt
 ```
 
@@ -72,18 +73,19 @@ samtools flagstat aligned.bam > flagstat.txt
 
 ## Expected Output
 - `aligned/<sample>.bam` + `.bam.bai` -- coordinate-sorted, indexed BAM
-- `aligned/<sample>.flagstat.txt` -- alignment summary
+- `aligned/<sample>.flagstat.txt` -- counts of the reads kept after the MAPQ >= 30 and
+  proper-pair filter (not an alignment rate: every read in the BAM is mapped)
 - `aligned/<sample>.bowtie2.log` -- Bowtie2 alignment rate summary (parsed by MultiQC)
 
 ## QC Checkpoints
 
 | Check | Threshold | Action if Failed |
 |-------|-----------|------------------|
-| Overall alignment rate | >80% | Check genome build, contamination |
-| Concordant pair rate | >90% | Check library prep |
-| MAPQ>=30 fraction | >60% of mapped | Expected lower than ChIP due to open chromatin |
+| Overall alignment rate (`bowtie2.log`) | >95% (>80% acceptable; ENCODE) | Check genome build, contamination |
+| Concordant pair rate (`bowtie2.log`) | >90% | Check library prep |
+| MAPQ>=30 fraction | >60% of mapped | Expected lower than ChIP due to open chromatin. Not reported directly: divide the `flagstat.txt` total by twice the concordant pair count in `bowtie2.log` |
 | Mitochondrial reads | <20% | Measured and removed in Stage 3 |
-| Total mapped reads | >=25M after mito removal | May need deeper sequencing |
+| Non-duplicate, non-mito aligned reads | >=50M reads (25M fragments; ENCODE, paired-end) | Measured after Stage 3 in `filtered/<sample>.final.flagstat.txt`; may need deeper sequencing |
 
 ## Notes
 - The `-f 2` flag retains only properly paired reads; combined with `-q 30` this is the

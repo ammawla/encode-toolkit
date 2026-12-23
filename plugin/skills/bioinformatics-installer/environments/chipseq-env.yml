@@ -18,6 +18,7 @@ dependencies:
   - macs2==2.2.9.1
   # Replicate consistency
   - idr==2.0.4.2
+  - numpy==1.23.5  # IDR 2.0.4.2 uses numpy.int, removed in numpy 1.24; the image holds the same version
   # Quality metrics
   - phantompeakqualtools==1.2.2
   # Signal processing

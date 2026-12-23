@@ -6,14 +6,14 @@
   },
   "metadata": {
     "description": "ENCODE Project genomics research infrastructure for Cursor",
-    "version": "0.3.4",
+    "version": "0.4.0",
     "homepage": "https://github.com/ammawla/encode-toolkit"
   },
   "plugins": [
     {
       "name": "encode-toolkit",
       "source": ".",
-      "description": "20 ENCODE API tools + 47 expert skills for genomics research. Search experiments, download files with MD5 verification, run pipelines, and cross-reference 14 databases.",
+      "description": "20 ENCODE API tools + 47 expert skills for genomics research. Search experiments, download files with MD5 verification, run pipelines, and cross-reference 13 other databases. Independent project, not affiliated with the ENCODE Consortium.",
       "category": "science",
       "tags": [
         "genomics",

@@ -1,6 +1,6 @@
 # Finding ENCODE Data for Your Research
 
-> This vignette demonstrates how scientists use the ENCODE MCP plugin through Claude
+> This vignette demonstrates how scientists use the ENCODE Toolkit plugin through Claude
 > to discover and search genomic data. All output shown is from real ENCODE API queries.
 
 ## Scenario
@@ -23,27 +23,32 @@ what ENCODE data is available before designing experiments.
     { "term": "DNase-seq", "count": 31 },
     { "term": "TF ChIP-seq", "count": 25 },
     { "term": "snATAC-seq", "count": 17 },
-    { "term": "ATAC-seq", "count": 10 },
     { "term": "total RNA-seq", "count": 11 },
+    { "term": "ATAC-seq", "count": 10 },
     { "term": "WGBS", "count": 5 },
     { "term": "intact Hi-C", "count": 5 }
   ],
   "target.label": [
+    { "term": "CTCF", "count": 16 },
     { "term": "H3K4me3", "count": 16 },
     { "term": "H3K27ac", "count": 15 },
     { "term": "H3K27me3", "count": 14 },
+    { "term": "H3K9me3", "count": 14 },
     { "term": "H3K4me1", "count": 13 },
-    { "term": "H3K36me3", "count": 12 },
-    { "term": "CTCF", "count": 16 }
+    { "term": "H3K36me3", "count": 12 }
   ],
   "biosample_ontology.term_name": [
     { "term": "pancreas", "count": 108 },
     { "term": "body of pancreas", "count": 72 },
     { "term": "Panc1", "count": 47 },
+    { "term": "endocrine pancreas", "count": 22 },
     { "term": "islet of Langerhans", "count": 3 }
   ]
 }
 ```
+
+Terms are listed most frequent first; some are left out here. The counts include archived
+and revoked experiments.
 
 **What this tells you:** Pancreas has strong histone modification coverage (73 ChIP-seq
 experiments) across all six core marks plus CTCF. Chromatin accessibility is well
@@ -87,9 +92,10 @@ islet-specific work may need supplementary external data.
       "replication_type": "unreplicated",
       "audit_warning_count": 8,
       "dbxrefs": ["GEO:GSE187520"]
-    }
+    },
+    "..."
   ],
-  "total": 2,
+  "total": 12,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -97,10 +103,14 @@ islet-specific work may need supplementary external data.
 }
 ```
 
-**What this tells you:** Two H3K27me3 experiments from the Bernstein lab cover different
-donor ages (16 and 61 years). Both are unreplicated -- common for primary tissue where
-donor material is limited. GEO cross-references let you find these in NCBI GEO for raw
-data or supplementary metadata.
+The first two of the 12 records are shown.
+
+**What this tells you:** Twelve H3K27me3 experiments match: eleven on pancreas tissue
+(pancreas, body of pancreas and endocrine pancreas, donors aged 16 to 61, mostly from the
+Bernstein lab, some from the Ren and Costello labs) and one on the Panc1 cancer cell line.
+The tissue experiments are all unreplicated -- common for primary tissue where donor
+material is limited. GEO cross-references let you find these in NCBI GEO for raw data or
+supplementary metadata.
 
 ## Step 3: Refine with Metadata
 
@@ -116,24 +126,34 @@ data or supplementary metadata.
   "values": [
     "Histone ChIP-seq", "TF ChIP-seq", "ATAC-seq", "DNase-seq",
     "total RNA-seq", "polyA plus RNA-seq", "WGBS", "intact Hi-C",
-    "CUT&RUN", "CUT&Tag", "STARR-seq", "MPRA", "CRISPR screen", "eCLIP",
+    "in situ Hi-C", "STARR-seq", "MPRA", "CRISPR screen", "eCLIP",
     "..."
   ],
-  "count": 79
+  "count": 80
 }
 ```
 
+Thirteen of the 80 titles are shown, picked from the list.
+
 **What this tells you:** The metadata tool returns canonical assay names that the search
-tools expect, preventing typos. This is especially useful for newer methods like CUT&RUN
-or STARR-seq where naming varies across the literature.
+tools expect, preventing typos. This is especially useful where naming varies across the
+literature: ENCODE's Hi-C data is mostly `"intact Hi-C"` (366 experiments) and
+`"in situ Hi-C"` (129), and only 6 experiments carry the bare title `"Hi-C"`. CRISPR
+screens, MPRA and STARR-seq are ENCODE FunctionalCharacterizationExperiment objects rather
+than Experiments (12 titles, with their controls); `encode_search_experiments` and
+`encode_get_facets` look them up under that type.
 
 **You follow up:**
 > "Find CUT&RUN experiments on pancreas."
 
-**Claude calls:** `encode_search_experiments(assay_title="CUT&RUN", organ="pancreas")`
+ENCODE has no released CUT&RUN or CUT&Tag experiments, so neither title is in the list
+and Claude does not search for one. Two routes remain:
 
-Claude reports whether CUT&RUN data exists for pancreas. If none are found, you can
-pivot to CUT&Tag or a related tissue.
+- **An ENCODE reference for the same mark.** For a histone target, search Histone
+  ChIP-seq instead: `encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", target="H3K27me3")`
+  (Step 2).
+- **Your own CUT&RUN data.** The `pipeline-cutandrun` skill processes your FASTQs
+  (Bowtie2 alignment, SEACR peaks, spike-in calibration).
 
 ## Step 4: Quality-Aware Selection
 
@@ -152,7 +172,7 @@ and INTERNAL_ACTION. Always check before downloading.
   "status": "released",
   "replication_type": "unreplicated",
   "bio_replicate_count": 1,
-  "tech_replicate_count": 1,
+  "tech_replicate_count": 2,
   "audit_error_count": 0,
   "audit_not_compliant_count": 0,
   "audit_warning_count": 8,
@@ -179,10 +199,14 @@ Key considerations:
   donor) as a cross-donor replicate.
 - **Bernstein lab.** A leading chromatin lab in the Consortium, adding confidence
   in wet-lab quality.
-- **Broad mark.** H3K27me3 should use broadPeak format, not narrowPeak. The same
-  applies to H3K9me3 and H3K36me3.
-- **File selection.** Filter for preferred default files or IDR thresholded peaks
-  to get the highest-confidence calls.
+- **Broad mark.** H3K27me3 (like H3K9me3 and H3K36me3) forms broad domains, but
+  ENCODE's histone pipeline writes its peaks in narrowPeak format for every mark
+  (ENCFF635JIA is "bed narrowPeak"). Merge nearby peaks, or call broad domains from the
+  alignments yourself, when you need domains.
+- **File selection.** Filter for preferred default files. Histone ChIP-seq has no
+  IDR thresholded peaks (those are for TF ChIP-seq and ATAC-seq only): its peak
+  files are "replicated peaks" or "pseudoreplicated peaks"; this single-replicate
+  experiment has pseudoreplicated peaks (ENCFF635JIA).
 
 ## Skills Demonstrated
 

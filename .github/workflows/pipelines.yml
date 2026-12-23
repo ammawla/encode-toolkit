@@ -2,8 +2,11 @@ name: Pipelines
 
 # Checks for the Nextflow pipeline skills. None of these need reference genomes:
 #   validate  lint + `nextflow run -preview` + profile resolution for every pipeline
-#   images    build each pipeline's Dockerfile and confirm the tools its workflow calls exist
-#   environments  dry-run solve of every conda environment file
+#   images    build each pipeline's Dockerfile, confirm the tools its workflow calls exist, and
+#             run the workflow end to end on a small synthetic genome inside that image
+#   environments  dry-run solve of every conda environment file, and a real install of
+#             dnaseseq-env (its pip: packages, which a dry run skips) and hic-env (to import
+#             its Python Hi-C packages)
 #   scripts   shellcheck the installer scripts and keep skills/ and plugin/skills/ identical
 
 on:
@@ -15,8 +18,9 @@ on:
       - "skills/bioinformatics-installer/environments/**"
       - "plugin/skills/**"
       - ".github/workflows/pipelines.yml"
-      - ".github/scripts/preview-pipelines.sh"
+      - ".github/scripts/*.sh"
       - ".github/scripts/gen-pipeline-configs.py"
+      - ".github/scripts/make-synthetic-data.py"
   pull_request:
     branches: [main]
     paths:
@@ -25,8 +29,9 @@ on:
       - "skills/bioinformatics-installer/environments/**"
       - "plugin/skills/**"
       - ".github/workflows/pipelines.yml"
-      - ".github/scripts/preview-pipelines.sh"
+      - ".github/scripts/*.sh"
       - ".github/scripts/gen-pipeline-configs.py"
+      - ".github/scripts/make-synthetic-data.py"
 
 permissions:
   contents: read
@@ -55,8 +60,9 @@ jobs:
         run: bash .github/scripts/preview-pipelines.sh
 
   images:
-    name: Build ${{ matrix.pipeline }} image
+    name: Build and run ${{ matrix.pipeline }}
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -64,23 +70,23 @@ jobs:
           - pipeline: atacseq
             tools: fastqc trim_galore bowtie2 samtools picard bedtools macs2 idr alignmentSieve bamCoverage multiqc
             smoke: >-
-              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'samtools 1.19' samtools --version && shows 'version 2.5.4' bowtie2 --version && shows 'macs2 2' macs2 --version && shows 'IDR 2.0' idr --version && shows 'Version:[0-9]' picard MarkDuplicates --version && shows '33' bash -c 'echo "scale=2; 1/3" | bc'
+              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'samtools 1.19' samtools --version && shows 'version 2.5.4' bowtie2 --version && shows 'macs2 2' macs2 --version && shows 'IDR 2.0' idr --version && shows 'Version:[0-9]' picard MarkDuplicates --version && shows '33' bash -c 'echo "scale=2; 1/3" | bc' && macs2_calls_peaks
           - pipeline: chipseq
             tools: fastqc trim_galore bwa samtools picard bedtools macs2 idr bedGraphToBigWig multiqc
             smoke: >-
-              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'Version: 0.7.18' bwa && shows 'samtools 1.19' samtools --version && shows 'macs2 2' macs2 --version && shows 'IDR 2.0' idr --version && shows 'Version:[0-9]' picard MarkDuplicates --version
+              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'Version: 0.7.18' bwa && shows 'samtools 1.19' samtools --version && shows 'macs2 2' macs2 --version && shows 'IDR 2.0' idr --version && shows 'Version:[0-9]' picard MarkDuplicates --version && macs2_calls_peaks
           - pipeline: cutandrun
             tools: fastqc trim_galore bowtie2 samtools picard bedtools SEACR_1.3.sh macs2 bamCoverage multiqc
             smoke: >-
-              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'Version:[0-9]' picard MarkDuplicates --version && test -e "$(dirname "$(command -v SEACR_1.3.sh)")/SEACR_1.3.R" && shows 'R scripting' Rscript --version && shows 'bamCoverage' bamCoverage --version && shows 'version 2.5.4' bowtie2 --version
+              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'Version:[0-9]' picard MarkDuplicates --version && test -e "$(dirname "$(command -v SEACR_1.3.sh)")/SEACR_1.3.R" && shows 'R scripting' Rscript --version && shows 'bamCoverage 3.5.5' bamCoverage --version && shows 'version 2.5.4' bowtie2 --version && macs2_calls_peaks
           - pipeline: dnaseseq
-            tools: fastqc trim_galore bwa samtools picard bedtools bc hotspot2.sh extractCenterSites.sh hotspot2_part1 modwt unstarch sort-bed bedGraphToBigWig rgt-hint multiqc
+            tools: fastqc trim_galore bwa samtools picard bedtools bc hotspot2.sh extractCenterSites.sh hotspot2_part1 modwt starch unstarch sort-bed bedGraphToBigWig rgt-hint multiqc
             smoke: >-
-              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'Version:[0-9]' picard MarkDuplicates --version && shows 'Usage' hotspot2.sh -h && shows 'Usage' extractCenterSites.sh -h && shows '[0-9]' rgt-hint --version && shows '33' bash -c 'echo "scale=2; 1/3" | bc'
+              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows 'Version:[0-9]' picard MarkDuplicates --version && shows 'Usage' hotspot2.sh -h && shows 'Usage' extractCenterSites.sh -h && shows 'RGT) - v1.0.2' rgt-hint --version && shows 'Convert a bedGraph file to bigWig' bedGraphToBigWig && shows '33' bash -c 'echo "scale=2; 1/3" | bc'
           - pipeline: hic
             tools: fastqc trim_galore bwa samtools pairtools cooler java multiqc
             smoke: >-
-              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows '1.1.2' pairtools --version && shows 'cooler' cooler --version && shows 'Juicer' java -jar /opt/juicer_tools.jar -h
+              shows 'FastQC v0.12.1' fastqc --version && shows 'version 0.6.10' trim_galore --version && shows '1.1.2' pairtools --version && cooler_builds_mcool && shows 'Juicer' java -jar /opt/juicer_tools.jar -h
           - pipeline: rnaseq
             tools: fastqc trim_galore STAR rsem-calculate-expression kallisto samtools bedGraphToBigWig infer_experiment.py multiqc
             smoke: >-
@@ -122,7 +128,12 @@ jobs:
           # RSeQC 5.0.3 release reports itself as 5.0.2, so those two patterns stop at the minor version.
           # shows PATTERN CMD...: run CMD, ignore its exit status (many tools exit non-zero for
           # --version or usage), and require PATTERN in its output. Output is captured first so
-          # grep never closes a pipe early.
+          # grep never closes a pipe early. PATTERN must be text that only a working tool prints:
+          # a traceback from a broken install contains the program's path and line numbers.
+          # runs CMD...: run CMD and require exit status 0.
+          # A version string does not prove that a tool works: `macs2 --version` and
+          # `cooler --version` return before loading the code that fails under an incompatible
+          # numpy. The last two helpers run the commands the workflows use on tiny inputs.
           HELPER: |
             shows() {
               local pattern=$1; shift
@@ -130,11 +141,56 @@ jobs:
               if grep -q -- "$pattern" <<<"$out"; then echo "ok      $*"
               else echo "FAILED  $*  (expected: $pattern)"; head -5 <<<"$out"; return 1; fi
             }
+            runs() {
+              local out
+              if out=$("$@" 2>&1); then echo "ok      $*"
+              else echo "FAILED  $*"; tail -5 <<<"$out"; return 1; fi
+            }
+            macs2_calls_peaks() {
+              awk 'BEGIN{OFS="\t"; for(i=0;i<200;i++){s=1000+i%20; print "chr1",s,s+50,"r"i,0,"+"}}' > /tmp/t.bed
+              runs macs2 callpeak -t /tmp/t.bed -f BED -g 10000 --nomodel --extsize 100 -n t --outdir /tmp/macs2 &&
+                runs test -s /tmp/macs2/t_peaks.narrowPeak
+            }
+            cooler_builds_mcool() {
+              printf 'chr1\t100000\n' > /tmp/chrom.sizes
+              awk 'BEGIN{OFS="\t"; for(i=1;i<=500;i++) print "r"i,"chr1",(i*197)%100000+1,"chr1",(i*7919)%100000+1,"+","-"}' > /tmp/t.pairs
+              runs cooler cload pairs --chrom1 2 --pos1 3 --chrom2 4 --pos2 5 /tmp/chrom.sizes:1000 /tmp/t.pairs /tmp/t.cool &&
+                runs cooler zoomify --balance --resolutions 1000,2000 /tmp/t.cool -o /tmp/t.mcool
+            }
           # every image ships the Java that its conda environment pins
           COMMON: shows 'version .17[.]' java -version &&
         run: docker run --rm "encode-toolkit/pipeline-${PIPELINE}:ci" bash -eu -c "$HELPER
           $COMMON
           $SMOKE"
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install Nextflow with the bundled installer
+        run: |
+          bash skills/bioinformatics-installer/scripts/install-nextflow.sh --docker
+          nextflow -version
+
+      # Synthetic reads through the real tools: every output the skill documents must be written
+      - name: Run the pipeline end to end on synthetic data
+        env:
+          PIPELINE: ${{ matrix.pipeline }}
+          E2E_WORK: ${{ runner.temp }}/e2e
+        run: |
+          mkdir -p "$E2E_WORK"
+          bash .github/scripts/e2e-pipelines.sh "$PIPELINE" "encode-toolkit/pipeline-${PIPELINE}:ci"
+
+      - name: Keep the Nextflow log when the run fails
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-${{ matrix.pipeline }}-nextflow-log
+          path: ${{ runner.temp }}/e2e/.nextflow.log
+          include-hidden-files: true
+          if-no-files-found: ignore
 
   environments:
     name: Solve conda environments
@@ -160,6 +216,28 @@ jobs:
             fi
           done
           exit $failed
+
+      # micromamba skips the pip: section in a dry run, so dnaseseq-env is created for real, F-Seq2
+      # is installed with the second command the environment file documents, and each pip package
+      # is started once (F-Seq2 also runs callpeak on a small synthetic BED, since `-h` returns before
+      # the code that needs SciPy); hic-env is also created, to check that cooltools, hic-straw and
+      # pygenometracks import alongside cooler 0.9.3 and numpy<2.
+      - name: Install and import-check the dnaseseq and hic environments
+        run: |
+          envs=skills/bioinformatics-installer/environments
+          micromamba create --yes --name encode-dnaseseq --file "$envs/dnaseseq-env.yml"
+          micromamba run --name encode-dnaseseq pip install --no-build-isolation \
+            "fseq2 @ https://github.com/Boyle-Lab/F-Seq2/archive/8788e7e4b53c99474b0afe213cb9740bd5280010.tar.gz"
+          micromamba run --name encode-dnaseseq rgt-hint --version
+          micromamba run --name encode-dnaseseq fseq2 -h > /dev/null
+          # Reads over a uniform background plus ten clusters on both strands. callpeak reconstructs
+          # the signal and computes p- and q-values; it can call few or no peaks on input this small,
+          # so only its exit status is checked.
+          awk 'BEGIN{OFS="\t"; srand(1); for(i=0;i<20000;i++){s=int(rand()*2000000); print "chr1",s,s+36,"b"i,0,(rand()<0.5?"+":"-")} for(k=1;k<=10;k++) for(i=0;i<600;i++){s=int(k*180000-100+rand()*200); print "chr1",s,s+36,"p"k"_"i,0,(rand()<0.5?"+":"-")}}' > fseq2-reads.bed
+          mkdir fseq2-out
+          micromamba run --name encode-dnaseseq fseq2 callpeak fseq2-reads.bed -o fseq2-out -name ci -cpus 1
+          micromamba create --yes --name encode-hic --file "$envs/hic-env.yml"
+          micromamba run --name encode-hic python -c 'import cooltools, hicstraw, pygenometracks'
 
   scripts:
     name: Installer scripts and skill copies

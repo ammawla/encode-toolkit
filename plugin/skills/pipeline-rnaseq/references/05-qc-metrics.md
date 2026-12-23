@@ -1,7 +1,7 @@
 # Stage 5: QC Metrics
 
 ## Tools
-- **RSeQC 5.0.3**: RNA-seq quality control suite (Wang et al. 2012, ~3,500 citations)
+- **RSeQC 5.0.3**: RNA-seq quality control suite (Wang et al. 2012, ~2,800 citations)
 - **MultiQC 1.21**: Aggregated QC report generation
 
 The workflow runs four RSeQC modules — `infer_experiment.py`, `read_distribution.py`,
@@ -30,7 +30,9 @@ correct value.
 | "1+-,1-+,2++,2--" > 90% | Reverse stranded (dUTP) | `reverse` |
 | ~50/50 split | Unstranded | `none` |
 
-**ENCODE standard**: Expect >90% reverse-stranded reads for dUTP libraries.
+**Expected**: >90% reverse-stranded reads for dUTP libraries. This is a common rule of
+thumb, not an ENCODE threshold: ENCODE's long RNA-seq standards accept stranded and
+unstranded libraries and set no strandedness cutoff.
 
 ### read_distribution.py (Mapping Distribution)
 
@@ -67,9 +69,10 @@ strong 3' bias indicates degradation.
 
 | Pattern | Interpretation |
 |---------|---------------|
-| Uniform (5'/3' ratio 0.7-1.3) | Good RNA quality |
-| 3' bias (5'/3' ratio <0.5) | RNA degradation |
-| 5' bias (5'/3' ratio >2.0) | Possible oligo-dT priming bias |
+| Uniform (5'/3' ratio 0.7-1.3) | Good RNA quality; the pass band used throughout this skill |
+| Mild bias (5'/3' ratio 0.5-0.7 or 1.3-2.0) | Borderline; read it together with the exonic rate and the 5' UTR fraction |
+| 3' bias (5'/3' ratio <0.5) | RNA degradation, often with poly-A (oligo-dT) selection |
+| 5' bias (5'/3' ratio >2.0) | Unusual for this protocol; check the library prep |
 
 ### inner_distance.py (Insert Size Distribution)
 
@@ -90,9 +93,8 @@ The `star/<sample>.Log.final.out` from STAR provides critical metrics:
 | Metric | Threshold | Notes |
 |--------|-----------|-------|
 | Uniquely mapped reads % | >=70% | Primary quality indicator |
-| Multi-mapped reads % | <10% | High suggests repetitive contamination |
-| Unmapped: too short % | <10% | High suggests over-trimming |
-| % of reads mapped to multiple loci | <10% | Expected for gene families |
+| % of reads mapped to multiple loci | <10% | Some is expected for gene families; more suggests repetitive contamination (rRNA) |
+| % of reads unmapped: too short | <10% | High suggests over-trimming |
 | % of chimeric reads | <1% | Zero unless STAR is run with chimeric detection |
 | Number of splices: Total | Millions expected | Low count suggests annotation mismatch |
 
@@ -107,10 +109,18 @@ reporting.
 ```bash
 # Count mapped reads overlapping rRNA loci. -L takes a BED file of regions; without it
 # samtools would read the file name as a region string and fail.
-samtools view -c -F 4 -L rRNA_intervals.bed star/sample.Aligned.sortedByCoord.out.bam
+# -F 0x904 drops unmapped, secondary and supplementary records, so each multi-mapper
+# counts once; -f 0x40 keeps read 1 only, so a pair counts once (paired-end runs).
+samtools view -c -F 0x904 -f 0x40 -L rRNA_intervals.bed star/sample.Aligned.sortedByCoord.out.bam
+# Single-end runs: drop -f 0x40
+samtools view -c -F 0x904 -L rRNA_intervals.bed star/sample.Aligned.sortedByCoord.out.bam
 ```
 
-Divide by the total mapped count from `Log.final.out` to get the rate.
+Divide by "Uniquely mapped reads number" + "Number of reads mapped to multiple loci" from
+`star/sample.Log.final.out`; STAR counts a read pair once in both, matching the numerator.
+`-f 0x40` misses the rare pair where only mate 2 overlaps an rRNA locus. If that matters,
+count unique read names instead:
+`samtools view -F 0x904 -L rRNA_intervals.bed <bam> | cut -f1 | sort -u | wc -l`.
 
 | rRNA Rate | Interpretation |
 |-----------|---------------|
@@ -128,9 +138,10 @@ RPKM_saturation.py -r hg38_RefSeq.bed \
   -i star/sample.Aligned.sortedByCoord.out.bam -o sample_saturation
 ```
 
-Subsamples reads at increasing fractions (5%, 10%, ..., 100%) and measures gene
-detection. A plateau indicates sufficient sequencing depth. If the curve is still
-rising at 100%, more sequencing is recommended.
+Subsamples reads at increasing fractions (5%, 10%, ..., 100%) and recomputes each gene's
+RPKM, reporting how far each estimate is from the full-depth value. Estimates that settle
+well before 100% indicate sufficient sequencing depth; if low-expression genes are still
+moving at 100%, more sequencing is recommended.
 
 ### Detected Genes
 
@@ -150,7 +161,7 @@ quantity; run Picard separately if you need the alignment-based rate.
 ## MultiQC Aggregation
 
 ```bash
-multiqc . -o . -f
+multiqc --title "ENCODE Toolkit RNA-seq pipeline" --filename multiqc_report -o . -f .
 ```
 
 The workflow feeds MultiQC exactly these inputs: FastQC reports for the raw reads, the
@@ -159,7 +170,7 @@ Trim Galore trimming reports, the FastQC reports for the trimmed reads, the STAR
 `read_distribution` outputs. `geneBody_coverage`, `inner_distance` and the Kallisto
 output are published but are not part of the report — read those files directly. The
 report is written to `qc/multiqc/multiqc_report.html` with the parsed values in
-`qc/multiqc/multiqc_data/`.
+`qc/multiqc/multiqc_report_data/`.
 
 ## Expected Output
 - `qc/rseqc/<sample>.infer_experiment.txt` -- strandedness inference

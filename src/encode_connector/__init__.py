@@ -1,4 +1,4 @@
-"""ENCODE Project connector - MCP server and Python client."""
+"""ENCODE Toolkit: an independent MCP server and Python client for the ENCODE portal."""
 
 from importlib.metadata import PackageNotFoundError, version
 

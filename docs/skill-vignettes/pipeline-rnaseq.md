@@ -1,15 +1,15 @@
 # Pipeline RNA-seq -- STAR Alignment to Gene Quantification
 
-> **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_batch_download`, `encode_search_files`
+> **Category:** Pipeline Execution | **Tools Used:** `encode_search_experiments`, `encode_batch_download`
 
 ## What This Skill Does
 
-Executes the ENCODE RNA-seq pipeline from raw FASTQ files through STAR 2-pass alignment, RSEM gene/transcript quantification, optional Kallisto pseudoalignment, and strand-specific signal track generation. Deployed via Nextflow DSL2 with Docker, SLURM, GCP, and AWS profiles.
+Runs the ENCODE Toolkit RNA-seq pipeline, an independent Nextflow workflow that follows ENCODE standards, from raw FASTQ files through STAR 2-pass alignment, RSEM gene/transcript quantification, optional Kallisto pseudoalignment, and strand-specific signal track generation. Deployed via Nextflow DSL2 with Docker, SLURM, GCP, and AWS profiles.
 
 ## When to Use This
 
 - You have RNA-seq FASTQ files and need gene expression quantification following ENCODE standards.
-- You need strand-specific signal tracks (bigWig) for genome browser visualization.
+- You need strand-specific signal tracks (bigWig, already RPM-scaled by STAR) for genome browser visualization.
 - You want transcript-level quantification with RSEM or fast pseudocounts with Kallisto.
 
 ## Example Session
@@ -42,7 +42,7 @@ nextflow run skills/pipeline-rnaseq/scripts/main.nf \
 | "1+-,1-+,2++,2--" (antisense) | 96.1% | Reads matching antisense strand |
 | Undetermined | 0.7% | Ambiguous |
 
-Antisense fraction above 90% confirms **reverse stranded** (dUTP protocol), the ENCODE standard, so the run above used the right setting. If this fraction were near 50/50, the library would be unstranded (e.g., SMART-Seq2) and the run has to be repeated with `--strandedness none`; a sense fraction above 90% calls for `--strandedness forward`.
+Antisense fraction above 90% confirms **reverse stranded** (dUTP protocol), the protocol most ENCODE libraries use, so the run above used the right setting. If this fraction were near 50/50, the library would be unstranded (e.g., SMART-Seq2) and the run has to be repeated with `--strandedness none`; a sense fraction above 90% calls for `--strandedness forward`.
 
 ### Step 2: Select GENCODE Annotation
 
@@ -56,17 +56,18 @@ After the pipeline completes, inspect `results/star/<sample>.Log.final.out` for 
 
 | Metric | Sample 1 | Sample 2 | Threshold |
 |---|---|---|---|
-| Total reads | 42.1M | 38.7M | >=30M PE |
+| Input read pairs | 42.1M | 38.7M | -- |
 | Uniquely mapped | 85.3% | 83.9% | >=70% |
-| Multi-mapped | 6.8% | 7.2% | <10% |
-| Unmapped (too short) | 5.1% | 5.8% | -- |
-| Splice junctions (novel) | 48,219 | 45,103 | -- |
+| Mapped to multiple loci | 6.8% | 7.2% | <10% |
+| Aligned read pairs (unique + multi) | 38.8M | 35.3M | >=30M per replicate (ENCODE standard) |
+| Unmapped: too short | 5.1% | 5.8% | <10% |
+| Number of splices: Total | 21.4M | 19.6M | Millions expected |
 
-Both samples exceed the 70% uniquely mapped threshold. The ENCODE standard also requires mapping rate above 80% (unique + multi-mapped combined): Sample 1 at 92.1% and Sample 2 at 91.1% both pass. Multi-mapped rates under 10% confirm clean libraries without excessive repetitive element contamination.
+Both samples exceed the 70% uniquely mapped threshold. The ENCODE standard counts aligned reads, not sequenced reads: "Uniquely mapped reads number" plus "Number of reads mapped to multiple loci" (a read pair counts once) must reach 30 million per replicate, and both samples do (older ENCODE projects aimed for 20 million). Multi-mapped rates under 10% confirm clean libraries without excessive repetitive element contamination.
 
 ### Step 4: Check Expression-Level QC
 
-From the RSeQC output (`qc/rseqc/`) and the RSEM results (`rsem/`). The workflow does not compute the rRNA rate or the duplication rate; measure those separately (for example with an rRNA interval list and `samtools view -c -L`, and Picard MarkDuplicates):
+From the RSeQC output (`qc/rseqc/`) and the RSEM results (`rsem/`). The workflow does not compute the rRNA rate, the detected-gene count or the duplication rate; measure those separately. For rRNA, count read 1 of each pair over an rRNA interval list with `samtools view -c -F 0x904 -f 0x40 -L rRNA_intervals.bed` on `star/<sample>.Aligned.sortedByCoord.out.bam` and divide by the aligned read pairs above; count genes with TPM > 1 in column 6 of `rsem/<sample>.genes.results`; Picard MarkDuplicates is not in the workflow's image, so run it separately:
 
 | Metric | Sample 1 | Sample 2 | Threshold |
 |---|---|---|---|
@@ -74,9 +75,9 @@ From the RSeQC output (`qc/rseqc/`) and the RSEM results (`rsem/`). The workflow
 | Exonic rate | 71.2% | 69.8% | >60% |
 | Detected genes (TPM>1) | 14,821 | 14,503 | >12,000 |
 | Duplication rate | 31.4% | 28.7% | <60% |
-| Gene body coverage (5'/3' bias) | 1.18 | 1.22 | <1.5 |
+| Gene body coverage (5'/3' ratio) | 1.18 | 1.22 | 0.7-1.3 |
 
-All metrics pass. Low rRNA confirms successful depletion. Gene body coverage near 1.0 indicates intact RNA. Now validate against ENCODE pancreas RNA-seq:
+All metrics pass. Low rRNA confirms successful depletion (above 10% wastes depth, above 30% means depletion failed). A 5'/3' ratio inside 0.7-1.3 indicates intact RNA. Now validate against ENCODE pancreas RNA-seq. `encode_batch_download` only previews unless `dry_run=False`:
 
 ```
 encode_search_experiments(
@@ -90,17 +91,18 @@ encode_batch_download(
     output_type="gene quantifications",
     assay_title="total RNA-seq",
     organ="pancreas",
-    assembly="GRCh38"
+    assembly="GRCh38",
+    dry_run=False
 )
 ```
 
-Compare your TPM distributions against the ENCODE reference. Concordance of housekeeping genes (ACTB, GAPDH, RPL13A) provides a sanity check that the pipeline ran correctly.
+Compare your TPM distributions against the ENCODE reference; TPM suits this kind of descriptive comparison, but a test for differential expression uses RSEM `expected_count` with DESeq2 or edgeR. Concordance of housekeeping genes (ACTB, GAPDH, RPL13A) provides a sanity check that the pipeline ran correctly.
 
 ## Key Principles
 
-- **STAR 2-pass mode is non-negotiable for novel junction discovery.** The workflow runs `--twopassMode Basic`: for each sample, pass 1 finds splice junctions and pass 2 re-aligns with them. This recovers tissue-specific splicing events missed by annotation alone (Dobin et al. 2013).
-- **STAR requires 32GB RAM for human.** The genome index loads entirely into shared memory. Machines below this threshold will fail silently or crash at the alignment step.
-- **Use TPM, not FPKM, for cross-sample comparison.** FPKM depends on total library composition and is not comparable between samples. TPM normalizes to a fixed sum per sample (Li & Dewey 2011).
+- **STAR 2-pass mode is always on, to map more reads across novel junctions.** The workflow runs `--twopassMode Basic`: for each sample, pass 1 finds splice junctions, including unannotated ones, and pass 2 re-aligns with them inserted into the index, so more reads map across tissue-specific junctions that the annotation lacks.
+- **STAR needs 36 GB of RAM for human.** `nextflow.config` requests 36 GB for the alignment step, and the local executor refuses the task on a machine with less, so a 32 GB host is not enough. Rebuild the STAR index with a larger `--genomeSAsparseD` or move to a bigger machine.
+- **Use TPM, not FPKM, for descriptive cross-sample comparison, and neither for differential expression.** FPKM depends on total library composition and is not comparable between samples; TPM normalizes to a fixed sum per sample (Li & Dewey 2011). Differential expression uses RSEM `expected_count` with DESeq2 size factors or edgeR TMM normalization.
 - **Do not pre-filter multi-mapped reads before RSEM.** RSEM uses expectation-maximization to probabilistically assign multi-mappers. Removing them first discards signal from gene families and repetitive elements.
 - **Wrong strandedness produces near-zero counts.** This is the most common user error. If gene counts are uniformly low, verify strandedness with `infer_experiment.py` before re-running.
 

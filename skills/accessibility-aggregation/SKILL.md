@@ -38,7 +38,7 @@ Both measure open chromatin but with different biases:
 ### Literature Support
 - **Corces et al. 2017** (Nature Methods, 733 citations): Established that ATAC-seq and DNase-seq identify largely overlapping accessible regions, with ATAC capturing ~75% of DNase sites. Both are valid for union maps.
 - **ENCODE Blacklist** (Amemiya et al. 2019, Scientific Reports, 1,372 citations): Comprehensive set of problematic genomic regions to filter. Essential for all functional genomics analyses. [DOI](https://doi.org/10.1038/s41598-019-45839-z)
-- **F-Seq2** (Zhao & Boyle 2020, NAR Genomics): Improved peak caller for DNase-seq and ATAC-seq with proper test statistics for IDR compatibility.
+- **F-Seq2** (Zhao & Boyle 2021, NAR Genomics): Improved peak caller for DNase-seq and ATAC-seq with proper test statistics for IDR compatibility.
 - **ENCODE Phase 3** (Gorkin et al. 2020, Nature, 301 citations): Integrated accessibility data with histone marks across tissues for chromatin state annotation.
 
 **Recommendation**: If combining ATAC-seq and DNase-seq peaks, treat them as equivalent signal sources for accessibility. The union is appropriate because both detect the same biological signal (open chromatin) through different enzymatic mechanisms.
@@ -91,9 +91,11 @@ encode_get_experiment(accession="ENCSR...")
 
 ### DNase-seq Quality Checks
 - Audit status: no ERROR flags
-- Has Hotspot2 peaks or IDR thresholded peaks
+- Has a preferred_default Hotspot2 "peaks" file (bed narrowPeak); ENCODE DNase-seq has no IDR outputs
 - Adequate sequencing depth (20M+ mapped reads)
 - Signal-to-noise ratio
+
+The MCP tools do not return TSS enrichment, mitochondrial read fraction, fragment-size distribution or read depth. Read them from the quality metrics on the experiment's page at encodeproject.org; the audit counts from `encode_get_experiment` flag experiments whose metrics fall below ENCODE's thresholds.
 
 Track all included experiments:
 ```
@@ -110,19 +112,28 @@ encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
     output_type="IDR thresholded peaks",
-    assembly="GRCh38"
+    assembly="GRCh38",
+    status="released"
 )
 
-# DNase-seq — may use different output types
+# DNase-seq — Hotspot2 "peaks"; preferred_default=True keeps the narrowPeak
+# file and drops the "bed bed3+" peaks files, which lack columns 7 and 9
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
     output_type="peaks",
-    assembly="GRCh38"
+    assembly="GRCh38",
+    status="released",
+    preferred_default=True
 )
 ```
 
-Prefer `preferred_default=True` files.
+Each call returns `{"files": [...], "total": N, "has_more": ..., "next_offset": ...}`; take the accessions from `files`.
+
+- **Both assays**: `encode_list_files` returns files of every status unless `status` is set, including revoked ones. ENCSR607BTF has a released and a revoked IDR thresholded peaks file (ENCFF347HUL, ENCFF912IDR), so without `status="released"` the revoked copy is downloaded too and the experiment is counted twice in the merge.
+- **ATAC-seq**: ENCODE flags the "pseudoreplicated peaks" file as `preferred_default`, not the IDR thresholded peaks, so adding `preferred_default=True` to the ATAC-seq call above returns no files. Use the IDR thresholded peaks (the conservative set) or the preferred_default pseudoreplicated peaks, the same choice for every experiment.
+- **DNase-seq**: an experiment processed by both the ENCODE3 and ENCODE4 pipelines can return two preferred_default narrowPeak files for the same replicate (ENCSR909HFI returns ENCFF558OLX from the archived ENCODE3 analysis and ENCFF905THS from the ENCODE4 analysis). Keep one file per replicate, or the replicate is counted twice in the merge.
+- **DNase-seq**: some experiments have only "bed bed3+" peaks on GRCh38 (ENCSR131KDD, ENCSR824IRT), so the call above returns no files for them. Those files have a header line and 8 columns (id, max_density, summit_density, summit, smoothed_peak_height after the coordinates), with no signalValue in column 7 and no column 9, so Steps 4b and 5 do not apply to them; leave those experiments out.
 
 ```
 encode_download_files(
@@ -189,6 +200,8 @@ bedtools merge \
     -o count_distinct,max,max \
     > union_accessible_regions.bed
 # Columns: chr, start, end, n_unique_samples, max_signalValue, max_qValue
+# DNase Hotspot2 narrowPeak files set qValue (column 9) to -1, so max_qValue
+# is -1 for regions supported only by DNase peaks
 ```
 
 ### If Tracking Assay Source
@@ -198,8 +211,9 @@ To annotate whether peaks came from ATAC, DNase, or both:
 awk '{print $0"\tATAC"}' atac_peaks.bed > tagged.bed
 awk '{print $0"\tDNase"}' dnase_peaks.bed >> tagged.bed
 
-# After merge, use bedtools multiIntersect to track sources
-bedtools multiIntersect \
+# After merge, use bedtools multiinter to track sources
+# (multiinter needs every input sorted: sort -k1,1 -k2,2n)
+bedtools multiinter \
     -i atac_sample1.bed atac_sample2.bed dnase_sample1.bed ... \
     -header \
     -names ATAC_1 ATAC_2 DNase_1 ... \
@@ -269,17 +283,17 @@ Report to the user:
 
 8. **CUT&RUN/CUT&Tag accessibility data**: If ENCODE adds CUT&RUN-based accessibility data in the future, apply the CUT&RUN suspect list (Nordin et al. 2023, Genome Biology) in addition to the ENCODE blacklist.
 
-## Walkthrough: Building a Pan-Donor Accessibility Map for Brain Cortex
+## Walkthrough: Building a Pan-Donor Accessibility Map for Adrenal Gland
 
-**Goal**: Merge ATAC-seq peaks from 4 brain cortex experiments into a union accessibility map.
+**Goal**: Merge ATAC-seq peaks from the 8 adrenal gland tissue experiments (8 donors) into a union accessibility map.
 **Context**: User needs comprehensive open chromatin regions for regulatory element discovery.
 
-### Step 1: Search for brain ATAC-seq experiments
+### Step 1: Search for adrenal gland ATAC-seq experiments
 
 ```
 encode_search_experiments(
   assay_title="ATAC-seq",
-  organ="brain"
+  organ="adrenal gland"
 )
 ```
 
@@ -288,16 +302,15 @@ Expected output (one entry per experiment; fields abridged):
 {
   "results": [
     {
-      "accession": "ENCSR001BRN",
+      "accession": "ENCSR113MBR",
       "assay_title": "ATAC-seq",
-      "biosample_summary": "brain cortex tissue male adult (53 years)",
-      "organ": "brain",
+      "biosample_summary": "Homo sapiens adrenal gland tissue male adult (54 years)",
       "biosample_type": "tissue",
       "assembly": ["GRCh38"],
-      "file_count": 18
+      "file_count": 16
     }
   ],
-  "total": 24,
+  "total": 8,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -310,7 +323,7 @@ Expected output (one entry per experiment; fields abridged):
 ```
 encode_search_files(
   assay_title="ATAC-seq",
-  organ="brain",
+  organ="adrenal gland",
   file_format="bed",
   output_type="IDR thresholded peaks",
   assembly="GRCh38"
@@ -322,15 +335,15 @@ Expected output (fields abridged):
 {
   "results": [
     {
-      "accession": "ENCFF001ATQ",
+      "accession": "ENCFF460SWB",
       "file_format": "bed",
       "file_type": "bed narrowPeak",
       "output_type": "IDR thresholded peaks",
       "assembly": "GRCh38",
-      "file_size": 1258291,
-      "file_size_human": "1.2 MB",
-      "experiment_accession": "ENCSR001BRN",
-      "preferred_default": true
+      "file_size": 2780144,
+      "file_size_human": "2.7 MB",
+      "experiment_accession": "ENCSR113MBR",
+      "preferred_default": false
     }
   ],
   "total": 8,
@@ -344,10 +357,14 @@ Expected output (fields abridged):
 ### Step 3: Merge into union peak set
 
 ```bash
-cat *.narrowPeak | sort -k1,1 -k2,2n | bedtools merge -i - -c 4,5 -o count,mean > union_atac_brain.bed
+# Tag each file's peaks with its accession so the merge counts files (donors), not peaks
+for f in ENCFF*.bed.gz; do
+  gzip -dc "$f" | awk -v sid="${f%%.*}" 'BEGIN{OFS="\t"} {$4=sid; print}'
+done | sort -k1,1 -k2,2n | bedtools merge -i - -c 4,7 -o count_distinct,max > union_atac_adrenal.bed
+# Columns: chr, start, end, n_unique_files, max_signalValue
 ```
 
-**Interpretation**: Union peaks represent all genomic positions where chromatin is accessible in brain cortex. Peaks found in all 4 donors are constitutive regulatory elements.
+**Interpretation**: Union peaks represent all genomic positions where chromatin is accessible in adrenal gland. Peaks found in all 8 donors are constitutive regulatory elements.
 
 ## Code Examples
 
@@ -357,15 +374,20 @@ cat *.narrowPeak | sort -k1,1 -k2,2n | bedtools merge -i - -c 4,5 -o count,mean 
 encode_get_facets(organ="pancreas", assay_title="ATAC-seq")
 ```
 
-Expected output (top-level keys are ENCODE facet field names; which ones appear depends on the filters):
+Expected output (abridged; top-level keys are ENCODE facet field names, and which ones appear depends on the filters). ENCODE leaves a field's own filter out of that field's facet, so `assay_title` counts every assay for the organ, while the other facets count the 10 ATAC-seq experiments:
 ```json
 {
-  "assay_title": [{"term": "ATAC-seq", "count": 7}],
-  "biosample_ontology.term_name": [
-    {"term": "pancreas", "count": 4},
-    {"term": "pancreatic islet", "count": 3}
+  "assay_title": [
+    {"term": "Histone ChIP-seq", "count": 73},
+    {"term": "DNase-seq", "count": 31},
+    {"term": "ATAC-seq", "count": 10}
   ],
-  "status": [{"term": "released", "count": 7}]
+  "biosample_ontology.term_name": [
+    {"term": "pancreas", "count": 5},
+    {"term": "body of pancreas", "count": 4},
+    {"term": "Panc1", "count": 1}
+  ],
+  "status": [{"term": "released", "count": 10}]
 }
 ```
 

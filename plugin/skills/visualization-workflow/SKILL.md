@@ -1,6 +1,6 @@
 ---
 name: visualization-workflow
-description: "Comprehensive guide for visualizing ENCODE data including deeptools heatmaps, IGV screenshots, UCSC track hubs, and publication-quality plots. Use when users need to create visualizations of ChIP-seq signal, peak landscapes, genome browser views, or any visual representation of ENCODE data. Trigger on: heatmap, visualization, genome browser, track hub, IGV, deeptools, signal plot, peak visualization, profile plot, publication figure, bigWig visualization."
+description: "Comprehensive guide for visualizing ENCODE data including deeptools heatmaps, IGV screenshots, UCSC track hubs, and publication-quality plots. Use when users need to create visualizations of ENCODE ChIP-seq signal, peak landscapes, genome browser views, or any visual representation of ENCODE data. Trigger on: deeptools heatmap of ENCODE signal, ENCODE data visualization, track hub, IGV, deeptools, ENCODE signal or profile plot, peak visualization, bigWig visualization, figure of ENCODE data."
 ---
 
 # Visualization Workflow for ENCODE Data
@@ -37,7 +37,7 @@ deepTools (Ramirez et al. 2014, 2016) is the standard toolkit for visualizing Ch
 **reference-point mode** -- centers the signal on a single anchor point (e.g., TSS, peak summit):
 
 ```bash
-# Signal centered on peak summits, +/- 3kb
+# Signal centered on peak centers, +/- 3kb
 computeMatrix reference-point \
     -S H3K27ac_fc.bigWig H3K4me3_fc.bigWig ATAC_fc.bigWig \
     -R peaks.bed \
@@ -123,7 +123,7 @@ plotProfile -m matrix_refpoint.gz \
     --dpi 300
 ```
 
-Use `--perGroup` when you have multiple region sets (e.g., active vs poised enhancers) and want separate profile lines for each group.
+Use `--perGroup` to overlay all samples in one panel per region group, as done here to compare samples. Without it, deepTools draws one panel per sample with one line per region group, which suits comparing region sets (e.g., active vs poised enhancers) within a sample.
 
 ### 1d. Signal Correlation and PCA
 
@@ -143,6 +143,7 @@ plotCorrelation -in results.npz \
     --corMethod pearson \
     --whatToPlot heatmap \
     --plotFile correlation.pdf \
+    --outFileCorMatrix correlation_matrix.tab \
     --skipZeros
 
 # PCA plot
@@ -167,7 +168,7 @@ ENCODE data can be loaded directly from URLs without downloading:
 | File Type | IGV Display | Best For |
 |-----------|------------|----------|
 | bigWig (fold change over control) | Continuous signal track | Viewing signal intensity |
-| bigBed (IDR thresholded peaks) | Discrete interval track | Viewing peak locations |
+| bigBed (IDR thresholded peaks for TF ChIP-seq/ATAC-seq; replicated or pseudoreplicated peaks for histone ChIP-seq) | Discrete interval track | Viewing peak locations |
 | BAM (alignments) | Read pileup + coverage | Inspecting read-level evidence |
 
 ### 2b. Batch Screenshots with IGV
@@ -184,7 +185,7 @@ goto chr11:2,159,779-2,161,209
 snapshot INS_locus.png
 goto chr7:44,182,955-44,184,393
 snapshot GCK_locus.png
-goto chr17:40,927,190-40,928,775
+goto chr17:37,686,431-37,745,059
 snapshot HNF1B_locus.png
 ```
 
@@ -314,7 +315,7 @@ visibility dense
     parent peaksComposite
     bigDataUrl H3K27ac_peaks.bigBed
     shortLabel H3K27ac peaks
-    longLabel H3K27ac IDR thresholded peaks
+    longLabel H3K27ac replicated peaks
     type bigBed
     color 255,128,0
     visibility dense
@@ -388,6 +389,7 @@ ggsave("peak_widths.pdf", width = 8, height = 5)
 
 ```python
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 
@@ -413,9 +415,13 @@ plt.tight_layout()
 plt.savefig("signal_heatmap.pdf", dpi=300)
 
 # --- Multi-Sample Correlation Matrix ---
-# Use Pearson correlation values from deepTools plotCorrelation --outFileCorMatrix
-corr_matrix = np.loadtxt("correlation_matrix.tab", skiprows=1, usecols=range(1,5))
-labels = ["Islet_R1", "Islet_R2", "Liver_R1", "Liver_R2"]
+# Use Pearson correlation values from deepTools plotCorrelation --outFileCorMatrix.
+# The file starts with a '#plotCorrelation' comment line, then a header row of quoted
+# labels. When the same run draws a heatmap, rows and columns are in clustering order,
+# so take the labels from the file rather than hard-coding them.
+df = pd.read_csv("correlation_matrix.tab", sep="\t", comment="#", index_col=0)
+labels = [c.strip("'") for c in df.columns]
+corr_matrix = df.values
 
 fig, ax = plt.subplots(figsize=(7, 6))
 sns.heatmap(
@@ -478,11 +484,11 @@ Step 6: Build publication figures
 
 2. **Color scale saturation**: Auto-scaling (`autoScale on` in UCSC, or default in deepTools) sets the color range to each track's individual min/max. This hides differences between samples -- a weak signal track will look identical to a strong signal track. Always set manual min/max values (`--zMin 0 --zMax 10` in deepTools, `viewLimits 0:15` in UCSC) that are consistent across all tracks being compared. Determine appropriate limits by inspecting the signal distribution first.
 
-3. **Region selection quality**: Heatmaps and profiles are only as good as the regions used. If you compute a heatmap at all 200,000 MACS2 peaks, many will be noise. Filter peaks by IDR threshold, signal value, or overlap with other marks before visualization. For TF ChIP-seq, use IDR thresholded peaks. For comparison heatmaps, use a consensus peak set filtered by quality.
+3. **Region selection quality**: Heatmaps and profiles are only as good as the regions used. If you compute a heatmap at all 200,000 MACS2 peaks, many will be noise. Filter peaks by IDR threshold, signal value, or overlap with other marks before visualization. For TF ChIP-seq and ATAC-seq, use IDR thresholded peaks; histone ChIP-seq has no IDR peaks, so use replicated peaks (pseudoreplicated peaks for single-replicate experiments). For comparison heatmaps, use a consensus peak set filtered by quality.
 
-4. **Resolution mismatch**: bigWig files have a fixed bin size determined during generation. If the bigWig has 25bp bins but you set `computeMatrix --binSize 10`, deepTools interpolates rather than gaining resolution. Conversely, using `--binSize 1000` at a narrow locus produces a blocky visualization. Match your visualization bin size to the data resolution and the genomic scale being shown. For most ENCODE bigWigs (10-25bp bins), `--binSize 50` is a good default.
+4. **Resolution mismatch**: ENCODE ChIP-seq and ATAC-seq fold-change and p-value bigWigs are converted from MACS2 bedGraphs, so their intervals are runs of variable length, not fixed bins. `computeMatrix --binSize` therefore sets the resolution of the plot: a bin smaller than the signal's intervals repeats the same value rather than gaining resolution, and `--binSize 1000` at a narrow locus produces a blocky visualization. Match the bin size to the genomic scale being shown; `--binSize 50` is a good default for locus-scale plots.
 
-5. **Missing input control track**: Signal tracks without input normalization can show artifacts at high-copy regions, heterochromatic zones, and assembly gaps. Always include the input or IgG control as a reference track in genome browser views. For deepTools heatmaps, use "fold change over control" bigWigs which already have the input subtracted. When building track hubs, include the input track alongside the ChIP signal so reviewers can assess background.
+5. **Missing input control track**: Signal tracks without input normalization can show artifacts at high-copy regions, heterochromatic zones, and assembly gaps. Always include the input or IgG control as a reference track in genome browser views. For deepTools heatmaps, use "fold change over control" bigWigs which are already normalized to the input as a ratio (MACS2 fold enrichment over the control lambda). When building track hubs, include the input track alongside the ChIP signal so reviewers can assess background.
 
 ## Presenting Results
 
@@ -515,21 +521,23 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCFF234ACE", "file_format": "bigWig", "output_type": "fold change over control", "assembly": "GRCh38", "file_size": 149422080, "file_size_human": "142.5 MB", "experiment_accession": "ENCSR133RZO"}
+    {"accession": "ENCFF275OLK", "file_format": "bigWig", "output_type": "fold change over control", "assembly": "GRCh38", "file_size": 256617358, "file_size_human": "244.7 MB", "experiment_accession": "ENCSR230IMS"}
   ],
-  "total": 6,
+  "total": 31,
   "limit": 25,
   "offset": 0,
-  "has_more": false,
-  "next_offset": null
+  "has_more": true,
+  "next_offset": 25
 }
 ```
+
+The 31 hits include HepG2 and in vitro differentiated hepatocyte files as well as liver tissue; add `biosample_type="tissue"` to keep tissue only. Repeat with `target="H3K4me1"`, and with `assay_title="ATAC-seq"` and no target, for the other two tracks. ENCFF275OLK (H3K27ac, ENCSR230IMS), ENCFF383GNY (H3K4me1, ENCSR111OHT) and ENCFF929LCA (ATAC-seq, ENCSR124NNL) all come from liver tissue.
 
 ### Step 2: Download bigWig files for visualization
 
 ```
 encode_download_files(
-  file_accessions=["ENCFF234ACE", "ENCFF567ME1", "ENCFF890ATQ"],
+  file_accessions=["ENCFF275OLK", "ENCFF383GNY", "ENCFF929LCA"],
   download_dir="/data/viz/liver_enhancers"
 )
 ```
@@ -560,13 +568,13 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCFF111BRN", "file_format": "bigWig", "output_type": "fold change over control", "assembly": "GRCh38", "file_size": 103488716, "file_size_human": "98.7 MB", "experiment_accession": "ENCSR800BRN"}
+    {"accession": "ENCFF367OPD", "file_format": "bigWig", "output_type": "fold change over control", "assembly": "GRCh38", "file_size": 1577798482, "file_size_human": "1.5 GB", "experiment_accession": "ENCSR587TRP"}
   ],
-  "total": 12,
+  "total": 42,
   "limit": 25,
   "offset": 0,
-  "has_more": false,
-  "next_offset": null
+  "has_more": true,
+  "next_offset": 25
 }
 ```
 

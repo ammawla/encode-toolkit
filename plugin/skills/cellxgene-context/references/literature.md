@@ -36,8 +36,8 @@
 
 ### Megill et al. 2021 — CellxGene: interactive exploration of single-cell datasets
 
-- **Citation:** Megill C, Martin B, Weaver C, Bell S, Dedber L, Badajoz S,
-  Heumos L, Pisco AO, et al. CellxGene: a performant, scalable exploration
+- **Citation:** Megill C, Martin B, Weaver C, Bell S, Prins L, Badajoz S,
+  McCandless B, Pisco AO, et al. CellxGene: a performant, scalable exploration
   platform for high dimensional sparse matrices. bioRxiv, 2021.
 - **DOI:** [10.1101/2021.04.05.438318](https://doi.org/10.1101/2021.04.05.438318)
 - **PMID:** N/A | **PMC:** N/A
@@ -68,21 +68,17 @@
   organ, single-cell transcriptomic atlas of humans. Science,
   376(6594):eabl4896, 2022.
 - **DOI:** [10.1126/science.abl4896](https://doi.org/10.1126/science.abl4896)
-- **PMID:** 35549404 | **PMC:** PMC9812015
+- **PMID:** 35549404 | **PMC:** PMC9812260
 - **Citations:** ~1,500
-- **Key findings:** Profiled ~500,000 cells from 24 tissues of a small cohort
-  of donors using standardized protocols, enabling direct cross-tissue cell
-  type comparison without inter-individual batch confounds. Identified 475
-  distinct cell types with tissue-shared and tissue-specific transcriptional
-  programs, revealing that resident immune, endothelial, and fibroblast
-  populations acquire tissue-adapted transcriptional signatures distinct from
-  their circulating or generic counterparts — for example, liver sinusoidal
-  endothelial cells express scavenger receptors absent from lung capillary
-  endothelium, reflecting tissue-specific functional specialization. Discovered
-  widespread alternative splicing differences between cell types, with ~40% of
-  genes showing cell-type-specific isoform usage invisible in gene-level
-  expression analysis — suggesting that ENCODE RNA-seq from heterogeneous
-  tissues may mask important isoform dynamics. Tabula Sapiens is a key
+- **Key findings:** Profiled ~500,000 cells from 24 tissues and organs of 15
+  donors, with many tissues taken from the same donor, enabling cross-tissue
+  cell type comparison without inter-individual confounds. Annotated 475
+  distinct cell types with a shared cell ontology and characterized
+  tissue-specific variation in gene expression of cell types shared across
+  tissues, such as immune, endothelial, and stromal cells. Found hundreds of
+  splice variants used in a cell-type-specific way (for example MYL6 and CD47)
+  that gene-level expression analysis does not show — suggesting that ENCODE
+  RNA-seq from heterogeneous tissues may mask important isoform dynamics. Tabula Sapiens is a key
   CellxGene reference atlas for label transfer: annotating cell types in user
   scRNA-seq datasets by projecting them onto the Tabula Sapiens reference
   embedding, and for deconvolving bulk ENCODE profiles into estimated cell
@@ -120,13 +116,13 @@
 ### Dominguez Conde et al. 2022 — Cross-tissue human immune cell atlas
 
 - **Citation:** Dominguez Conde C, Xu C, Jarvis LB, Rainbow DB, Wells SB,
-  Gomes T, Howlett SK, Sherber O, Gould J, Conde CD, et al. Cross-tissue
+  Gomes T, Howlett SK, Suchanek O, Polanski K, King HW, et al. Cross-tissue
   immune cell analysis reveals tissue-specific features in humans. Science,
   376(6594):eabl5197, 2022.
 - **DOI:** [10.1126/science.abl5197](https://doi.org/10.1126/science.abl5197)
-- **PMID:** 35549406 | **PMC:** PMC7613554
+- **PMID:** 35549406 | **PMC:** PMC7612735
 - **Citations:** ~800
-- **Key findings:** Profiled 330,000 immune cells from 16 tissues of 12
+- **Key findings:** Profiled ~360,000 immune cells from 16 tissues of 12
   donors, revealing that tissue-resident immune populations diverge
   substantially from circulating blood counterparts in gene expression,
   surface markers, and inferred transcription factor activity. Identified
@@ -150,22 +146,22 @@
 
 ### Luecken et al. 2022 — Benchmarking atlas-level single-cell integration
 
-- **Citation:** Luecken MD, Buttner M, Chaichoompu K, Danese A, Grote M,
-  Herbst P, Erber W, Pineau J, Schulte-Schrepping J, Sikkema L, et al.
+- **Citation:** Luecken MD, Büttner M, Chaichoompu K, Danese A, Interlandi M,
+  Mueller MF, Strobl DC, Zappia L, Dugas M, Colomé-Tatché M, Theis FJ.
   Benchmarking atlas-level data integration in single-cell genomics. Nature
   Methods, 19(1):41-50, 2022.
 - **DOI:** [10.1038/s41592-021-01336-8](https://doi.org/10.1038/s41592-021-01336-8)
-- **PMID:** 34949812 | **PMC:** PMC8762698
+- **PMID:** 34949812 | **PMC:** PMC8748196
 - **Citations:** ~1,500
-- **Key findings:** Systematically benchmarked 16 single-cell integration
-  methods across 85 integration tasks spanning different biological and
-  technical scenarios using the scIB (single-cell Integration Benchmarking)
-  framework. Evaluated methods on two fundamentally competing objectives:
-  batch correction quality (kBET statistic, batch-ASW, graph connectivity) and
-  biological conservation (cell type ASW, NMI, ARI, isolated label score,
-  trajectory conservation). ScVI, scANVI, and Harmony consistently ranked
-  among the top methods for atlas-scale integration tasks, while BBKNN and
-  Combat performed competitively for simpler within-tissue integration. The
+- **Key findings:** Benchmarked 16 single-cell integration methods (68 method
+  and preprocessing combinations) on 13 atlas-level integration tasks built
+  from 85 batches of scRNA-seq, scATAC-seq, and simulated data, using the scIB
+  (single-cell Integration Benchmarking) framework. Evaluated methods on two
+  competing objectives: batch effect removal (kBET, batch ASW, graph
+  connectivity, graph iLISI) and biological conservation (cell type ASW, NMI,
+  ARI, isolated label scores, trajectory conservation). scANVI, Scanorama,
+  scVI, and scGen performed well, particularly on complex integration tasks,
+  while Seurat v3 and Harmony performed well on simpler real-data tasks. The
   key insight was that batch correction and biological conservation are
   inherently in tension — methods that perfectly mix batches often merge
   biologically distinct but transcriptionally similar cell types, particularly
@@ -177,25 +173,24 @@
 
 ### Chazarra-Gil et al. 2021 — Flexible comparison of batch correction methods
 
-- **Citation:** Chazarra-Gil R, van Dongen S, Kiselev VY, Hemberger M.
+- **Citation:** Chazarra-Gil R, van Dongen S, Kiselev VY, Hemberg M.
   Flexible comparison of batch correction methods for single-cell RNA-seq
-  using BatchBench. Genome Biology, 22(1):189, 2021.
-- **DOI:** [10.1186/s13059-021-02393-y](https://doi.org/10.1186/s13059-021-02393-y)
-- **PMID:** 34183031
-- **Citations:** ~500
+  using BatchBench. Nucleic Acids Research, 49(7):e42, 2021.
+- **DOI:** [10.1093/nar/gkab004](https://doi.org/10.1093/nar/gkab004)
+- **PMID:** 33524142 | **PMC:** PMC8053088
+- **Citations:** ~100
 - **Key findings:** Introduced BatchBench, a modular Nextflow pipeline for
-  standardized comparison of batch correction methods across diverse single-
-  cell datasets with reproducible metrics. Evaluated 8 methods (Harmony,
-  Scanorama, MNN, ComBat, limma, LIGER, Seurat v3 CCA, BBKNN) across 5 real-
-  world datasets with varying batch complexity. Found that the optimal method
-  depends critically on the nature of the batch effect: same-
-  protocol/different-donor designs (simple batch effects) were correctable by
-  most methods, while cross-platform batch effects (10x vs. Smart-seq2) or
-  cross-species comparisons required embedding-based approaches. Critically
-  demonstrated that integration quality should be assessed at the cell-type
-  level rather than globally, because global metrics can mask complete failure
-  to integrate rare cell populations — a particularly important concern for
-  ENCODE cell type deconvolution where rare cell types like delta cells in
-  islets or stellate cells in liver may be the populations of interest.
+  comparing batch correction methods for single-cell RNA-seq. Evaluated 8
+  methods (mnnCorrect, fastMNN, limma, ComBat, Seurat 3, Scanorama, Harmony,
+  BBKNN) on three datasets with donor and platform batch effects: three human
+  pancreas studies (inDrop, CEL-Seq2, Smart-Seq2), the Mouse Cell Atlas, and
+  Tabula Muris. By batch and cell type entropy, Seurat performed best; Harmony
+  did well on pancreas and the Mouse Cell Atlas but failed on Tabula Muris,
+  while using few computational resources. Downstream results were less
+  clear: in clustering no method was consistently best, and sometimes the
+  uncorrected data did best, and no method preserved marker genes in the
+  corrected expression matrix. Expression-level analyses on batch-corrected
+  data should therefore be checked against the uncorrected data — relevant
+  when single-cell references are used to deconvolve ENCODE bulk signals.
 
 ---

@@ -1,0 +1,54 @@
+{
+ "@id": "/functional-characterization-series/ENCSR499VAT/",
+ "@type": [
+  "FunctionalCharacterizationSeries",
+  "Series",
+  "Dataset",
+  "Item"
+ ],
+ "accession": "ENCSR499VAT",
+ "assay_title": [
+  "CRISPR screen"
+ ],
+ "assay_term_name": [
+  "CRISPR screen"
+ ],
+ "target": [],
+ "biosample_summary": "WTC11 cell line genetically modified (insertion) using transduction, genetically modified (CRISPRi) using CRISPR",
+ "status": "released",
+ "date_released": "2023-09-12",
+ "assembly": [
+  "GRCh38"
+ ],
+ "dbxrefs": [],
+ "audit": {},
+ "documents": [],
+ "biosample_ontology": [
+  {
+   "@id": "/biosample-types/cell_line_EFO_0009747/",
+   "term_name": "WTC11",
+   "classification": "cell line",
+   "organ_slims": [
+    "connective tissue",
+    "skin of body"
+   ]
+  }
+ ],
+ "lab": {
+  "@id": "/labs/bing-ren/",
+  "name": "bing-ren",
+  "title": "Bing Ren, UCSD"
+ },
+ "award": {
+  "@id": "/awards/UM1HG009402/",
+  "name": "UM1HG009402",
+  "project": "ENCODE"
+ },
+ "organism": [
+  {
+   "@id": "/organisms/human/",
+   "name": "human",
+   "scientific_name": "Homo sapiens"
+  }
+ ]
+}

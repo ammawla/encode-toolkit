@@ -1,4 +1,9 @@
-FROM ubuntu:22.04
+# ENCODE Toolkit Hi-C pipeline Docker image
+#
+# pairtools 1.1.2 has prebuilt wheels for linux/x86_64 only and its source release does not
+# build with current Cython, so the image is pinned to that platform (it runs under emulation
+# on arm64 hosts).
+FROM --platform=linux/amd64 ubuntu:22.04
 
 LABEL maintainer="Dr. Alex M. Mawla, PhD <https://github.com/ammawla/encode-toolkit>"
 LABEL description="ENCODE Toolkit Hi-C pipeline: BWA + pairtools + Juicer + cooler"
@@ -27,15 +32,17 @@ RUN wget -q https://github.com/lh3/bwa/archive/refs/tags/v0.7.18.tar.gz && \
     make -j4 && cp bwa /usr/local/bin/ && \
     cd .. && rm -rf bwa-0.7.18 v0.7.18.tar.gz
 
-# pairtools 1.1.2 (first release line with prebuilt wheels; 1.0.3 no longer builds from source)
-RUN pip3 install --no-cache-dir pairtools==1.1.2
+# pairtools 1.1.2 (first release line with prebuilt wheels; 1.0.3 no longer builds from source).
+# cooler 0.9.3 uses names NumPy 2.0 removed (np.unicode_, np.string_), so numpy is pinned to 1.26.4, the last 1.x release
+# here and on every later pip line, so that no later install upgrades it.
+RUN pip3 install --no-cache-dir numpy==1.26.4 pairtools==1.1.2
 
 # Juicer tools 2.20.00
 RUN wget -q https://github.com/aidenlab/Juicebox/releases/download/v2.20.00/juicer_tools.2.20.00.jar \
     -O /opt/juicer_tools.jar
 
 # cooler 0.9.3
-RUN pip3 install --no-cache-dir cooler==0.9.3
+RUN pip3 install --no-cache-dir numpy==1.26.4 cooler==0.9.3
 
 # FastQC 0.12.1
 RUN wget -q https://www.bioinformatics.babraham.ac.uk/projects/fastqc/fastqc_v0.12.1.zip && \
@@ -43,10 +50,10 @@ RUN wget -q https://www.bioinformatics.babraham.ac.uk/projects/fastqc/fastqc_v0.
     ln -s /opt/FastQC/fastqc /usr/local/bin/ && rm fastqc_v0.12.1.zip
 
 # MultiQC
-RUN pip3 install --no-cache-dir multiqc==1.21
+RUN pip3 install --no-cache-dir numpy==1.26.4 multiqc==1.21
 
 # Trim Galore
-RUN pip3 install --no-cache-dir cutadapt==4.6 && \
+RUN pip3 install --no-cache-dir numpy==1.26.4 cutadapt==4.6 && \
     wget -q https://github.com/FelixKrueger/TrimGalore/archive/0.6.10.tar.gz && \
     tar xzf 0.6.10.tar.gz && ln -s /TrimGalore-0.6.10/trim_galore /usr/local/bin/ && \
     rm 0.6.10.tar.gz

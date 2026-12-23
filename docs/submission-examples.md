@@ -1,7 +1,8 @@
-# ENCODE MCP Plugin -- Submission Examples
+# ENCODE Toolkit Plugin -- Submission Examples
 
-> These examples demonstrate core functionality of the ENCODE MCP plugin.
-> All output shown is from real ENCODE API queries run on March 8, 2026.
+> These examples demonstrate core functionality of the ENCODE Toolkit plugin, an
+> independent client of the ENCODE portal. All output shown is from real ENCODE API
+> queries, rechecked against the live portal in December 2026.
 > ENCODE accessions are permanent identifiers -- these results remain valid indefinitely.
 
 ---
@@ -19,15 +20,19 @@
   "assay_title": [
     { "term": "Histone ChIP-seq", "count": 73 },
     { "term": "DNase-seq", "count": 31 },
+    { "term": "Control ChIP-seq", "count": 28 },
     { "term": "TF ChIP-seq", "count": 25 },
     { "term": "snATAC-seq", "count": 17 },
-    { "term": "ATAC-seq", "count": 10 },
-    { "term": "total RNA-seq", "count": 11 }
+    { "term": "Mint-ChIP-seq", "count": 12 },
+    { "term": "total RNA-seq", "count": 11 },
+    { "term": "ATAC-seq", "count": 10 }
   ],
   "target.label": [
+    { "term": "CTCF", "count": 16 },
     { "term": "H3K4me3", "count": 16 },
     { "term": "H3K27ac", "count": 15 },
     { "term": "H3K27me3", "count": 14 },
+    { "term": "H3K9me3", "count": 14 },
     { "term": "H3K4me1", "count": 13 }
   ],
   "biosample_ontology.term_name": [
@@ -41,7 +46,7 @@
 **What the scientist learns:**
 - 288 total pancreas experiments span 30 assay types
 - Histone ChIP-seq dominates (73 experiments) with all six major marks profiled
-- Most data comes from tissue (200) rather than cell lines (51) or organoids (5)
+- Most data comes from tissue (200) rather than cell lines (51), in vitro differentiated cells (32) or organoids (5)
 - The scientist can now narrow down to a specific mark, assay, or biosample
 
 ---
@@ -49,7 +54,7 @@
 ## Example 2: Searching for Experiments
 
 **Scientist asks Claude:**
-> "Find me H3K27me3 ChIP-seq experiments on human pancreas tissue."
+> "Find me histone ChIP-seq experiments on human pancreas."
 
 **Claude calls:** `encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", limit=2)`
 
@@ -97,7 +102,7 @@
 - 73 histone ChIP-seq experiments match, spanning multiple marks and donors
 - Each result includes donor demographics, GEO cross-references, and audit status
 - The `total: 73` field tells them how many more results exist beyond the preview
-- Zero audit errors on these experiments indicates high data quality
+- Neither experiment has an ERROR or NOT_COMPLIANT audit flag (each carries 8 WARNING flags)
 
 ---
 
@@ -152,21 +157,26 @@
 
 **Claude calls:** `encode_list_files(experiment_accession="ENCSR133RZO", file_format="bed")`
 
-**Response:**
+**Response (the file record trimmed to key fields):**
 ```json
-[
-  {
-    "accession": "ENCFF635JIA",
-    "file_format": "bed",
-    "file_type": "bed narrowPeak",
-    "output_type": "pseudoreplicated peaks",
-    "file_size_human": "39.5 KB",
-    "assembly": "GRCh38",
-    "preferred_default": true,
-    "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
-    "md5sum": "2a41c04233d7ba1cac7b73b912161d50"
-  }
-]
+{
+  "files": [
+    {
+      "accession": "ENCFF635JIA",
+      "file_format": "bed",
+      "file_type": "bed narrowPeak",
+      "output_type": "pseudoreplicated peaks",
+      "file_size_human": "39.5 KB",
+      "assembly": "GRCh38",
+      "preferred_default": true,
+      "download_url": "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz",
+      "md5sum": "2a41c04233d7ba1cac7b73b912161d50"
+    }
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 **What the scientist learns:**
@@ -180,62 +190,73 @@
 ## Example 4: Building a Research Library
 
 **Scientist asks Claude:**
-> "Track experiment ENCSR133RZO in my local library with its publications."
+> "Track experiment ENCSR186QKH in my local library with its publications."
 
-**Claude calls:** `encode_track_experiment(accession="ENCSR133RZO", fetch_publications=True, fetch_pipelines=True)`
+ENCSR186QKH is another pancreas H3K27me3 experiment (Bing Ren lab, male donor, 34 years)
+whose ENCODE record cites a paper.
 
-**Response (representative):**
+**Claude calls:** `encode_track_experiment(accession="ENCSR186QKH", fetch_publications=True, fetch_pipelines=True)`
+
+**Response (`authors`, `abstract` and the pipeline list shortened):**
 ```json
 {
   "tracking": {
-    "accession": "ENCSR133RZO",
+    "accession": "ENCSR186QKH",
     "action": "tracked"
   },
   "auto_linked_references": [
-    { "type": "geo_accession", "id": "GSE187091" }
+    { "type": "geo_accession", "id": "GSM910563" }
   ],
   "publications_found": 1,
   "publications": [
     {
-      "pmid": "32728249",
-      "doi": "10.1038/s41586-020-2493-4",
-      "title": "Expanded encyclopaedias of DNA elements in the human and mouse genomes",
-      "authors": "ENCODE Project Consortium, Moore JE, Purcaro MJ",
-      "journal": "Nature",
+      "pmid": "32728046",
+      "doi": "10.1038/s41467-020-14743-w",
+      "title": "An integrative ENCODE resource for cancer genomics",
+      "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ...",
+      "journal": "Nature Communications",
       "year": "2020",
-      "abstract": ""
+      "abstract": "ENCODE comprises thousands of functional genomics datasets, ..."
     }
   ],
-  "pipelines_found": 1,
+  "pipelines_found": 4,
   "pipelines": [
     {
-      "title": "Histone ChIP-seq 2",
-      "version": "1.7.1",
-      "software": [{ "name": "bowtie2", "version": "2.3.4.3" }],
+      "title": "ENCODE4 v1.6.1 GRCh38",
+      "version": "1.6.1",
+      "software": [
+        "...",
+        { "name": "Bowtie 2", "version": "2.3.4.3" },
+        { "name": "Samtools", "version": "1.9" },
+        "..."
+      ],
       "status": "released"
-    }
+    },
+    "..."
   ]
 }
 ```
 
-The experiment metadata itself is written to the local database rather than echoed
-back -- `encode_list_tracked` reads it out again.
+The other three pipeline records are archived analyses (ENCODE3 GRCh38, ENCODE3 hg19 and a
+lab-custom hg19 run); the two ENCODE3 analyses ran BWA 0.7.10. The experiment metadata itself is written to the local database rather
+than echoed back -- `encode_list_tracked` reads it out again. Many experiments cite no paper:
+tracking ENCSR133RZO gives `"publications_found": 0`.
 
 **Then the scientist asks:**
 > "Export the citations for my tracked experiments."
 
-**Claude calls:** `encode_get_citations(accession="ENCSR133RZO", export_format="bibtex")`
+**Claude calls:** `encode_get_citations(accession="ENCSR186QKH", export_format="bibtex")`
 
-**Response (raw BibTeX text, not JSON):**
+**Response (raw BibTeX text, not JSON; the author list is shortened here):**
 ```bibtex
-@article{32728249,
-  title = {Expanded encyclopaedias of DNA elements in the human and mouse genomes},
-  author = {ENCODE Project Consortium and Moore JE and Purcaro MJ},
-  journal = {Nature},
+@article{32728046,
+  title = {An integrative ENCODE resource for cancer genomics},
+  author = {Jing Zhang* and Donghoon Lee* and Vineet Dhiman* and ...},
+  journal = {Nature Communications},
   year = {2020},
-  doi = {10.1038/s41586-020-2493-4},
-  pmid = {32728249},
-  note = {ENCODE experiment: ENCSR133RZO},
+  doi = {10.1038/s41467-020-14743-w},
+  pmid = {32728046},
+  note = {ENCODE experiment: ENCSR186QKH},
 }
 ```
 
@@ -250,12 +271,12 @@ back -- `encode_list_tracked` reads it out again.
 ## Example 5: Cross-Database Integration
 
 **Scientist asks Claude:**
-> "Link PubMed article 32728249 to my tracked experiment ENCSR133RZO -- it's the ENCODE
+> "Link PubMed article 32728249 to my tracked experiment ENCSR186QKH -- it's the ENCODE
 > consortium paper that provides context for this data."
 
-**Claude calls:** `encode_link_reference(experiment_accession="ENCSR133RZO", reference_type="pmid", reference_id="32728249", description="ENCODE consortium paper for pancreas H3K27me3")`
+**Claude calls:** `encode_link_reference(experiment_accession="ENCSR186QKH", reference_type="pmid", reference_id="32728249", description="ENCODE consortium paper for pancreas H3K27me3")`
 
-**Response:** `{"action": "linked", "experiment_accession": "ENCSR133RZO", "reference_type": "pmid", "reference_id": "32728249"}`
+**Response:** `{"action": "linked", "experiment_accession": "ENCSR186QKH", "reference_type": "pmid", "reference_id": "32728249"}`
 
 (`action` is `"already_linked"` if that same reference was stored before -- for example
 by the GEO/PMID auto-linking that runs during `encode_track_experiment`.)
@@ -271,7 +292,7 @@ by the GEO/PMID auto-linking that runs during `encode_track_experiment`.)
   "references": [
     {
       "id": 2,
-      "experiment_accession": "ENCSR133RZO",
+      "experiment_accession": "ENCSR186QKH",
       "reference_type": "pmid",
       "reference_id": "32728249",
       "description": "ENCODE consortium paper for pancreas H3K27me3",
@@ -279,9 +300,9 @@ by the GEO/PMID auto-linking that runs during `encode_track_experiment`.)
     },
     {
       "id": 1,
-      "experiment_accession": "ENCSR133RZO",
+      "experiment_accession": "ENCSR186QKH",
       "reference_type": "geo_accession",
-      "reference_id": "GSE187091",
+      "reference_id": "GSM910563",
       "description": "Auto-extracted from ENCODE dbxrefs",
       "linked_at": 1772928000.118904
     }

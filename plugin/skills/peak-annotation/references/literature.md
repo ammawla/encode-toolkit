@@ -14,8 +14,7 @@
 - **Citation:** Yu G, Wang LG, He QY. ChIPseeker: an R/Bioconductor package
   for ChIP peak annotation, comparison and visualization. Bioinformatics,
   31(14):2382-2383, 2015.
-- **DOI:** [10.1093/bioinformatics/btv145](https://doi.org/10.1093/bioinformat
-  ics/btv145)
+- **DOI:** [10.1093/bioinformatics/btv145](https://doi.org/10.1093/bioinformatics/btv145)
 - **PMID:** 25765347
 - **Citations:** ~3,200
 - **Key findings:** ChIPseeker annotates peaks to genomic features (promoter,
@@ -64,7 +63,7 @@
   Green MR. ChIPpeakAnno: a Bioconductor package to annotate ChIP-seq and
   ChIP-chip data. BMC Bioinformatics, 11:237, 2010.
 - **DOI:** [10.1186/1471-2105-11-237](https://doi.org/10.1186/1471-2105-11-237)
-- **PMID:** 20459804 | **PMC:** PMC2881054
+- **PMID:** 20459804 | **PMC:** PMC3098059
 - **Citations:** ~1,800
 - **Key findings:** ChIPpeakAnno was one of the first dedicated Bioconductor
   packages for ChIP-seq peak annotation, providing nearest-feature annotation
@@ -92,8 +91,7 @@
 - **Citation:** Sheffield NC, Bock C. LOLA: enrichment analysis for genomic
   region sets and regulatory elements in R and Bioconductor. Bioinformatics,
   32(4):587-589, 2016.
-- **DOI:** [10.1093/bioinformatics/btv612](https://doi.org/10.1093/bioinformat
-  ics/btv612)
+- **DOI:** [10.1093/bioinformatics/btv612](https://doi.org/10.1093/bioinformatics/btv612)
 - **PMID:** 26508757 | **PMC:** PMC4743627
 - **Citations:** ~600
 - **Key findings:** LOLA (Locus OverLap Analysis) tests enrichment of a query
@@ -122,8 +120,7 @@
 
 - **Citation:** Quinlan AR, Hall IM. BEDTools: a flexible suite of utilities
   for comparing genomic features. Bioinformatics, 26(6):841-842, 2010.
-- **DOI:** [10.1093/bioinformatics/btq033](https://doi.org/10.1093/bioinformat
-  ics/btq033)
+- **DOI:** [10.1093/bioinformatics/btq033](https://doi.org/10.1093/bioinformatics/btq033)
 - **PMID:** 20110278 | **PMC:** PMC2832824
 - **Citations:** ~8,000
 - **Key findings:** BEDTools provides the fundamental genomic interval
@@ -149,8 +146,7 @@
 - **Citation:** Lawrence M, Huber W, Pages H, Aboyoun P, Carlson M, Gentleman
   R, Morgan MT, Carey VJ. Software for computing and annotating genomic
   ranges. PLoS Computational Biology, 9(8):e1003118, 2013.
-- **DOI:** [10.1371/journal.pcbi.1003118](https://doi.org/10.1371/journal.pcbi
-  .1003118)
+- **DOI:** [10.1371/journal.pcbi.1003118](https://doi.org/10.1371/journal.pcbi.1003118)
 - **PMID:** 23950696 | **PMC:** PMC3738458
 - **Citations:** ~2,500
 - **Key findings:** GenomicRanges provides the core data structure (GRanges)
@@ -190,8 +186,8 @@
   analysis of ChIP-seq data can identify clinically relevant regulatory
   differences between patient groups, analogous to how differential expression
   analysis of RNA-seq identifies disease-relevant genes. Read counts within
-  consensus peak regions were used as input to DESeq2/edgeR for statistical
-  testing with size factor normalization, establishing the count-based
+  consensus peak regions were used as input to count-based methods (edgeR,
+  DESeq) for statistical testing with library-size normalization, establishing the count-based
   approach to differential binding that is now standard. This landmark study
   validated differential ChIP-seq as a discovery tool for biomedically
   significant regulatory variation and showed that TF binding differences

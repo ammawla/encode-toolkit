@@ -6,8 +6,7 @@ on:
       - "v*"
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 jobs:
   build:
@@ -56,6 +55,8 @@ jobs:
   github-release:
     needs: [build, test]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
 
@@ -69,7 +70,7 @@ jobs:
         id: check
         run: |
           TAG_NAME="${GITHUB_REF#refs/tags/}"
-          if echo "$TAG_NAME" | grep -qE 'rc|alpha'; then
+          if echo "$TAG_NAME" | grep -qE 'beta|rc|alpha'; then
             echo "prerelease=true" >> "$GITHUB_OUTPUT"
           else
             echo "prerelease=false" >> "$GITHUB_OUTPUT"
@@ -100,8 +101,10 @@ jobs:
       - name: Check if version exists on PyPI
         id: pypi-check
         run: |
-          VERSION=$(ls dist/*.tar.gz | sed 's/.*-\(.*\)\.tar\.gz/\1/')
-          if pip index versions encode-toolkit 2>/dev/null | grep -q "$VERSION"; then
+          VERSION=$(basename dist/*.tar.gz .tar.gz)
+          VERSION=${VERSION##*-}
+          # exact lookup: a substring match would take 0.4.0 for published once 0.4.0b1 exists
+          if curl -fsS -o /dev/null "https://pypi.org/pypi/encode-toolkit/${VERSION}/json"; then
             echo "exists=true" >> "$GITHUB_OUTPUT"
             echo "Version $VERSION already on PyPI, skipping"
           else
@@ -113,7 +116,8 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
 
   npm-publish:
-    needs: [build, test]
+    # the npm wrapper launches `uvx encode-toolkit==<version>`, so PyPI must have it first
+    needs: [build, test, pypi-publish]
     runs-on: ubuntu-latest
     environment: release
     permissions:

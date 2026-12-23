@@ -1,7 +1,8 @@
 # Pair Processing with pairtools
 
-pairtools is the ENCODE-standard tool for Hi-C pair classification,
-filtering, and deduplication. It processes aligned BAMs into sorted,
+pairtools is the tool this workflow uses for Hi-C pair classification,
+filtering, and deduplication (ENCODE's own Hi-C pipeline follows Juicer and
+does not use it). It processes aligned BAMs into sorted,
 deduplicated .pairs files ready for matrix generation.
 
 ## Parse: Classify Read Pairs

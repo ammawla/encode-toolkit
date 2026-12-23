@@ -56,18 +56,18 @@ the same commands against `results/filtered/nfr/sample.nfr.bam`.
 ## MultiQC Aggregated Report (workflow)
 
 ```bash
-multiqc . -o . -f
+multiqc --title "ENCODE Toolkit ATAC-seq pipeline" --filename multiqc_report -o . -f .
 ```
 
-Published as `qc/multiqc/multiqc_report.html` with `qc/multiqc/multiqc_data/`. The workflow
+Published as `qc/multiqc/multiqc_report.html` with `qc/multiqc/multiqc_report_data/`. The workflow
 feeds it exactly these inputs:
 
 - FastQC reports for raw reads
 - FastQC reports for trimmed reads (from `trim_galore --fastqc`)
 - Trim Galore trimming reports
 - The Bowtie2 alignment log
-- `qc/<sample>.idxstats.txt`, read by MultiQC's samtools module, which reports the
-  mitochondrial fraction from it
+- `qc/<sample>.idxstats.txt`, read by MultiQC's samtools module, which plots mapped reads
+  per contig (its normalised view shows the chrM share)
 - Picard MarkDuplicates metrics
 - `samtools flagstat` from the blacklist-filtered BAM
 - `qc/<sample>.frip_mqc.tsv` from the FRiP step, shown as "Fraction of reads in peaks"
@@ -78,15 +78,20 @@ MACS2 output is not passed to MultiQC.
 
 | Metric | Tool | Threshold | Computed by the workflow? |
 |--------|------|-----------|---------------------------|
-| Total reads | FastQC, samtools flagstat | >=50M recommended | yes |
-| Mapping rate | Bowtie2 log, samtools flagstat | >80% | yes |
+| Non-duplicate, non-mito aligned reads | `filtered/<sample>.final.flagstat.txt` | >=50M reads (25M fragments; ENCODE) | yes |
+| Mapping rate | "overall alignment rate" in `aligned/<sample>.bowtie2.log` | >95% (>80% acceptable; ENCODE) | yes |
 | Mitochondrial fraction | `qc/<sample>.idxstats.txt` | <20% | yes |
 | Duplication rate | Picard | <30% | yes |
-| IDR peaks | IDR | >50,000 | yes (one file per replicate pair) |
+| IDR peaks | IDR | >70,000 (>50,000 acceptable; ENCODE) | yes (one file per replicate pair) |
 | TSS enrichment | deeptools + TSS BED | >=5 | no |
 | FRiP | bedtools + samtools (`qc/<sample>.frip_mqc.tsv`) | >=0.3 | yes |
 | NFR fraction | fragment size distribution | >40% | no |
-| NRF / PBC1 | pre-dedup BAM | >=0.8 | no |
+| NRF / PBC1 / PBC2 | pre-dedup BAM | NRF >0.9, PBC1 >0.9, PBC2 >3 (ENCODE) | no |
+
+Neither flagstat file gives the mapping rate: `aligned/<sample>.flagstat.txt` counts reads
+after the MAPQ >= 30 and proper-pair filter, and `filtered/<sample>.final.flagstat.txt`
+after mitochondrial, duplicate and blacklist removal as well, so both report 100% mapped.
+Raw read counts are in the FastQC reports and the Bowtie2 log.
 
 ## Manual step: TSS Enrichment Score
 
@@ -124,7 +129,9 @@ bamPEFragmentSize -b results/filtered/sample.final.bam -o fragment_sizes.pdf \
   --maxFragmentLength 1000 --numberOfProcessors 4
 ```
 
-Expected pattern: peaks at ~200 bp (NFR), ~400 bp (mono-nuc), ~600 bp (di-nuc).
+Expected pattern: a sub-nucleosomal peak below ~150 bp (NFR, typically ~50-100 bp; the
+workflow's `--nfr_max` cut is 150), then a periodic ladder at ~200 bp (mono-nucleosome),
+~400 bp (di-nucleosome) and ~600 bp (tri-nucleosome).
 
 ## Manual step: ataqv (ATAC-seq QC)
 
@@ -142,4 +149,7 @@ mkarv my_ataqv_report/ sample.ataqv.json
 ```
 
 ataqv reports TSS enrichment, fragment length distribution, peak metrics,
-mitochondrial fraction, and duplicate rate in a single interactive report.
+mitochondrial fraction, and duplicate rate in a single interactive report. On
+`filtered/<sample>.final.bam` the mitochondrial and duplicate figures are near zero, because
+those reads were already removed; take them from `qc/<sample>.idxstats.txt` and the Picard
+`dup_metrics.txt` instead.

@@ -39,6 +39,16 @@ hotspot2.sh \
 | positional 1 | `in.bam` | Input BAM |
 | positional 2 | `outdir` | Output directory |
 
+When `TMPDIR` is set, `hotspot2.sh` writes fixed temp-file names into it, never
+deletes them, and skips its first pass when they already exist, so a second run
+sharing that `TMPDIR` silently reuses the first sample's p-values. `main.nf`
+gives each task its own directory (`export TMPDIR="$PWD/hs2_tmp"`) and removes
+it afterwards. By hand, do the same before every run:
+
+```bash
+export TMPDIR=$(mktemp -d)
+```
+
 `-F` may not be stricter than `-f`. Because `--fdr` is user-supplied, `main.nf`
 passes `max(--fdr, 0.05)` for `-F` so that a loose `--fdr` cannot abort the run.
 If you call `hotspot2.sh` by hand with a variable FDR, do the same:

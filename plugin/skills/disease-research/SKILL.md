@@ -1,23 +1,25 @@
 ---
 name: disease-research
-description: Use ENCODE functional genomics data for disease mechanism research. Use when the user wants to connect GWAS variants to regulatory elements, annotate disease-associated loci with functional data, identify therapeutic targets from epigenomic data, build disease regulatory models, cross-reference with clinical trials and drug databases, or conduct any disease-focused, pathology-driven, or clinical variant interpretation workflow. Covers the full pipeline from disease-tissue mapping through GWAS variant annotation, heritability enrichment, cancer epigenomics, drug target identification, and clinical trial cross-referencing. Integrates ENCODE with Open Targets, PubMed, ClinicalTrials.gov, and bioRxiv.
+description: Use ENCODE functional genomics data for disease mechanism research. Use when the user wants to connect GWAS variants to ENCODE regulatory elements, annotate disease-associated loci with ENCODE functional data, prioritize candidate targets from epigenomic data, build disease regulatory models, cross-reference with clinical trials and drug databases, or study disease mechanisms with ENCODE data (research use, not clinical interpretation or medical advice). Covers disease-tissue mapping, GWAS variant annotation, heritability enrichment, cancer epigenomics, candidate drug target identification, and clinical trial cross-referencing. Uses Open Targets, PubMed, ClinicalTrials.gov and bioRxiv MCP servers when they are connected (this plugin does not include them).
 ---
 
 # Disease Research with ENCODE Functional Genomics
 
+Output is research analysis of public data, not medical advice or a clinical variant interpretation.
+
 ## When to Use
 
 - User wants to connect GWAS variants to ENCODE regulatory elements for disease mechanism research
-- User asks about "disease", "pathology", "therapeutic targets", "GWAS interpretation", or "clinical variants"
+- User asks about disease mechanisms in ENCODE data, "therapeutic targets", "GWAS interpretation", or "clinical variants"
 - User needs to annotate disease-associated loci with functional genomics data from ENCODE
 - User wants to identify drug targets from epigenomic evidence using Open Targets integration
 - Example queries: "find enhancers disrupted by diabetes GWAS hits", "identify drug targets from ChIP-seq data", "connect my disease variants to regulatory elements"
 
-Leverage ENCODE's 926,535 cCREs and multi-layer functional data to understand disease mechanisms, interpret disease-associated variants, identify therapeutic targets, and connect genomic findings to clinical applications.
+Leverage ENCODE's 926,535 cCREs and multi-layer functional data to understand disease mechanisms, interpret disease-associated variants, identify therapeutic targets, and generate research hypotheses for follow-up.
 
 ## Scientific Rationale
 
-**The question**: "How can ENCODE functional genomics help me understand a disease's molecular mechanisms and identify actionable targets?"
+**The question**: "How can ENCODE functional genomics help me understand a disease's molecular mechanisms and identify candidate targets?"
 
 Over 90% of disease-associated variants from GWAS fall in non-coding regions (Maurano et al. 2012). They disrupt regulatory elements controlling gene expression, not protein sequences. ENCODE provides the most comprehensive catalog of these elements across hundreds of cell types and tissues. This skill connects (1) genetic association data, (2) ENCODE functional annotations, and (3) clinical/pharmacological databases for druggable targets.
 
@@ -61,7 +63,7 @@ encode_get_facets(organ="pancreas")
 encode_get_facets(organ="brain")
 ```
 
-**If tissue has limited data**: Use Tier 1 cell lines (K562, GM12878, H1-hESC) or Roadmap Epigenomics as proxies. Document the mismatch explicitly.
+**If tissue has limited data**: Use Tier 1 cell lines (K562, GM12878, H1) or Roadmap Epigenomics as proxies. Document the mismatch explicitly.
 
 ## Step 2: Find Disease-Relevant ENCODE Data
 
@@ -94,6 +96,8 @@ encode_search_experiments(assay_title="CRISPR screen", organ="...")
 
 ## Step 3: Cross-Reference with Disease Databases
 
+PubMed, ClinicalTrials.gov, Open Targets and bioRxiv are separate MCP servers that this plugin does not include. Make the calls below only when the user has that server connected; otherwise give the user the search terms and links.
+
 ### PubMed — Disease Literature
 ```
 search_articles(query="[DISEASE] AND (ENCODE OR regulatory element OR enhancer)")
@@ -115,7 +119,7 @@ Link trials: `encode_link_reference(experiment_accession="ENCSR...", reference_t
 ```
 search_entities(query_strings=["[GENE_NAME]"])
 query_open_targets_graphql(
-    query_string="query target($ensemblId: String!) { target(ensemblId: $ensemblId) { approvedSymbol knownDrugs { rows { drug { name } phase mechanismOfAction } } } }",
+    query_string="query target($ensemblId: String!) { target(ensemblId: $ensemblId) { approvedSymbol drugAndClinicalCandidates { count rows { maxClinicalStage drug { name mechanismsOfAction { rows { mechanismOfAction } } } } } } }",
     variables={"ensemblId": "ENSG..."}
 )
 ```
@@ -141,8 +145,9 @@ encode_link_reference(experiment_accession="ENCSR...", reference_type="preprint_
 
 Retrieve functional data files:
 ```
-encode_list_files(experiment_accession="ENCSR...", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38", preferred_default=True)
+encode_list_files(experiment_accession="ENCSR...", file_format="bed", assembly="GRCh38", preferred_default=True)
 ```
+Histone ChIP-seq peak files are "replicated peaks" and "pseudoreplicated peaks"; ENCODE4-processed experiments, replicated ones included, usually flag their pseudoreplicated peaks as preferred_default, and some older ENCODE3 runs flag replicated peaks. ENCODE has almost no "IDR thresholded peaks" for histone marks. Use output_type="IDR thresholded peaks" for TF ChIP-seq. ATAC-seq also has IDR thresholded peaks, but ENCODE never marks them preferred_default; its preferred_default peaks are "pseudoreplicated peaks" or "replicated peaks". DNase-seq peak files are output_type="peaks".
 
 ### GWAS Variant Interpretation Workflow (Maurano 2012 + Finucane 2015)
 
@@ -172,9 +177,10 @@ This reduces a typical locus from 50-200 LD variants to 1-5 high-confidence cand
 encode_search_experiments(assay_title="ATAC-seq", organ="...", biosample_type="tissue")
 encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", organ="...")
 encode_search_experiments(assay_title="TF ChIP-seq", organ="...")
-encode_search_experiments(assay_title="Hi-C", organ="...")
+encode_search_experiments(assay_title="intact Hi-C", organ="...")
 encode_search_experiments(assay_title="total RNA-seq", organ="...", biosample_type="tissue")
 ```
+Most ENCODE Hi-C experiments are "intact Hi-C"; the others are "in situ Hi-C", "dilution Hi-C", "Hi-C" and "capture Hi-C".
 
 ## Step 6: Identify Therapeutic Targets
 
@@ -184,13 +190,13 @@ Connect ENCODE regulatory elements to druggable targets (Ochoa et al. 2021).
 - GWAS variant disrupts an enhancer (ENCODE annotation)
 - Enhancer regulates Gene X (ABC model / Hi-C)
 - Gene X is druggable (Open Targets tractability)
-- Existing drug targets Gene X (Open Targets knownDrugs)
+- Existing drug targets Gene X (Open Targets drugAndClinicalCandidates)
 - Clinical trials test that drug (ClinicalTrials.gov)
 
 ```
 search_entities(query_strings=["[GENE_NAME]"])
 query_open_targets_graphql(
-    query_string="query target($ensemblId: String!) { target(ensemblId: $ensemblId) { approvedSymbol tractability { label modality value } knownDrugs { count rows { drug { name } phase status } } } }",
+    query_string="query target($ensemblId: String!) { target(ensemblId: $ensemblId) { approvedSymbol tractability { label modality value } drugAndClinicalCandidates { count rows { maxClinicalStage drug { name } } } } }",
     variables={"ensemblId": "ENSG..."}
 )
 ```
@@ -242,7 +248,7 @@ encode_log_derived_file(
     source_accessions=["ENCSR...", "ENCSR..."],
     description="Disease regulatory model - active enhancers overlapping GWAS loci",
     file_type="disease_model", tool_used="bedtools intersect + ABC model",
-    parameters="GRCh38, IDR thresholded peaks, ABC score > 0.015"
+    parameters="GRCh38, H3K27ac replicated peaks, ATAC-seq IDR thresholded peaks, ABC score > 0.015"
 )
 encode_get_citations(export_format="bibtex")
 encode_export_data(format="csv")
@@ -312,21 +318,22 @@ Multiple LD variants may overlap regulatory elements by chance. Enrichment testi
 encode_get_facets(organ="brain", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (excerpt of the `assay_title` facet; counts as of September 2026):
 ```json
 {
   "assay_title": [
-    {"term": "Histone ChIP-seq", "count": 120},
-    {"term": "TF ChIP-seq", "count": 45},
-    {"term": "ATAC-seq", "count": 32},
-    {"term": "total RNA-seq", "count": 28},
-    {"term": "DNase-seq", "count": 22},
-    {"term": "Hi-C", "count": 8}
+    {"term": "DNase-seq", "count": 825},
+    {"term": "Histone ChIP-seq", "count": 375},
+    {"term": "TF ChIP-seq", "count": 165},
+    {"term": "total RNA-seq", "count": 143},
+    {"term": "in situ Hi-C", "count": 15},
+    {"term": "ATAC-seq", "count": 14},
+    {"term": "intact Hi-C", "count": 5}
   ]
 }
 ```
 
-**Interpretation**: Extensive brain epigenomic data available. Histone ChIP-seq (120 experiments) and ATAC-seq (32) provide the strongest regulatory element maps.
+**Interpretation**: Extensive brain epigenomic data available. DNase-seq (825 experiments) and Histone ChIP-seq (375) provide the strongest regulatory element maps; ATAC-seq (14) is sparse for brain.
 
 ### Step 2: Find brain enhancer experiments
 
@@ -338,22 +345,24 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR100BRN", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "brain tissue male adult (54 years)"}
+    {"accession": "ENCSR946LTR", "assay_title": "Histone ChIP-seq", "target": "H3K27ac", "biosample_summary": "Homo sapiens with Alzheimer's disease; dorsolateral prefrontal cortex tissue female adult (89 years)"}
   ],
-  "total": 24,
+  "total": 85,
   "limit": 25,
   "offset": 0,
-  "has_more": false,
-  "next_offset": null
+  "has_more": true,
+  "next_offset": 25
 }
 ```
+
+One of the 25 results is shown. ENCODE has H3K27ac from dorsolateral prefrontal cortex of donors with Alzheimer's disease, with mild cognitive impairment, and without either.
 
 ### Step 3: Cross-reference with Alzheimer's GWAS variants
 
 Using → **gwas-catalog** skill:
 ```
 # Query GWAS Catalog for Alzheimer's disease associations
-GET https://www.ebi.ac.uk/gwas/rest/api/associations?efoTrait=EFO_0000249
+GET https://www.ebi.ac.uk/gwas/rest/api/v2/associations?efo_id=MONDO_0004975
 ```
 
 Intersect GWAS variants with ENCODE brain H3K27ac peaks to identify risk variants in active brain enhancers.
@@ -397,30 +406,32 @@ encode_summarize_collection()
 encode_get_facets(organ="brain", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (excerpt of the `assay_title` facet; counts as of September 2026):
 ```json
 {
   "assay_title": [
-    {"term": "Histone ChIP-seq", "count": 120},
-    {"term": "ATAC-seq", "count": 32},
-    {"term": "total RNA-seq", "count": 28},
-    {"term": "Hi-C", "count": 8}
+    {"term": "Histone ChIP-seq", "count": 375},
+    {"term": "total RNA-seq", "count": 143},
+    {"term": "in situ Hi-C", "count": 15},
+    {"term": "ATAC-seq", "count": 14},
+    {"term": "intact Hi-C", "count": 5}
   ]
 }
 ```
 
 ### 2. Find experiments for disease-relevant cell types
+ENCODE has no ATAC-seq with the biosample terms "microglia", "astrocyte" or "neuron"; it does have ATAC-seq on "motor neuron" cells derived from donors with amyotrophic lateral sclerosis (ALS):
 ```
-encode_search_experiments(assay_title="ATAC-seq", biosample_term_name="microglia", organism="Homo sapiens")
+encode_search_experiments(assay_title="ATAC-seq", biosample_term_name="motor neuron", organism="Homo sapiens")
 ```
 
 Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR200MIC", "assay_title": "ATAC-seq", "biosample_summary": "microglia", "status": "released"}
+    {"accession": "ENCSR812ZKP", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens from a donor with amyotrophic lateral sclerosis; motor neuron", "status": "released"}
   ],
-  "total": 4,
+  "total": 10,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -429,24 +440,25 @@ Expected output:
 ```
 
 ### 3. Get citations for disease research
+Citations come from tracked experiments, so track the experiment first (`encode_track_experiment(accession="ENCSR425FUS")`, H3K27ac in ALS motor neurons):
 ```
-encode_get_citations(accession="ENCSR100BRN")
+encode_get_citations(accession="ENCSR425FUS")
 ```
 
-Expected output:
+Expected output (author list and abstract shortened here; the tool returns them in full):
 ```json
 {
   "publications": [
     {
       "id": 1,
-      "experiment_accession": "ENCSR100BRN",
-      "pmid": "31234567",
-      "doi": "10.1038/s41586-023-06345-2",
-      "title": "Brain enhancer atlas reveals Alzheimer regulatory mechanisms",
-      "authors": "Li YE, Preissl S, Hou X",
-      "journal": "Nature",
-      "year": "2023",
-      "abstract": ""
+      "experiment_accession": "ENCSR425FUS",
+      "pmid": "35045337",
+      "doi": "10.1016/j.neuron.2021.12.019",
+      "title": "Genome-wide Identification of the Genetic Basis of Amyotrophic Lateral Sclerosis",
+      "authors": "Sai Zhang, Johnathan Cooper-Knock, Annika K. Weimer, ..., Pamela J. Shaw, and Michael P. Snyder",
+      "journal": "Neuron",
+      "year": "2022",
+      "abstract": "Amyotrophic lateral sclerosis (ALS) is a complex disease leading to motor neuron death. ..."
     }
   ],
   "count": 1

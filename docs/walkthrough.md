@@ -1,4 +1,4 @@
-# ENCODE MCP Walkthrough
+# ENCODE Toolkit Walkthrough
 
 *Author: Dr. Alex M. Mawla, PhD*
 
@@ -27,7 +27,9 @@ A hands-on guide to querying, downloading, and managing ENCODE genomics data usi
 
 ### Installation
 
-Add the ENCODE MCP server to your Claude configuration. No separate install step is needed when using `uvx`:
+In Claude Code, the plugin is the simplest route: install it as the [README](../README.md#quick-start) shows and the server, its 20 tools and the 47 skills are set up for you, with nothing to add with `claude mcp add`. The plugin needs `uv` and Python 3.10 or later.
+
+To use the server on its own, add it to your Claude configuration. No separate install step is needed when using `uvx`:
 
 **Claude Desktop** (`~/Library/Application Support/Claude/claude_desktop_config.json`):
 
@@ -48,7 +50,7 @@ Add the ENCODE MCP server to your Claude configuration. No separate install step
 claude mcp add encode -- uvx encode-toolkit
 ```
 
-Restart Claude after adding the config. You should see "ENCODE Project" listed in your available tools.
+Restart Claude after adding the config. The server is registered as `encode` (it names itself "ENCODE Toolkit"), and its 20 `encode_*` tools appear in your available tools.
 
 ### Authentication
 
@@ -65,29 +67,30 @@ Before searching, it helps to know what's available. ENCODE has thousands of exp
 > **You:** What assay types are available on ENCODE?
 
 Claude calls `encode_get_metadata(metadata_type="assays")`. The reply is
-`{"metadata_type": "assays", "values": [...], "count": 79}`; the 79 `values` read:
+`{"metadata_type": "assays", "values": [...], "count": 80}`; the 80 `values` begin:
 
 ```
-Histone ChIP-seq, TF ChIP-seq, ATAC-seq, DNase-seq, total RNA-seq,
-polyA plus RNA-seq, Hi-C, intact Hi-C, Micro-C, CUT&RUN, CUT&Tag,
-STARR-seq, MPRA, CRISPR screen, eCLIP, WGBS, RRBS, ...
+Histone ChIP-seq, TF ChIP-seq, Control ChIP-seq, Mint-ChIP-seq,
+Control Mint-ChIP-seq, ATAC-seq, DNase-seq, GM DNase-seq, FAIRE-seq,
+MNase-seq, snATAC-seq, total RNA-seq, polyA plus RNA-seq, ...
 ```
 
 These are ENCODE's own assay titles, so they are exactly what the search filters
 accept. Note there is no bare `"RNA-seq"` title -- use `"total RNA-seq"` or
-`"polyA plus RNA-seq"`.
+`"polyA plus RNA-seq"` -- and most Hi-C experiments are titled `"intact Hi-C"` or
+`"in situ Hi-C"`. ENCODE has no experiments titled CUT&RUN, CUT&Tag or Micro-C.
 
 You can do this for any filter dimension:
 
 > **You:** What organs have data on ENCODE?
 
-`encode_get_metadata(metadata_type="organs")` returns 66 values:
+`encode_get_metadata(metadata_type="organs")` returns 66 values, among them
 `blood, brain, liver, lung, heart, kidney, pancreas, intestine, spleen, thymus, ...`
 
 > **You:** What genome assemblies are available?
 
 `encode_get_metadata(metadata_type="assemblies")` returns 17 values:
-`GRCh38, hg19, mm10, mm9, GRCm39, dm6, ce11, ...`
+`GRCh38, hg19, mm10, mm9, GRCm39, dm6, dm3, ce11, ...`
 
 ### Get live counts with facets
 
@@ -101,13 +104,13 @@ Each key of the reply is an ENCODE facet field and each value is a list of
 
 ```
 "target.label":
+  { "term": "H3K4me3",  "count": 14 }
+  { "term": "H3K27ac",  "count": 13 }
   { "term": "H3K27me3", "count": 12 }
-  { "term": "H3K4me3",  "count": 11 }
-  { "term": "H3K27ac",  "count": 10 }
-  { "term": "H3K4me1",  "count":  9 }
-  { "term": "H3K36me3", "count":  8 }
-  { "term": "H3K9me3",  "count":  7 }
-  ...
+  { "term": "H3K9me3",  "count": 12 }
+  { "term": "H3K4me1",  "count": 11 }
+  { "term": "H3K36me3", "count": 10 }
+  { "term": "H3K9ac",   "count":  1 }
 ```
 
 Which facet fields come back depends on `search_type` and the filters --
@@ -127,7 +130,7 @@ More facet examples:
 
 ## 3. Searching for Experiments
 
-The main search tool lets you combine 20+ filters to find exactly the experiments you need.
+The main search tool lets you combine 19 filters to find exactly the experiments you need.
 
 ### Basic searches
 
@@ -143,10 +146,10 @@ Returns a structured table:
 ```
 Found 66 experiments (showing 25):
 
-Accession     Assay              Target     Biosample         Status
-ENCSR133RZO   Histone ChIP-seq   H3K27me3   pancreas tissue   released
-ENCSR456ABC   Histone ChIP-seq   H3K4me3    pancreas tissue   released
-ENCSR789DEF   Histone ChIP-seq   H3K27ac    pancreas tissue   released
+Accession     Assay              Target     Biosample                                  Status
+ENCSR133RZO   Histone ChIP-seq   H3K27me3   pancreas tissue female child (16 years)    released
+ENCSR511LIV   Histone ChIP-seq   H3K27me3   pancreas tissue female adult (61 years)    released
+ENCSR368EPJ   Histone ChIP-seq   H3K9me3    pancreas tissue female adult (59 years)    released
 ...
 ```
 
@@ -185,19 +188,23 @@ organ="brain"
 
 When you're not sure which filters to use, free-text search works across all fields:
 
-> **You:** Search ENCODE for CRISPR screen experiments in pancreatic cells.
+> **You:** Search ENCODE for anything on pancreatic islets.
 
 ```
-search_term="CRISPR screen pancreatic"
+search_term="pancreatic islet"
 ```
+
+Free text searches ENCODE `Experiment` objects only. CRISPR screens, MPRA and STARR-seq are
+`FunctionalCharacterizationExperiment` objects, which `search_term` alone does not reach; name the
+assay instead, for example `assay_title="CRISPR screen"`.
 
 ### Date-filtered search
 
 > **You:** Find experiments released in the last year.
 
 ```
-date_released_from="2025-01-01"
-date_released_to="2026-03-06"
+date_released_from="2025-12-22"
+date_released_to="2026-12-22"
 ```
 
 ### Pagination
@@ -230,24 +237,26 @@ Claude calls `encode_get_experiment` with `accession="ENCSR133RZO"` and returns:
 Experiment: ENCSR133RZO
   Assay:       Histone ChIP-seq
   Target:      H3K27me3
-  Organism:    Homo sapiens
-  Biosample:   pancreas, tissue, adult
+  Biosample:   Homo sapiens pancreas tissue female child (16 years)
   Assembly:    GRCh38
-  Status:      released
-  Lab:         Bernstein (Broad Institute)
-  Replicates:  2 (isogenic)
+  Status:      released (2021-06-24)
+  Lab:         Bradley Bernstein, Broad
+  Replicates:  1 biological, 2 technical (unreplicated)
+  Control:     ENCSR618UQQ
 
-Files: 24 total
-  6 fastq (raw reads)
-  4 bam (alignments)
-  8 bed (peaks)
-  6 bigWig (signal tracks)
+Files: 14 total
+  8 fastq (reads)
+  2 bam (alignments, unfiltered alignments)
+  2 bigWig (fold change over control, signal p-value)
+  1 bed + 1 bigBed (pseudoreplicated peaks)
 
 Audit:
-  2 warnings, 0 errors
+  0 errors, 0 not compliant, 8 warnings, 2 internal action
 ```
 
-This gives you everything: metadata, file inventory, quality audit status, and control experiments.
+This gives you the metadata, the file inventory, the audit counts and the possible controls.
+It does not include QC metric values such as FRiP or NSC; those are on the experiment's
+page at encodeproject.org.
 
 ---
 
@@ -260,15 +269,16 @@ This gives you everything: metadata, file inventory, quality audit status, and c
 Claude calls `encode_list_files` with `experiment_accession="ENCSR133RZO"` and `file_format="bed"`:
 
 ```
-8 BED files found:
+1 BED file found:
 
 Accession     Type              Output Type                 Assembly   Size
-ENCFF635JIA   bed narrowPeak    IDR thresholded peaks       GRCh38     1.2 MB
-ENCFF388RZD   bed narrowPeak    pseudoreplicated peaks      GRCh38     2.8 MB
-ENCFF901XYZ   bed narrowPeak    replicated peaks            GRCh38     1.5 MB
-ENCFF234ABC   bed broadPeak     IDR thresholded peaks       GRCh38     3.1 MB
-...
+ENCFF635JIA   bed narrowPeak    pseudoreplicated peaks      GRCh38     39.5 KB
 ```
+
+ENCSR133RZO has a single biological replicate, so its peaks are "pseudoreplicated
+peaks"; histone ChIP-seq with two replicates has "replicated peaks". Histone ChIP-seq
+has no "IDR thresholded peaks" -- those exist for TF ChIP-seq and ATAC-seq only.
+The same peaks also come as a bigBed file (ENCFF199LSM, `file_format="bigBed"`).
 
 ### Get the recommended files
 
@@ -280,18 +290,28 @@ ENCODE marks certain files as "preferred default" -- these are the recommended a
 preferred_default=True
 ```
 
+```
+3 files:
+  ENCFF199LSM   bigBed   pseudoreplicated peaks   179.0 KB
+  ENCFF635JIA   bed      pseudoreplicated peaks    39.5 KB
+  ENCFF387ALH   bigWig   signal p-value             1.2 GB
+```
+
 ### Search files across all experiments
 
 This is powerful when you need a specific file type from many experiments at once:
 
-> **You:** Find all IDR thresholded peak files for H3K27me3 in GRCh38.
+> **You:** Find all replicated peak files for H3K27me3 in GRCh38.
 
 Claude calls `encode_search_files` with:
-- `output_type="IDR thresholded peaks"`
+- `output_type="replicated peaks"`
 - `target="H3K27me3"`
 - `assembly="GRCh38"`
 
-Returns files from every matching experiment in one table.
+Returns files from every matching experiment in one table: 626 files match, and the
+first 25 come back with `has_more` true and `next_offset` 25. Single-replicate
+experiments such as ENCSR133RZO are not among them; ask for `"pseudoreplicated peaks"`
+to get theirs.
 
 ### Inspect a single file
 
@@ -307,18 +327,23 @@ Sequencing details such as read length, run type or paired-end mate are not part
 
 ### Download specific files
 
-> **You:** Download ENCFF635JIA and ENCFF388RZD to ~/data/encode.
+> **You:** Download ENCFF635JIA and ENCFF199LSM to /data/encode.
 
 Claude calls `encode_download_files` with:
-- `file_accessions=["ENCFF635JIA", "ENCFF388RZD"]`
-- `download_dir="~/data/encode"`
+- `file_accessions=["ENCFF635JIA", "ENCFF199LSM"]`
+- `download_dir="/data/encode"`
+
+`~` is expanded, so `download_dir="~/data"` works too. A relative path starts at the project
+folder when the client names one (Claude Code sets `CLAUDE_PROJECT_DIR`), otherwise at the
+server's working directory. Each file is written to a uniquely named `<name>.<random>.part` file first and replaces the target
+only after its MD5 check passes.
 
 ```
 Downloaded 2 files:
-  ~/data/encode/ENCFF635JIA.bed.gz   1.2 MB   MD5 verified
-  ~/data/encode/ENCFF388RZD.bed.gz   2.8 MB   MD5 verified
+  /data/encode/ENCFF635JIA.bed.gz    39.5 KB   MD5 verified
+  /data/encode/ENCFF199LSM.bigBed   179.0 KB   MD5 verified
 
-Total: 4.0 MB
+Total: 218.6 KB
 ```
 
 ### Organize downloads by experiment
@@ -331,10 +356,10 @@ organize_by="experiment"
 
 Creates:
 ```
-~/data/encode/
+/data/encode/
   ENCSR133RZO/
     ENCFF635JIA.bed.gz
-    ENCFF388RZD.bed.gz
+    ENCFF199LSM.bigBed
 ```
 
 Other organization modes:
@@ -348,19 +373,23 @@ The most powerful download workflow combines search and download in one step. It
 
 **Step 1: Preview**
 
-> **You:** Download all BED files from human pancreas ChIP-seq to ~/data/encode.
+> **You:** Download all BED files from human pancreas ChIP-seq to /data/encode.
 
 Claude calls `encode_batch_download` with `dry_run=True` (default):
 
 ```
-Preview: Found 142 files (387 MB total)
+Preview: Found 100 files (89.5 MB). Set dry_run=False to download.
 
-  42 bed narrowPeak files
-  38 bed broadPeak files
-  62 bed other files
+  52 pseudoreplicated peaks
+  36 peaks
+  12 replicated peaks
 
-Set dry_run=False to download. Files will be organized by experiment.
+More files match (has_more is true, next_offset 100). Files will be organized by experiment.
 ```
+
+The preview stops at `limit` (100 by default). All 369 BED files of human pancreas
+histone ChIP-seq come to 446.7 MB; adding `assembly="GRCh38"` and
+`preferred_default=True` narrows them to the recommended peak files.
 
 **Step 2: Confirm**
 
@@ -370,13 +399,13 @@ Claude calls again with `dry_run=False` and the download begins.
 
 ### Filtered batch downloads
 
-> **You:** Download only the IDR thresholded peaks for H3K27me3 in GRCh38 assembly to ~/data/peaks.
+> **You:** Download only the replicated peaks for H3K27me3 in GRCh38 assembly to /data/peaks.
 
 ```
-output_type="IDR thresholded peaks"
+output_type="replicated peaks"
 target="H3K27me3"
 assembly="GRCh38"
-download_dir="~/data/peaks"
+download_dir="/data/peaks"
 dry_run=False
 ```
 
@@ -404,8 +433,8 @@ Claude calls `encode_track_experiment` with `accession="ENCSR133RZO"`:
 ```
 tracking: ENCSR133RZO -> tracked
   Auto-linked references: 1 (geo_accession GSE187091)
-  Publications found: 2
-  Pipelines found: 1 (Histone ChIP-seq 2 (unreplicated), v1.7.1)
+  Publications found: 0
+  Pipelines found: 1 (ENCODE4 v1.8.0 GRCh38, version 1.8.0, 9 software tools)
 ```
 
 The reply carries `tracking` (`accession` plus an `action` of `"tracked"` or
@@ -419,10 +448,10 @@ This fetches and stores:
 
 ### Add notes
 
-> **You:** Track ENCSR456ABC and add a note: "Use as positive control for pancreas analysis."
+> **You:** Track ENCSR747VED and add a note: "Use as positive control for pancreas analysis."
 
 ```
-accession="ENCSR456ABC"
+accession="ENCSR747VED"
 notes="Use as positive control for pancreas analysis."
 ```
 
@@ -436,9 +465,9 @@ Claude calls `encode_list_tracked`:
 3 tracked experiments:
 
 Accession     Assay              Target     Organ      Publications   Notes
-ENCSR133RZO   Histone ChIP-seq   H3K27me3   pancreas   2              --
-ENCSR456ABC   Histone ChIP-seq   H3K4me3    pancreas   1              Use as positive control
-ENCSR789DEF   ATAC-seq           --         brain      3              --
+ENCSR312LQX   ATAC-seq           --         brain      0              --
+ENCSR747VED   Histone ChIP-seq   H3K4me3    pancreas   1              Use as positive control
+ENCSR133RZO   Histone ChIP-seq   H3K27me3   pancreas   0              --
 ```
 
 ### Filter your library
@@ -463,23 +492,22 @@ Export publications from your tracked experiments in standard citation formats f
 
 ### View publications
 
-> **You:** What publications are associated with ENCSR133RZO?
+> **You:** What publications are associated with ENCSR747VED?
 
-Claude calls `encode_get_citations` with `accession="ENCSR133RZO"`:
+Claude calls `encode_get_citations` with `accession="ENCSR747VED"`:
 
 ```
-2 publications:
+1 publication:
 
-1. Smith et al. (2023) "Chromatin landscape of the human pancreas"
-   Nature Genetics, DOI: 10.1038/ng.xxxx, PMID: 12345678
-
-2. ENCODE Consortium (2020) "Expanded encyclopaedias of DNA elements..."
-   Nature, DOI: 10.1038/s41586-020-2493-4, PMID: 32728249
+1. Zhang J, Lee D, Dhiman V, et al. (2020) "An integrative ENCODE resource for cancer genomics"
+   Nature Communications, DOI: 10.1038/s41467-020-14743-w, PMID: 32728046
 ```
 
-In JSON mode the tool returns `{"publications": [...], "count": 2}`, where each
+In JSON mode the tool returns `{"publications": [...], "count": 1}`, where each
 publication carries `id`, `experiment_accession`, `pmid`, `doi`, `title`, `authors`,
-`journal`, `year` and `abstract`.
+`journal`, `year` and `abstract`. Publications come only from the experiment's ENCODE
+record, and many experiments cite none: `accession="ENCSR133RZO"` returns
+`{"publications": [], "count": 0}`. Attach papers yourself with `encode_link_reference`.
 
 ### Export as BibTeX
 
@@ -490,26 +518,18 @@ Claude calls `encode_get_citations` with `export_format="bibtex"`:
 The reply is raw BibTeX text (not JSON), one entry per stored publication, keyed by PMID:
 
 ```bibtex
-@article{12345678,
-  title = {Chromatin landscape of the human pancreas},
-  author = {Smith J and Jones A and Lee B},
-  journal = {Nature Genetics},
-  year = {2023},
-  doi = {10.1038/ng.xxxx},
-  pmid = {12345678},
-  note = {ENCODE experiment: ENCSR133RZO},
-}
-
-@article{32728249,
-  title = {Expanded encyclopaedias of DNA elements in the human and mouse genomes},
-  author = {ENCODE Project Consortium and Moore JE and Purcaro MJ},
-  journal = {Nature},
+@article{32728046,
+  title = {An integrative ENCODE resource for cancer genomics},
+  author = {Jing Zhang* and Donghoon Lee* and Vineet Dhiman* and ...},
+  journal = {Nature Communications},
   year = {2020},
-  doi = {10.1038/s41586-020-2493-4},
-  pmid = {32728249},
-  note = {ENCODE experiment: ENCSR133RZO},
+  doi = {10.1038/s41467-020-14743-w},
+  pmid = {32728046},
+  note = {ENCODE experiment: ENCSR747VED},
 }
 ```
+
+(The author list is shortened here; the export carries every author.)
 
 ### Export as RIS (for Endnote, Zotero, Mendeley)
 
@@ -521,15 +541,17 @@ export_format="ris"
 
 ```
 TY  - JOUR
-TI  - Chromatin landscape of the human pancreas
-AU  - Smith J
-AU  - Jones A
-AU  - Lee B
-JO  - Nature Genetics
-PY  - 2023
-DO  - 10.1038/ng.xxxx
-AN  - PMID:12345678
-N1  - ENCODE experiment: ENCSR133RZO
+TI  - An integrative ENCODE resource for cancer genomics
+AU  - Jing Zhang*
+AU  - Donghoon Lee*
+AU  - Vineet Dhiman*
+...
+JO  - Nature Communications
+PY  - 2020
+DO  - 10.1038/s41467-020-14743-w
+AN  - PMID:32728046
+N1  - ENCODE experiment: ENCSR747VED
+AB  - ...
 ER  -
 ```
 
@@ -539,22 +561,22 @@ ER  -
 
 Before combining data from two experiments in a joint analysis, check whether they're compatible.
 
-> **You:** Are ENCSR133RZO and ENCSR456ABC compatible for combined analysis?
+> **You:** Are ENCSR133RZO and ENCSR747VED compatible for combined analysis?
 
 Both experiments must be tracked first. Claude calls
-`encode_compare_experiments(accession1="ENCSR133RZO", accession2="ENCSR456ABC")`:
+`encode_compare_experiments(accession1="ENCSR133RZO", accession2="ENCSR747VED")`:
 
 ```json
 {
   "experiment_1": {
     "accession": "ENCSR133RZO",
     "assay": "Histone ChIP-seq",
-    "biosample": "pancreas tissue female child (16 years)"
+    "biosample": "Homo sapiens pancreas tissue female child (16 years)"
   },
   "experiment_2": {
-    "accession": "ENCSR456ABC",
+    "accession": "ENCSR747VED",
     "assay": "Histone ChIP-seq",
-    "biosample": "pancreas tissue male adult (37 years)"
+    "biosample": "Homo sapiens pancreas tissue male adult (34 years)"
   },
   "verdict": "COMPATIBLE_WITH_CAVEATS",
   "recommendation": "These experiments can be compared, but the warnings should be addressed in your analysis.",
@@ -578,12 +600,12 @@ Both experiments must be tracked first. Claude calls
 
 ### Incompatible experiments
 
-> **You:** Can I combine ENCSR133RZO (human pancreas) with ENCSR789DEF (mouse brain)?
+> **You:** Can I combine ENCSR133RZO (human pancreas) with ENCSR312LQX (mouse hindbrain)?
 
 ```json
 {
-  "experiment_1": { "accession": "ENCSR133RZO", "assay": "Histone ChIP-seq", "biosample": "pancreas tissue female child (16 years)" },
-  "experiment_2": { "accession": "ENCSR789DEF", "assay": "ATAC-seq", "biosample": "brain tissue male adult (8 weeks)" },
+  "experiment_1": { "accession": "ENCSR133RZO", "assay": "Histone ChIP-seq", "biosample": "Homo sapiens pancreas tissue female child (16 years)" },
+  "experiment_2": { "accession": "ENCSR312LQX", "assay": "ATAC-seq", "biosample": "Mus musculus strain B6NTac;B6NCrl/Lap hindbrain tissue postnatal (0 days)" },
   "verdict": "NOT_COMPATIBLE",
   "recommendation": "These experiments have fundamental incompatibilities that must be resolved before combined analysis.",
   "compatible_aspects": [
@@ -595,13 +617,15 @@ Both experiments must be tracked first. Claude calls
   ],
   "warnings": [
     "Different assay types: Histone ChIP-seq vs ATAC-seq. Multi-omic integration may be needed.",
-    "Different organs/tissues: pancreas vs brain."
+    "Different organs/tissues: pancreas vs brain.",
+    "Different replication: unreplicated vs isogenic.",
+    "Different labs: Bradley Bernstein, Broad vs Bing Ren, UCSD. Batch effects possible."
   ]
 }
 ```
 
 If either accession has not been tracked, the reply is a single key:
-`{"error": "Experiment ENCSR789DEF not tracked. Track it first."}`
+`{"error": "Experiment ENCSR312LQX not tracked. Track it first."}`
 
 ---
 
@@ -658,7 +682,7 @@ Claude calls `encode_get_provenance(file_path="~/analysis/pancreas_h3k27me3_filt
     {
       "accession": "ENCSR133RZO",
       "assay_title": "Histone ChIP-seq",
-      "biosample_summary": "pancreas tissue female child (16 years)",
+      "biosample_summary": "Homo sapiens pancreas tissue female child (16 years)",
       "organism": "Homo sapiens"
     },
     {
@@ -694,17 +718,20 @@ Here are end-to-end workflows showing how the tools chain together for real rese
 
 ### Workflow A: Histone Mark Survey
 
-**Goal:** Survey all histone ChIP-seq marks available for human pancreas and download the IDR peak files.
+**Goal:** Survey all histone ChIP-seq marks available for human pancreas and download the recommended peak files.
 
 ```
 Step 1: "What histone marks have ChIP-seq data for human pancreas tissue?"
-         -> encode_get_facets shows 8 marks with experiment counts
+         -> encode_get_facets shows 7 marks with experiment counts
 
 Step 2: "Find all the histone ChIP-seq experiments for pancreas tissue."
          -> encode_search_experiments returns 66 experiments
 
-Step 3: "Download all the IDR thresholded peaks in GRCh38 to ~/data/pancreas_peaks."
-         -> encode_batch_download (dry_run) shows 58 files, 120 MB
+Step 3: "Download the preferred default GRCh38 peak files to /data/pancreas_peaks."
+         -> encode_batch_download (dry_run, limit=200) shows 109 files, 90.0 MB:
+            101 pseudoreplicated peaks (the preferred default even for some
+            replicated experiments) and 8 replicated peaks
+            (histone ChIP-seq has no IDR peaks)
          -> "Go ahead" -> downloads with MD5 verification
 
 Step 4: "Track all these experiments."
@@ -720,16 +747,17 @@ Step 5: "Export all my citations as BibTeX."
 
 ```
 Step 1: "Find ATAC-seq experiments on human liver tissue."
-         -> encode_search_experiments returns 12 experiments
+         -> encode_search_experiments returns 8 experiments
 
 Step 2: "And for pancreas?"
-         -> another search returns 8 experiments
+         -> another search returns 9 experiments
 
-Step 3: "Track ENCSR111AAA (liver) and ENCSR222BBB (pancreas)."
-         -> both tracked with publications
+Step 3: "Track ENCSR124NNL (liver) and ENCSR530XBF (pancreas)."
+         -> both tracked with their pipelines (neither cites a publication)
 
 Step 4: "Are these two experiments compatible for combined analysis?"
          -> encode_compare_experiments confirms same organism, assembly, assay
+            and lab, and warns that the organs differ
 
 Step 5: "Download the preferred default bigWig signal tracks for both."
          -> encode_list_files with preferred_default=True for each
@@ -749,16 +777,17 @@ Step 1: "What assay types have data for GM12878 on ENCODE?"
             (encode_get_facets narrows by assay_title, organism, organ or
              biosample_type -- not by an individual cell line)
          -> One search per assay gives the breakdown:
-            TF ChIP-seq (200+), ATAC-seq (15), total RNA-seq (30), Hi-C (8)...
+            TF ChIP-seq (189), intact Hi-C (68), Control ChIP-seq (32), Histone ChIP-seq (15),
+            polyA plus RNA-seq (14), ... in situ Hi-C (6), total RNA-seq (5), DNase-seq (4), ATAC-seq (2)...
 
 Step 2: "Find H3K27ac ChIP-seq for GM12878."
-         -> 6 experiments found
+         -> 1 experiment found
 
 Step 3: "Find ATAC-seq for GM12878."
-         -> 15 experiments found
+         -> 2 experiments found
 
 Step 4: "Find total RNA-seq for GM12878."
-         -> 30 experiments found
+         -> 5 experiments found
 
 Step 5: "Download the recommended peak files and signal tracks for these
           experiments, organized by experiment."
@@ -827,13 +856,16 @@ Most ENCODE data is public. You only need credentials for unreleased or embargoe
 
 > **You:** Store my ENCODE credentials. My access key is ABCD1234 and my secret key is EFGH5678.
 
-Credentials are stored in your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker) and encrypted at rest. They are never stored in plaintext.
+Keys set in the plugin's two credential options (the `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` environment variables) take priority; they stay in memory and are never stored. Keys you store this way go to your OS keyring (macOS Keychain, Linux Secret Service, Windows Credential Locker). Without a keyring they go to `~/.encode_connector/credentials.enc`, a file only your account can read, encrypted with a key derived from the machine and user name, so it does not protect against someone who can read your files.
 
 Get your access keys from your [ENCODE profile](https://www.encodeproject.org/).
 
 ### Remove credentials
 
 > **You:** Clear my ENCODE credentials.
+
+`encode_manage_credentials(action="clear")` checks that the stored keys are gone and returns
+`success: false` if anything is left.
 
 ---
 
@@ -846,8 +878,8 @@ Get your access keys from your [ENCODE profile](https://www.encodeproject.org/).
 | Search experiments | "Find ATAC-seq on human liver tissue" |
 | Experiment details | "Show me details for ENCSR133RZO" |
 | List files | "What BED files does ENCSR133RZO have?" |
-| Search files globally | "Find all IDR peaks for H3K27me3 in GRCh38" |
-| Download files | "Download ENCFF635JIA to ~/data" |
+| Search files globally | "Find replicated peaks for H3K27me3 in GRCh38" |
+| Download files | "Download ENCFF635JIA to /data/encode" |
 | Batch download | "Download all BED files from pancreas ChIP-seq" |
 | Track experiment | "Track ENCSR133RZO with publications" |
 | View tracked | "Show my tracked experiments" |

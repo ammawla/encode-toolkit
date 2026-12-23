@@ -27,8 +27,8 @@ bwa mem -t 8 -SP5M genome.fa \
 ```
 
 `main.nf` publishes this file as `alignment/{sample}.paired.bam`. It keeps the
-pair information in one file, which pairtools parses directly, and it is the
-ENCODE-recommended approach.
+pair information in one file, which pairtools parses directly. It is the same
+`bwa mem -SP5M` call on both mates that Juicer's `juicer.sh` makes.
 
 ### BWA-MEM Flags for Hi-C
 

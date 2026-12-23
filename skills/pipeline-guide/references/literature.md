@@ -29,11 +29,11 @@
 
 ### Vivian et al. 2017 — Toil workflow engine
 
-- **Citation:** Vivian J, Rao AA, Nothaft FA, Ketchum C, Armstrong J, Novak A, Pfeil J, Narkizian J, Deran AD, Musselman-Brown A, Schmidt H, Amstutz P, Craft B, Goldman M, Rober K, Zhu J, Haussler D, Paten B. Toil enables reproducible, open source, big biomedical data analyses. *Nature Biotechnology*, 35(4), 314-316, 2017.
+- **Citation:** Vivian J, Rao AA, Nothaft FA, Ketchum C, Armstrong J, Novak A, Pfeil J, Narkizian J, Deran AD, Musselman-Brown A, Schmidt H, Amstutz P, Craft B, Goldman M, Rosenbloom K, Cline M, O'Connor B, Hanna M, Birger C, Kent WJ, Patterson DA, Joseph AD, Zhu J, Zaranek S, Getz G, Haussler D, Paten B. Toil enables reproducible, open source, big biomedical data analyses. *Nature Biotechnology*, 35(4), 314-316, 2017.
 - **DOI:** [10.1038/nbt.3772](https://doi.org/10.1038/nbt.3772)
 - **PMID:** 28398314
 - **Citations:** ~400
-- **Key findings:** Introduced Toil, a scalable, efficient workflow engine that supports CWL and WDL workflow languages and can run on multiple cloud platforms (AWS, Google Cloud, Azure) and HPC systems. Toil was used to process the TCGA dataset (over 20,000 samples) and supports ENCODE CWL pipeline specifications. As the original execution engine for many ENCODE pipelines, Toil provides an alternative to Nextflow for running ENCODE-standard analyses, particularly for CWL-based workflows.
+- **Key findings:** Introduced Toil, a scalable, efficient workflow engine that supports CWL and WDL workflow languages and can run on multiple cloud platforms (AWS, Google Cloud, Azure) and HPC systems. Toil was used to process the TCGA dataset (over 20,000 samples). ENCODE's own uniform pipelines are WDL workflows run with Caper/Cromwell, not Toil; Toil is an alternative engine for CWL and WDL workflows.
 
 ---
 
@@ -61,11 +61,11 @@
 
 ### Grüning et al. 2018 — Bioconda package management
 
-- **Citation:** Grüning B, Dale R, Sjodin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Koester J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
+- **Citation:** Grüning B, Dale R, Sjödin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Köster J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
 - **DOI:** [10.1038/s41592-018-0046-7](https://doi.org/10.1038/s41592-018-0046-7)
 - **PMID:** 29967506
 - **Citations:** ~1,200
-- **Key findings:** Introduced Bioconda, a channel for the Conda package manager providing over 3,000 bioinformatics packages with automatic container generation (BioContainers). Bioconda ensures reproducible installation of specific tool versions across platforms. ENCODE pipeline tools (BWA, MACS2, STAR, Bowtie2, Bismark, pairtools, SEACR, etc.) are distributed through Bioconda, and the toolkit's Nextflow configurations use Conda environments as a fallback when containers are not available.
+- **Key findings:** Introduced Bioconda, a channel for the Conda package manager providing over 3,000 bioinformatics packages with automatic container generation (BioContainers). Bioconda ensures reproducible installation of specific tool versions across platforms. The tools the ENCODE Toolkit pipelines run (BWA, MACS2, STAR, Bowtie2, Bismark, pairtools, SEACR, etc.) are distributed through Bioconda, and the bioinformatics-installer skill's Conda environments install them. The toolkit's Nextflow configurations have no Conda profile: the workflows run from the Docker or Singularity image each skill builds.
 
 ---
 
@@ -77,6 +77,6 @@
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
 - **Citations:** ~2,000
-- **Key findings:** Documented the standardized computational pipelines used to process all ENCODE Phase 3 data, including ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C, and DNase-seq pipelines with defined quality metrics for each assay. The pipelines specify exact software versions, reference genomes, and quality thresholds. The pipeline-guide skill maps these ENCODE-standard pipelines to their corresponding toolkit implementations, ensuring that users can reproduce ENCODE data processing with identical parameters.
+- **Key findings:** Documented the standardized computational pipelines used to process all ENCODE Phase 3 data, including ChIP-seq, ATAC-seq, RNA-seq, WGBS, Hi-C, and DNase-seq pipelines with defined quality metrics for each assay. The pipelines specify exact software versions, reference genomes, and quality thresholds. The pipeline-guide skill maps these ENCODE-standard pipelines to their corresponding toolkit implementations. Those are independent Nextflow workflows that follow the same standards; their commands differ from ENCODE's WDL pipelines, so they do not reproduce ENCODE's processing exactly.
 
 ---

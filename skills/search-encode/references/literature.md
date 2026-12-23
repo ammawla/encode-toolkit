@@ -1,6 +1,6 @@
 # Search ENCODE — Literature References
 
-**Last updated:** 2026-03-07
+**Last updated:** 2026-09-22
 **Purpose:** Reference catalog for the search-encode skill — key papers defining the ENCODE
 Project, its data portal, and the candidate cis-regulatory element (cCRE) registry that
 underpins experiment search and discovery.
@@ -11,7 +11,8 @@ catalogs (2012, 2020) and the architecture of the ENCODE portal is essential for
 discovery. These papers define the controlled vocabularies, metadata schemas, and cCRE
 classifications that search queries rely on.
 
-The 8 papers below are organized into three thematic groups: (1) the ENCODE Project's foundational
+The 8 entries below (the 2020 Phase 3 paper appears twice, once for its scope and once for its
+cCRE classification) are organized into three thematic groups: (1) the ENCODE Project's foundational
 publications that define what data exists and how it is organized, (2) the data portal papers that
 describe the technical infrastructure for programmatic search, and (3) the cCRE registry papers
 that define the element-centric classification system used for filtering and categorizing results.
@@ -26,7 +27,7 @@ frameworks. Understanding which phase generated the data you are searching for i
 because metadata standards, quality thresholds, and file naming conventions evolved across
 phases. Phase 1 (pilot) data used older assay protocols and may lack quality audit flags.
 Phase 2 data covers 147 cell types with mature ChIP-seq and DNase-seq protocols. Phase 3 data
-includes the newest assay types (CUT&RUN, CRISPR screens, single-cell methods) and the
+includes the newest assay types (CRISPR screens, MPRA, STARR-seq, single-cell methods) and the
 cCRE registry.
 
 ---
@@ -36,7 +37,7 @@ cCRE registry.
 - **Citation:** The ENCODE Project Consortium. The ENCODE (ENCyclopedia Of DNA Elements)
   Project. *Science*, 306(5696), 636-640, 2004.
 - **DOI:** [10.1126/science.1105136](https://doi.org/10.1126/science.1105136)
-- **PMID:** 15499007 | **PMC:** PMC3232742
+- **PMID:** 15499007
 - **Citations:** ~2,200
 - **Key findings:** Announced the ENCODE Project, defining its mission to identify all
   functional elements in the human genome. The pilot phase targeted 1% of the genome
@@ -65,7 +66,8 @@ cCRE registry.
 
   This paper defines the core assay categories (ChIP-seq, DNase-seq, RNA-seq, FAIRE-seq)
   and biosample hierarchy used for search filtering. The 147 cell types profiled established
-  the biosample ontology — including the Tier 1 (K562, GM12878, H1-hESC), Tier 2, and
+  the biosample ontology — including the Tier 1 (K562, GM12878, H1-hESC, now "H1" on the
+  portal), Tier 2, and
   Tier 3 classification — that remains the organizational backbone for ENCODE data browsing.
   Phase 2 data constitutes the largest block of ENCODE experiments and is the most common
   target of search queries.
@@ -79,7 +81,7 @@ cCRE registry.
   583(7818), 699-710, 2020.
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **PMID:** 32728249 | **PMC:** PMC7410828
-- **Citations:** ~1,200
+- **Citations:** ~2,700
 - **Key findings:** ENCODE Phase 3 expanded the registry to 926,535 human and 339,815 mouse
   candidate cis-regulatory elements (cCREs), classified into:
   - Promoter-like signatures (PLS)
@@ -90,8 +92,9 @@ cCRE registry.
 
   Introduced the Registry of cCREs as the primary organizational framework. This paper is
   the definitive reference for the cCRE classification system that search queries leverage.
-  Phase 3 added CUT&RUN, CUT&Tag, CRISPR screens, MPRA, STARR-seq, and single-cell assays,
-  expanding the assay_title vocabulary for search filtering. The biosample ontology now
+  Phase 3 added CRISPR screens, MPRA, STARR-seq, and single-cell assays, expanding the
+  assay_title vocabulary (the portal stores CRISPR screens, MPRA and STARR-seq as
+  FunctionalCharacterizationExperiment objects, not Experiments). The biosample ontology now
   covers tissues, primary cells, cell lines, in vitro differentiated cells, and organoids
   across both human and mouse.
 
@@ -151,8 +154,8 @@ both — is essential for constructing effective searches.
 
 The cCRE registry represents a paradigm shift from experiment-centric to element-centric search.
 Users can query for specific regulatory elements by classification, location, or activity state
-across cell types. The three papers below describe the registry's construction, portal
-implementation, and the functional annotation framework.
+across cell types. The three entries below cover the registry's portal implementation, its
+construction, and the consortium's overview of Phase 3.
 
 ---
 
@@ -184,14 +187,14 @@ implementation, and the functional annotation framework.
   encyclopaedias of DNA elements in the human and mouse genomes. *Nature*, 583(7818),
   699-710, 2020.
 - **DOI:** [10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
-- **PMID:** 32728248 | **PMC:** PMC7410830
-- **Citations:** ~1,500
+- **PMID:** 32728249 | **PMC:** PMC7410828
+- **Citations:** ~2,700 (same paper as the ENCODE Project Consortium 2020 entry above)
 - **Key findings:** Detailed methodology for the five-group classification:
-  - PLS: 36,573 human elements (promoter-like)
-  - pELS: 52,998 (proximal enhancer-like)
-  - dELS: 544,491 (distal enhancer-like — the largest category)
-  - CTCF-only: 117,440
-  - DNase-H3K4me3: 175,033
+  - PLS: 34,803 human elements (promoter-like)
+  - pELS: 141,830 (proximal enhancer-like)
+  - dELS: 667,599 (distal enhancer-like — the largest category)
+  - CTCF-only: 56,766
+  - DNase-H3K4me3: 25,537
 
   Each cCRE has cell-type-specific activity states. Benchmarks: 75% of PLS overlap
   GENCODE TSSs; dELS show 3-fold enrichment for Vista-validated enhancers. This vocabulary
@@ -200,24 +203,18 @@ implementation, and the functional annotation framework.
 
 ---
 
-### Abascal et al. 2020 — Functional annotation from expanded experiments
+### ENCODE Project Consortium 2020 — Perspectives on ENCODE
 
-- **Citation:** Abascal F, Acosta R, Addleman NJ, Adrian J, Afzal V, et al. Expanded
-  encyclopaedias of DNA elements in the human and mouse genomes. *Nature*, 583(7818),
-  693-698, 2020.
-- **DOI:** [10.1038/s41586-020-2489-0](https://doi.org/10.1038/s41586-020-2489-0)
-- **PMID:** 32728247 | **PMC:** PMC7410826
-- **Citations:** ~600
-- **Key findings:** Broader perspective on ENCODE Phase 3 functional annotations, including
-  integration of new assay types (CUT&RUN, CRISPR perturbations, single-cell) into the
-  registry. Established a hierarchy of evidence for regulatory annotation:
-  - Observational: ChIP-seq, DNase-seq
-  - Correlative: eQTL, Hi-C
-  - Perturbational: CRISPRi/CRISPRa
-  - Direct functional: reporter assays (MPRA, STARR-seq)
-
-  Documents the expanded assay vocabulary available in Phase 3 and the rationale behind
-  assay category groupings used in search filters. Also discusses the transition to
-  comparative human-mouse analysis enabling cross-species search queries.
+- **Citation:** ENCODE Project Consortium; Snyder MP, Gingeras TR, Moore JE, et al.
+  Perspectives on ENCODE. *Nature*, 583(7818), 693-698, 2020.
+- **DOI:** [10.1038/s41586-020-2449-8](https://doi.org/10.1038/s41586-020-2449-8)
+- **PMID:** 32728248 | **PMC:** PMC7410827
+- **Citations:** ~230
+- **Key findings:** The consortium's overview of the project since its 2003 launch, whose
+  long-term goal is a comprehensive map of functional elements in the human genome: genes,
+  regulatory regions (transcription factor binding sites, open chromatin, histone marks) and
+  transcript isoforms. The project has been extended to model organisms, particularly the
+  mouse, and Phase 3 produced nearly a million human and more than 300,000 mouse cCRE
+  annotations. Useful as a short orientation to what the portal holds before searching it.
 
 ---

@@ -59,24 +59,20 @@ class TestMachineKey:
         _get_machine_key(salt_path=salt_path)
         assert salt_path.exists()
 
-    def test_default_salt_path_uses_home(self):
+    def test_default_salt_path_uses_home(self, tmp_path):
         """Without salt_path argument, defaults to ~/.encode_connector/.salt."""
-        # We just verify the function is callable with no salt_path (uses default).
-        # Patch Path.home to avoid writing to real home dir.
+        # Path.home is patched to a directory pytest owns, so neither the real home nor a shared
+        # path is written
         with patch("encode_connector.client.auth.Path.home") as mock_home:
-            fake_home = Path("/tmp/fake_home_test_auth")
+            fake_home = tmp_path / "home"
             mock_home.return_value = fake_home
             fake_salt = fake_home / ".encode_connector" / ".salt"
-            # Pre-create so it reads existing rather than writing
-            fake_salt.parent.mkdir(parents=True, exist_ok=True)
-            fake_salt.write_bytes(os.urandom(32))
-            try:
-                key = _get_machine_key()
-                assert isinstance(key, bytes)
-            finally:
-                fake_salt.unlink(missing_ok=True)
-                fake_salt.parent.rmdir()
-                fake_home.rmdir()
+
+            key = _get_machine_key()
+
+            assert isinstance(key, bytes)
+            assert fake_salt.exists()
+            assert fake_salt.is_relative_to(tmp_path)
 
 
 class TestMachineKeyGetUserFallback:
@@ -220,7 +216,9 @@ class TestCheckKeyring:
         with patch("builtins.__import__", side_effect=custom_import):
             result = cm._check_keyring()
             assert result is False
+            # cached for reads like a missing backend, and remembered so storing and clearing ask again
             assert cm._keyring_available is False
+            assert cm._keyring_unreachable is True
 
     def test_keyring_import_error(self):
         """When keyring cannot be imported, keyring is unavailable (line 91-92)."""
@@ -502,21 +500,33 @@ class TestGetCredentials:
         assert cm._access_key == "file_ak"
         assert cm._secret_key == "file_sk"
 
-    def test_returns_from_env_and_migrates(self):
-        """Env var credentials are cached and migrated to storage (lines 200-205)."""
+    def test_returns_from_env_without_storing_them(self):
+        """Env var credentials are cached in memory only: the plugin config stays their source."""
         cm = CredentialManager()
         cm._read_from_keyring = MagicMock(return_value=(None, None))
         cm._read_from_encrypted_file = MagicMock(return_value=(None, None))
         cm._read_from_env = MagicMock(return_value=("env_ak", "env_sk"))
         cm.store_credentials = MagicMock(return_value="OS keyring")
+        cm._write_to_keyring = MagicMock(return_value=True)
+        cm._write_to_encrypted_file = MagicMock(return_value=True)
 
         access, secret = cm.get_credentials()
         assert access == "env_ak"
         assert secret == "env_sk"
         assert cm._access_key == "env_ak"
         assert cm._secret_key == "env_sk"
-        # Migrated to secure storage
-        cm.store_credentials.assert_called_once_with("env_ak", "env_sk")
+        cm.store_credentials.assert_not_called()
+        cm._write_to_keyring.assert_not_called()
+        cm._write_to_encrypted_file.assert_not_called()
+
+    def test_env_comes_before_stored_credentials(self):
+        """Keys changed in the plugin config win over an older copy in the keyring."""
+        cm = CredentialManager()
+        cm._read_from_keyring = MagicMock(return_value=("old_ak", "old_sk"))
+        cm._read_from_encrypted_file = MagicMock(return_value=(None, None))
+        cm._read_from_env = MagicMock(return_value=("env_ak", "env_sk"))
+
+        assert cm.get_credentials() == ("env_ak", "env_sk")
 
     def test_returns_none_when_nothing_found(self):
         """Returns (None, None) when all sources empty (line 207)."""
@@ -541,7 +551,7 @@ class TestGetCredentials:
         assert secret == "file_sk"
 
     def test_cascade_order(self):
-        """Keyring is checked before file, file before env."""
+        """Env is checked before keyring, keyring before file."""
         cm = CredentialManager()
         call_order = []
 
@@ -562,7 +572,7 @@ class TestGetCredentials:
         cm._read_from_env = mock_env
 
         cm.get_credentials()
-        assert call_order == ["keyring", "file", "env"]
+        assert call_order == ["env", "keyring", "file"]
 
 
 # ======================================================================
@@ -710,6 +720,80 @@ class TestClearCredentials:
             assert not cm._fallback_file.exists()
 
 
+class TestClearReportsWhatIsLeft:
+    """A clear that leaves a key behind must say so, and must not hand that key back."""
+
+    @staticmethod
+    def _manager_and_keyring(tmp_path, stored: dict[str, str], undeletable: frozenset[str] = frozenset()):
+        """A manager whose keyring is a dict; entries named in ``undeletable`` survive a delete."""
+
+        def delete(_service: str, entry: str) -> None:
+            if entry in undeletable or entry not in stored:
+                raise RuntimeError("keyring refused the delete")
+            del stored[entry]
+
+        keyring = MagicMock()
+        keyring.delete_password.side_effect = delete
+        keyring.get_password.side_effect = lambda _service, entry: stored.get(entry)
+        cm = CredentialManager()
+        cm._keyring_available = True
+        cm._fallback_file = tmp_path / "credentials.enc"
+        return cm, keyring
+
+    def test_true_when_the_keyring_and_the_file_are_empty_afterwards(self, tmp_path):
+        stored = {"access_key": "ak", "secret_key": "sk"}
+        cm, keyring = self._manager_and_keyring(tmp_path, stored)
+        cm._fallback_file.write_bytes(b"encrypted data")
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is True
+
+        assert stored == {}
+        assert not cm._fallback_file.exists()
+
+    def test_entries_that_were_never_stored_count_as_cleared(self, tmp_path):
+        cm, keyring = self._manager_and_keyring(tmp_path, stored={})
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is True
+
+    def test_the_secret_is_still_deleted_when_the_access_key_cannot_be(self, tmp_path):
+        stored = {"access_key": "ak", "secret_key": "sk"}
+        cm, keyring = self._manager_and_keyring(tmp_path, stored, undeletable=frozenset({"access_key"}))
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is False
+
+        assert stored == {"access_key": "ak"}
+
+    def test_keys_the_keyring_kept_are_not_used_again_in_this_process(self, tmp_path):
+        stored = {"access_key": "ak", "secret_key": "sk"}
+        undeletable = frozenset({"access_key", "secret_key"})
+        cm, keyring = self._manager_and_keyring(tmp_path, stored, undeletable)
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            assert cm.clear_credentials() is False
+            assert cm.get_credentials() == (None, None)
+            assert cm.get_auth_header() is None
+
+    def test_false_when_the_file_cannot_be_deleted(self, tmp_path):
+        cm = CredentialManager()
+        cm._keyring_available = False
+        cm._fallback_file = tmp_path / "credentials.enc"
+        cm._fallback_file.write_bytes(b"encrypted data")
+
+        with patch.object(Path, "unlink", side_effect=PermissionError("read-only")):
+            assert cm.clear_credentials() is False
+
+    def test_storing_new_credentials_ends_the_cleared_state(self, tmp_path):
+        cm, keyring = self._manager_and_keyring(tmp_path, stored={})
+
+        with patch.dict("sys.modules", {"keyring": keyring}):
+            cm.clear_credentials()
+            cm.store_credentials("new_ak", "new_sk")
+            assert cm.get_credentials() == ("new_ak", "new_sk")
+
+
 # ======================================================================
 # CredentialManager.has_credentials property
 # ======================================================================
@@ -795,3 +879,216 @@ class TestReadFromEnv:
             access, secret = cm._read_from_env()
             assert access is None
             assert secret is None
+
+    def test_an_option_left_empty_is_not_a_key(self):
+        """The plugin passes its credential options through the environment; an unset one arrives empty."""
+        cm = CredentialManager()
+        with patch.dict(os.environ, {"ENCODE_ACCESS_KEY": "", "ENCODE_SECRET_KEY": ""}, clear=True):
+            assert cm._read_from_env() == (None, None)
+
+    def test_an_unfilled_placeholder_is_not_a_key(self):
+        """A client that does not fill plugin options passes the placeholder text itself."""
+        cm = CredentialManager()
+        placeholders = {
+            "ENCODE_ACCESS_KEY": "${user_config.encode_access_key}",
+            "ENCODE_SECRET_KEY": "${user_config.encode_secret_key}",
+        }
+        with patch.dict(os.environ, placeholders, clear=True):
+            assert cm._read_from_env() == (None, None)
+
+
+class TestClearIsNotUndoneByTheEnvironment:
+    """With ENCODE_ACCESS_KEY/ENCODE_SECRET_KEY set, a clear used to be undone by the next read."""
+
+    @staticmethod
+    def _manager(tmp_path) -> CredentialManager:
+        cm = CredentialManager()
+        cm._keyring_available = False
+        cm._fallback_dir = tmp_path
+        cm._fallback_file = tmp_path / "credentials.enc"
+        return cm
+
+    def test_check_after_clear_reports_no_credentials_and_writes_nothing(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+        salt = tmp_path / ".salt"
+        with patch("encode_connector.client.auth._get_machine_key", lambda: _get_machine_key(salt_path=salt)):
+            cm = self._manager(tmp_path)
+            assert cm.has_credentials
+            # credentials from the environment are not written anywhere
+            assert not cm._fallback_file.exists()
+
+            cm.clear_credentials()
+
+            assert not cm.has_credentials
+            assert cm.get_auth_header() is None
+            assert not cm._fallback_file.exists()
+
+    def test_env_credentials_are_gone_once_the_env_is_unset(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+        salt = tmp_path / ".salt"
+        with patch("encode_connector.client.auth._get_machine_key", lambda: _get_machine_key(salt_path=salt)):
+            assert self._manager(tmp_path).get_credentials() == ("AKEY", "SKEY")
+            monkeypatch.delenv("ENCODE_ACCESS_KEY")
+            monkeypatch.delenv("ENCODE_SECRET_KEY")
+
+            assert self._manager(tmp_path).get_credentials() == (None, None)
+
+    def test_storing_again_after_clear_works(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("ENCODE_ACCESS_KEY", "AKEY")
+        monkeypatch.setenv("ENCODE_SECRET_KEY", "SKEY")
+        salt = tmp_path / ".salt"
+        with patch("encode_connector.client.auth._get_machine_key", lambda: _get_machine_key(salt_path=salt)):
+            cm = self._manager(tmp_path)
+            cm.clear_credentials()
+
+            cm.store_credentials("NEW", "KEY")
+
+            assert cm.get_credentials() == ("NEW", "KEY")
+
+
+class TestClearReportsAKeyringItCannotCheck:
+    def _manager(self, tmp_path):
+        cm = CredentialManager()
+        cm._keyring_available = True
+        cm._fallback_file = tmp_path / "credentials.enc"
+        return cm
+
+    @staticmethod
+    def _keyring_whose_check_fails():
+        mock_keyring = MagicMock()
+        mock_keyring.get_password.side_effect = RuntimeError("keyring locked")
+        real_import = __import__
+
+        def custom_import(name, *args, **kwargs):
+            if name == "keyring":
+                return mock_keyring
+            return real_import(name, *args, **kwargs)
+
+        return mock_keyring, patch("builtins.__import__", side_effect=custom_import)
+
+    def test_a_keyring_that_cannot_be_checked_after_deleting_counts_as_not_cleared(self, tmp_path):
+        cm = self._manager(tmp_path)
+        mock_keyring, importer = self._keyring_whose_check_fails()
+
+        with importer:
+            assert cm.clear_credentials() is False
+
+        assert mock_keyring.delete_password.call_count == 2
+
+    async def test_the_clear_tool_reports_success_false(self, tmp_path):
+        import asyncio
+        import json
+        from unittest.mock import AsyncMock
+
+        cm = self._manager(tmp_path)
+        _, importer = self._keyring_whose_check_fails()
+
+        with (
+            importer,
+            patch("encode_connector.server.main._credential_manager", cm),
+            patch("encode_connector.server.main._get_client_lock", return_value=asyncio.Lock()),
+            patch("encode_connector.server.main._client", None),
+            patch("encode_connector.server.main.EncodeClient", return_value=AsyncMock()),
+        ):
+            from encode_connector.server.main import encode_manage_credentials
+
+            data = json.loads(await encode_manage_credentials(action="clear"))
+
+        assert data["success"] is False
+
+
+class TestClearAfterTheKeyringWasUnreachable:
+    """A first probe that fails (a locked keyring) must not make a later clear skip the keyring."""
+
+    @staticmethod
+    def _keyring_locked_on_first_call(stored: dict[str, str]):
+        calls = {"get": 0}
+
+        def get_password(_service: str, entry: str) -> str | None:
+            calls["get"] += 1
+            if calls["get"] == 1:
+                raise RuntimeError("keyring locked")
+            return stored.get(entry)
+
+        def delete_password(_service: str, entry: str) -> None:
+            del stored[entry]
+
+        keyring = MagicMock()
+        keyring.get_password.side_effect = get_password
+        keyring.delete_password.side_effect = delete_password
+        errors = MagicMock()
+        errors.NoKeyringError = type("NoKeyringError", (Exception,), {})
+        return keyring, errors
+
+    def test_clear_never_reports_success_with_the_entry_still_there(self, tmp_path):
+        stored = {"access_key": "ak", "secret_key": "sk"}
+        keyring, errors = self._keyring_locked_on_first_call(stored)
+        cm = CredentialManager()
+        cm._fallback_file = tmp_path / "credentials.enc"
+
+        with patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}):
+            assert cm._check_keyring() is False
+            cleared = cm.clear_credentials()
+
+        assert not (cleared and stored)
+        assert cleared is True
+        assert stored == {}
+
+    def test_clear_is_false_while_the_keyring_cannot_be_reached(self, tmp_path):
+        keyring = MagicMock()
+        keyring.get_password.side_effect = RuntimeError("keyring locked")
+        errors = MagicMock()
+        errors.NoKeyringError = type("NoKeyringError", (Exception,), {})
+        cm = CredentialManager()
+        cm._fallback_file = tmp_path / "credentials.enc"
+
+        with patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}):
+            assert cm.clear_credentials() is False
+
+    def test_clear_is_true_when_there_is_no_keyring_backend(self, tmp_path):
+        no_keyring = type("NoKeyringError", (Exception,), {})
+        keyring = MagicMock()
+        keyring.get_password.side_effect = no_keyring("no backend")
+        errors = MagicMock()
+        errors.NoKeyringError = no_keyring
+        cm = CredentialManager()
+        cm._fallback_file = tmp_path / "credentials.enc"
+
+        with patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}):
+            assert cm.clear_credentials() is True
+
+    def test_reads_ask_an_unreachable_keyring_only_once(self, tmp_path):
+        # every API request and every download reads the credentials: a locked keyring must not
+        # be probed (and prompt, or block) each time
+        keyring = MagicMock()
+        keyring.get_password.side_effect = RuntimeError("keyring locked")
+        errors = MagicMock()
+        errors.NoKeyringError = type("NoKeyringError", (Exception,), {})
+        cm = CredentialManager()
+        cm._fallback_file = tmp_path / "credentials.enc"
+
+        with (
+            patch.dict(os.environ, {}, clear=True),
+            patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}),
+        ):
+            for _ in range(3):
+                assert cm.get_credentials() == (None, None)
+
+        assert keyring.get_password.call_count == 1
+
+    def test_storing_asks_an_unreachable_keyring_again(self, tmp_path):
+        stored: dict[str, str] = {}
+        keyring, errors = self._keyring_locked_on_first_call(stored)
+        keyring.set_password.side_effect = lambda _service, entry, value: stored.__setitem__(entry, value)
+        cm = CredentialManager()
+        cm._fallback_file = tmp_path / "credentials.enc"
+
+        with patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}):
+            assert cm._check_keyring() is False
+            where = cm.store_credentials("ak", "sk")
+
+        assert where.startswith("OS keyring")
+        assert stored == {"access_key": "ak", "secret_key": "sk"}
+        assert not cm._fallback_file.exists()

@@ -3,11 +3,13 @@
 FROM --platform=linux/amd64 ubuntu:22.04
 
 LABEL maintainer="Dr. Alex M. Mawla, PhD <https://github.com/ammawla/encode-toolkit>"
-LABEL description="ENCODE Toolkit DNase-seq pipeline: BWA + Hotspot2 + HINT-ATAC"
+LABEL description="ENCODE Toolkit DNase-seq pipeline: BWA + Hotspot2 + HINT (RGT)"
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# perl is listed explicitly: FastQC and Trim Galore are Perl programs
+# perl is listed explicitly: FastQC and Trim Galore are Perl programs.
+# Debian's bedops package renames `starch` to `bedops-starch`, but the Hotspot2 scripts
+# (hotspot2.sh, cutcounts.bash, density-peaks.bash, extractCenterSites.sh) call `starch`.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     wget curl gzip pigz unzip \
     python3 python3-pip python3-dev \
@@ -16,6 +18,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential libboost-dev perl \
     bc \
     bedops \
+    && ln -s /usr/bin/bedops-starch /usr/local/bin/starch \
     && rm -rf /var/lib/apt/lists/*
 
 # samtools 1.19
@@ -35,10 +38,6 @@ RUN wget -q https://github.com/arq5x/bedtools2/releases/download/v2.31.0/bedtool
     tar xzf bedtools-2.31.0.tar.gz && cd bedtools2 && \
     make -j4 && cp bin/* /usr/local/bin/ && \
     cd .. && rm -rf bedtools2 bedtools-2.31.0.tar.gz
-
-# UCSC Kent tools (bedGraphToBigWig)
-RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64/bedGraphToBigWig \
-    -O /usr/local/bin/bedGraphToBigWig && chmod +x /usr/local/bin/bedGraphToBigWig
 
 # modwt 1.0 (wavelet smoothing; required by Hotspot2's density-peaks step)
 RUN wget -q https://github.com/StamLab/modwt/archive/refs/tags/1.0.tar.gz && \
@@ -67,7 +66,15 @@ RUN pip3 install --no-cache-dir cutadapt==4.6 && \
 
 # HINT (RGT). 0.13.2 depends on PyVCF, which no longer installs with current setuptools;
 # 1.0.2 dropped that dependency and keeps the rgt-hint options the workflow uses.
-RUN pip3 install --no-cache-dir RGT==1.0.2
+# RGT 1.0.2 imports numpy.mat (removed in NumPy 2) and needs a SciPy that still has the
+# functions its HINT module uses, so both are pinned on the same line.
+RUN pip3 install --no-cache-dir numpy==1.26.4 scipy==1.13.1 RGT==1.0.2
+
+# UCSC Kent tools v479 (bedGraphToBigWig; the unversioned directory is rebuilt in place). This
+# must come after RGT: RGT installs its own old copy into /usr/local/bin, and that copy needs
+# libpng12, which Ubuntu 22.04 does not ship.
+RUN wget -q https://hgdownload.soe.ucsc.edu/admin/exe/linux.x86_64.v479/bedGraphToBigWig \
+    -O /usr/local/bin/bedGraphToBigWig && chmod +x /usr/local/bin/bedGraphToBigWig
 
 # FastQC + MultiQC
 RUN wget -q https://www.bioinformatics.babraham.ac.uk/projects/fastqc/fastqc_v0.12.1.zip && \

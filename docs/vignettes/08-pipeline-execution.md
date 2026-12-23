@@ -1,7 +1,8 @@
-# Running ENCODE-Standard Pipelines
+# Running the ENCODE Toolkit Pipelines
 
-> This vignette demonstrates how the ENCODE MCP plugin guides you through setting up
-> and running the toolkit's Nextflow pipelines for processing raw sequencing data.
+> This vignette demonstrates how the ENCODE Toolkit plugin guides you through setting up
+> and running the ENCODE Toolkit pipelines, independent Nextflow workflows that follow ENCODE
+> standards, for processing raw sequencing data.
 
 **Prerequisites:** You have downloaded raw FASTQ files from ENCODE, and Nextflow plus Docker
 (or Singularity on a cluster) installed. See [Download & Track](02-download-and-track.md) if needed.
@@ -14,8 +15,8 @@
 ## Scenario
 
 You have raw FASTQ files from three ENCODE assays -- ChIP-seq, ATAC-seq, and RNA-seq --
-on human pancreas tissue. You need to process them through ENCODE-standard pipelines to
-generate peak calls, signal tracks, and QC metrics comparable to ENCODE portal outputs.
+on human pancreas tissue. You need to process them through the ENCODE Toolkit pipelines, which follow
+ENCODE standards, to generate peak calls, signal tracks, and QC metrics comparable to ENCODE portal outputs.
 
 ---
 
@@ -28,16 +29,16 @@ generate peak calls, signal tracks, and QC metrics comparable to ENCODE portal o
 
 - The **official ENCODE uniform pipelines** are WDL workflows, run with Caper/Cromwell.
   They are not Nextflow projects, so `nextflow run ENCODE-DCC/<repo>` cannot work.
-- The **toolkit's `pipeline-*` skills** are independent Nextflow DSL2 implementations written
+- The **ENCODE Toolkit pipelines** (the `pipeline-*` skills) are independent Nextflow DSL2 implementations written
   by the ENCODE Toolkit author, following the same standards. Each ships `scripts/main.nf`,
   `scripts/nextflow.config` and `scripts/Dockerfile`, and each builds its own image.
 
-| Assay | Official ENCODE pipeline (WDL) | Toolkit skill (Nextflow) |
+| Assay | Official ENCODE pipeline (WDL) | ENCODE Toolkit pipeline (Nextflow) |
 |-------|-------------------------------|--------------------------|
 | ChIP-seq | [ENCODE-DCC/chip-seq-pipeline2](https://github.com/ENCODE-DCC/chip-seq-pipeline2) | `pipeline-chipseq` |
 | ATAC-seq | [ENCODE-DCC/atac-seq-pipeline](https://github.com/ENCODE-DCC/atac-seq-pipeline) | `pipeline-atacseq` |
 | RNA-seq | [ENCODE-DCC/rna-seq-pipeline](https://github.com/ENCODE-DCC/rna-seq-pipeline) | `pipeline-rnaseq` |
-| WGBS | [ENCODE-DCC/dna-me-pipeline](https://github.com/ENCODE-DCC/dna-me-pipeline) | `pipeline-wgbs` |
+| WGBS | [ENCODE-DCC/wgbs-pipeline](https://github.com/ENCODE-DCC/wgbs-pipeline) | `pipeline-wgbs` |
 | Hi-C | [ENCODE-DCC/hic-pipeline](https://github.com/ENCODE-DCC/hic-pipeline) | `pipeline-hic` |
 | DNase-seq | [ENCODE-DCC/dnase-seq-pipeline](https://github.com/ENCODE-DCC/dnase-seq-pipeline) | `pipeline-dnaseseq` |
 | CUT&RUN | none published by ENCODE | `pipeline-cutandrun` |
@@ -48,7 +49,7 @@ others: `local` (Docker), `slurm` (Singularity), `gcp` (Google Batch), `aws` (AW
 
 ---
 
-## Step 2: ChIP-seq Pipeline Setup
+## Step 2: ENCODE Toolkit ChIP-seq Pipeline Setup
 
 **You ask Claude:** "Walk me through setting up the ChIP-seq pipeline for H3K27me3"
 
@@ -75,15 +76,19 @@ docker build -t encode-toolkit/pipeline-chipseq:1.0.0 skills/pipeline-chipseq/sc
 ```
 
 ENCODE accessions carry no mate suffix, so name the files for Nextflow's `fromFilePairs` first
-(each file's page gives its `paired_end` number and the accession it is `paired_with`):
+(each file's page gives its `paired_end` number and the accession it is `paired_with`). Replace
+the capitalized names with the accessions of your FASTQs:
 
 ```bash
 mkdir -p fastq
-ln -s "$PWD/ENCFF001FQ1.fastq.gz" fastq/chip_rep1_R1.fastq.gz
-ln -s "$PWD/ENCFF002FQ2.fastq.gz" fastq/chip_rep1_R2.fastq.gz
-ln -s "$PWD/ENCFF003FQ1.fastq.gz" fastq/input_rep1_R1.fastq.gz
-ln -s "$PWD/ENCFF004FQ2.fastq.gz" fastq/input_rep1_R2.fastq.gz
+ln -s "$PWD/CHIP_READ1_ACCESSION.fastq.gz"  fastq/chip_rep1_R1.fastq.gz
+ln -s "$PWD/CHIP_READ2_ACCESSION.fastq.gz"  fastq/chip_rep1_R2.fastq.gz
+ln -s "$PWD/INPUT_READ1_ACCESSION.fastq.gz" fastq/input_rep1_R1.fastq.gz
+ln -s "$PWD/INPUT_READ2_ACCESSION.fastq.gz" fastq/input_rep1_R2.fastq.gz
 ```
+
+Much ENCODE histone ChIP-seq is single-end (ENCSR133RZO's FASTQs are single-end 76 bp); for
+those, pass `--single_end` and name one file per sample.
 
 The last two are the control (input/IgG) library. Link it under its own prefix, or drop
 `--control` below: a glob that matches nothing stops the run.
@@ -121,7 +126,7 @@ profiles {
 
 ---
 
-## Step 3: ATAC-seq Pipeline
+## Step 3: ENCODE Toolkit ATAC-seq Pipeline
 
 **You ask Claude:** "I also have ATAC-seq data. How is that pipeline different?"
 
@@ -156,7 +161,7 @@ least two replicates if you want IDR to run.
 
 ---
 
-## Step 4: RNA-seq Pipeline
+## Step 4: ENCODE Toolkit RNA-seq Pipeline
 
 **You ask Claude:** "And for RNA-seq quantification?"
 
@@ -247,8 +252,8 @@ still a manual step:
 
 | Assay | In the run output | Still manual |
 |-------|-------------------|--------------|
-| ChIP-seq | FRiP >= 0.01 (`qc/<sample>.frip_mqc.tsv`), mapping rate > 80% (`aligned/*.flagstat.txt`), duplication < 30% (`filtered/*.dup_metrics.txt`), IDR peak counts (narrow runs) | NSC > 1.05, RSC > 0.8 (phantompeakqualtools is not in the image), NRF >= 0.8, PBC1 >= 0.8, PBC2 >= 3 |
-| ATAC-seq | FRiP >= 0.3, mitochondrial fraction < 20% (ideally < 5%, `qc/*.idxstats.txt`), mapping rate, duplication, IDR peaks > 50,000 | TSS enrichment >= 5 (GRCh38) / >= 10 (mm10) -- no TSS BED input, no `computeMatrix` step -- NRF/PBC, fragment-size distribution |
+| ChIP-seq | FRiP (`qc/<sample>.frip_mqc.tsv`; >= 0.01 is Landt et al. 2012, ENCODE's current standards set no FRiP threshold), mapping rate > 80% (`aligned/*.flagstat.txt`), duplication < 30% (`filtered/*.dup_metrics.txt`), IDR peak counts (narrow runs) | NSC > 1.05, RSC > 0.8 (phantompeakqualtools is not in the image); ENCODE prefers NRF > 0.9, PBC1 > 0.9, PBC2 > 10 and 20M usable fragments per replicate (45M for broad marks such as H3K27me3) |
+| ATAC-seq | FRiP > 0.3 (> 0.2 acceptable), mitochondrial fraction < 20% (ideally < 5%, `qc/*.idxstats.txt`), mapping rate, duplication, IDR peaks > 70,000 (> 50,000 acceptable) | TSS enrichment, acceptable from 5 (GRCh38) / 10 (mm10) and ideal above 7 / 15 -- no TSS BED input, no `computeMatrix` step -- NRF/PBC (PBC2 > 3), fragment-size distribution |
 | RNA-seq | Uniquely mapped >= 70%, multi-mapped < 10% (`star/*.Log.final.out`), exonic rate > 60%, strandedness agreement (`qc/rseqc/`) | rRNA rate, detected-gene counts, saturation curves |
 
 **ENCODE audit levels** describe portal metadata, not pipeline output:

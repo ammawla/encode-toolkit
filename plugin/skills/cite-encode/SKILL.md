@@ -13,24 +13,23 @@ description: Generate proper ENCODE citations for publications, grants, and pres
 - User wants to export citations in BibTeX, RIS, or other reference manager formats
 - Example queries: "cite the ENCODE experiments I used", "generate BibTeX for my tracked experiments", "how do I cite ENCODE in my paper?"
 
-Help the user generate correct citations for ENCODE data following official guidelines. This is the definitive guide to citing ENCODE data in manuscripts, grants, presentations, and supplementary materials.
+Help the user cite ENCODE data as ENCODE's data use policy and citation page ask (https://www.encodeproject.org/help/citing-encode/), in manuscripts, grants, presentations and supplementary materials.
 
 ## ENCODE Citation Requirements
 
 ENCODE data use policy requires citing data in publications. Data is freely available with **no embargo** -- unrestricted use upon release. However, proper attribution is both a scientific obligation and a practical necessity: reviewers will check that you have cited data sources correctly, and incomplete citations are a common reason for revision requests.
 
-## Step 0: Assess Publication Trust Before Citing
+## Step 0 (optional): Check Cited Papers for Retractions
 
-Before citing any study, check its scientific integrity using the **publication-trust** skill. This step catches:
+If the user wants the cited papers checked for retractions or corrections, and a PubMed MCP server is connected, use the **publication-trust** skill. It can catch:
 - Formally retracted papers still in circulation
 - Key findings contradicted by independent groups
 - Expressions of concern from journal editors
-- Authors with patterns of problematic publications
 
 If a study scores Trust Level 1 (Compromised) or 2 (Reliability concerns), flag it prominently in the citation list and note the issue. A compromised citation undermines the entire analysis built on it.
 
 ```
-# For each paper you plan to cite:
+# When the user asks for a retraction check:
 # 1. Get metadata: get_article_metadata(pmids=["PMID"])
 # 2. Check retractions: search_articles(query="PMID[PMID] AND Retracted Publication[pt]")
 # 3. Check contradictions: search for citing articles with refutation language
@@ -48,21 +47,23 @@ For specific experiments used in analysis:
 3. The experiment's own publications should be cited
 
 ### The ENCODE Project Itself
-When referencing ENCODE as a data source, cite the consortium papers:
+When referencing ENCODE as a data source, cite what [Citing ENCODE](https://www.encodeproject.org/help/citing-encode/) asks for (the full list is in Phase 3 below):
 
-**ENCODE Phase 3 (2020)**:
+- ENCODE Project Consortium. "An integrated encyclopedia of DNA elements in the human genome." Nature 489, 57-74 (2012). PMID: 22955616. DOI: 10.1038/nature11247
+- The ENCODE Portal papers: Luo et al. Nucleic Acids Res 48, D882-D889 (2020), PMID: 31713622; and Kagda et al. Nat Commun 16, 9592 (2025), PMID: 41168159
+- The ENCODE uniform pipelines preprint: Hitz et al. bioRxiv (2023), PMID: 37066421, DOI: 10.1101/2023.04.04.535623
+- An acknowledgment of the ENCODE Consortium and the production laboratory of each dataset, and the ENCSR/ENCFF accessions you used
+
+**ENCODE Phase 3 (2020)**, when you use phase III data or cCREs:
 - ENCODE Project Consortium et al. "Expanded encyclopaedias of DNA elements in the human and mouse genomes." Nature 583, 699-710 (2020). PMID: 32728249. DOI: 10.1038/s41586-020-2493-4
 
-**ENCODE Phase 2 (2012)**:
-- ENCODE Project Consortium. "An integrated encyclopedia of DNA elements in the human genome." Nature 489, 57-74 (2012). PMID: 22955616. DOI: 10.1038/nature11247
-
-**Original ENCODE (2007)**:
+**Original ENCODE (2007)**, optional, for the project's history:
 - ENCODE Project Consortium. "Identification and analysis of functional elements in 1% of the human genome by the ENCODE pilot project." Nature 447, 799-816 (2007). PMID: 17571346. DOI: 10.1038/nature05874
 
 ### Specific Data Standards
 When your methods rely on ENCODE standards:
 - ChIP-seq guidelines: Landt et al. "ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia." Genome Res 22, 1813-1831 (2012). PMID: 22955991. DOI: 10.1101/gr.136184.111
-- ENCODE uniform pipelines: Hitz et al. "The ENCODE Uniform Analysis Pipelines." Nucleic Acids Res 51, D1014-D1024 (2023). DOI: 10.1093/nar/gkac1067
+- ENCODE uniform pipelines: Hitz et al. "The ENCODE Uniform Analysis Pipelines." bioRxiv (2023, preprint). PMID: 37066421. DOI: 10.1101/2023.04.04.535623
 - ENCODE Blacklist: Amemiya et al. "The ENCODE Blacklist: Identification of Problematic Regions of the Genome." Sci Rep 9, 9354 (2019). DOI: 10.1038/s41598-019-45839-z
 
 ## Step 2: Export Citations
@@ -127,7 +128,7 @@ This walkthrough covers generating ALL citation content needed for a manuscript 
 encode_list_tracked()
 ```
 
-Review the output. A typical multi-omic study might track 12 experiments: 5 Histone ChIP-seq, 3 ATAC-seq, 2 RNA-seq, 2 WGBS. Verify every experiment has publications fetched (its `publication_count` should be greater than zero). If any show zero publications, run `encode_get_citations(accession="ENCSR...")` for those experiments individually to trigger a fresh lookup.
+Review the output. A typical multi-omic study might track 12 experiments: 5 Histone ChIP-seq, 3 ATAC-seq, 2 RNA-seq, 2 WGBS. Verify every experiment has publications fetched (its `publication_count` should be greater than zero). If any show zero publications, re-run `encode_track_experiment(accession="ENCSR...")` for those experiments (it fetches publications by default, `fetch_publications=True`). `encode_get_citations` only reads what is already stored locally, so re-running it does not look anything up. A count of zero can also be correct: some ENCODE experiments have no associated references.
 
 Check that every experiment you actually used in the analysis is tracked. A common oversight is forgetting to track experiments that were used only for quality comparison or as controls. If you generated a figure or statistic from an experiment, it must be tracked and cited.
 
@@ -147,29 +148,29 @@ Every bioinformatics tool used in your analysis pipeline must be cited. Reviewer
 | featureCounts (Subread) | Liao et al. Bioinformatics 2014 | 10.1093/bioinformatics/btt656 |
 | Bismark | Krueger & Andrews. Bioinformatics 2011 | 10.1093/bioinformatics/btr167 |
 | HOMER | Heinz et al. Mol Cell 2010 | 10.1016/j.molcel.2010.05.004 |
-| IGV | Robinson et al. Nat Biotechnol 2011 | 10.1038/nbt.2754 |
+| IGV | Robinson et al. Nat Biotechnol 2011 | 10.1038/nbt.1754 |
 | Picard | Broad Institute (URL-only citation) | https://broadinstitute.github.io/picard/ |
 | BWA-MEM | Li. arXiv 2013 | arXiv:1303.3997 |
 
-See the `bioinformatics-installer` and `scientific-writing` skills for the complete citation list covering 134+ tools.
+See the `bioinformatics-installer` and `scientific-writing` skills for the complete tool citation list.
 
 Always include tool versions. "We called peaks using MACS2" is insufficient. Write: "We called peaks using MACS2 v2.2.9.1 (Zhang et al. 2008) with parameters --nomodel --shift -100 --extsize 200 --broad."
 
 ### Phase 3: Generate ENCODE Consortium Citations
 
-Every manuscript using ENCODE data must include at minimum:
+ENCODE asks everyone who uses its data in a publication or presentation to do all of the following ([Citing ENCODE](https://www.encodeproject.org/help/citing-encode/)):
 
-1. **ENCODE Phase 3**: Nature 583, 699-710 (2020) -- PMID: 32728249
-   - Cite this whenever you use ENCODE data from any source.
+1. **ENCODE integrative analysis**: ENCODE Project Consortium. Nature 489, 57-74 (2012) -- PMID: 22955616, DOI: 10.1038/nature11247
+2. **ENCODE Portal**: Luo et al. Nucleic Acids Res 48, D882-D889 (2020) -- PMID: 31713622, DOI: 10.1093/nar/gkz1062; and Kagda et al. Nat Commun 16, 9592 (2025) -- PMID: 41168159, DOI: 10.1038/s41467-025-64343-9
+3. **ENCODE Uniform Pipelines**: Hitz et al. bioRxiv 2023 (preprint) -- PMID: 37066421, DOI: 10.1101/2023.04.04.535623
+4. **Acknowledge** the ENCODE Consortium and the ENCODE production laboratory that generated each dataset (see Phase 6).
+5. **List the accessions** of the experiments (ENCSR...) and files (ENCFF...) you used, inline or in a supplementary table.
 
-2. **ENCODE Standards** (conditional): Landt et al. Genome Res 2012 -- PMID: 22955991
-   - Cite this if you reference ENCODE quality metrics (FRiP, NSC, RSC, NRF) or use ENCODE QC thresholds to filter your own data.
+Add these when they apply:
 
-3. **ENCODE Portal** (conditional): Hitz et al. Nucleic Acids Res 2023 -- DOI: 10.1093/nar/gkac1067
-   - Cite this if you accessed data through the ENCODE portal website or used the ENCODE uniform analysis pipeline outputs.
-
-4. **ENCODE Blacklist** (conditional): Amemiya et al. Sci Rep 2019 -- DOI: 10.1038/s41598-019-45839-z
-   - Cite this if you applied the ENCODE Blacklist v2 to filter problematic genomic regions (you should always do this).
+- **ENCODE Phase 3**: Nature 583, 699-710 (2020) -- PMID: 32728249 -- the phase III overview that introduced the Registry of candidate cis-Regulatory Elements. Cite it alongside the papers above when you use phase III data or cCREs.
+- **ENCODE Standards**: Landt et al. Genome Res 2012 -- PMID: 22955991 -- when you reference ENCODE quality metrics (FRiP, NSC, RSC, NRF) or use ENCODE QC thresholds to filter your own data.
+- **ENCODE Blacklist**: Amemiya et al. Sci Rep 2019 -- DOI: 10.1038/s41598-019-45839-z -- when you applied the ENCODE Blacklist v2 to filter problematic genomic regions (you should always do this).
 
 ### Phase 4: Generate Experiment-Specific Citations
 
@@ -179,7 +180,7 @@ encode_get_citations(export_format="bibtex")
 
 This returns BibTeX entries for all publications associated with tracked experiments. Merge these with your consortium papers and tool citations into a single .bib file. Check for duplicate entries -- the same publication may be associated with multiple experiments from the same lab.
 
-If a tracked experiment has no associated publication (some ENCODE data is released without an accompanying paper), cite the ENCODE consortium paper and list the experiment accession in your Data Availability statement and Supplementary Table.
+If a tracked experiment has no associated publication (some ENCODE data is released without an accompanying paper), cite the ENCODE papers listed in Phase 3 and list the experiment accession in your Data Availability statement and Supplementary Table.
 
 ### Phase 5: Generate Data Availability Statement
 
@@ -205,12 +206,14 @@ To fill in the PI names, check the `lab` field from `encode_list_tracked()`. For
 encode_export_data(format="tsv")
 ```
 
-This creates a 17-column table with everything needed for reproducibility, in this fixed order: `accession`, `assay_title`, `target`, `organism`, `organ`, `biosample_type`, `biosample_summary`, `lab`, `assembly`, `status`, `date_released`, `replication_type`, `life_stage`, `publication_count`, `pmids`, `derived_file_count`, `external_reference_count`. Some of those columns:
+This creates a 17-column table with everything needed for reproducibility, in this fixed order: `accession`, `assay_title`, `target`, `organism`, `organ`, `biosample_type`, `biosample_summary`, `lab`, `assembly`, `status`, `date_released`, `replication_type`, `life_stage`, `publication_count`, `pmids`, `derived_file_count`, `external_reference_count`. Some of those columns, for two experiments that list no publication on the portal (so `pmids` is empty):
 
 | accession | assay_title | target | biosample_summary | assembly | lab | date_released | pmids |
 |-----------|-------------|--------|-------------------|----------|-----|---------------|-------|
-| ENCSR123ABC | Histone ChIP-seq | H3K27ac | pancreatic islet | GRCh38 | Bradley Bernstein, Broad | 2020-03-15 | 32728249 |
-| ENCSR456DEF | ATAC-seq |  | pancreatic islet | GRCh38 | John Stamatoyannopoulos, UW | 2020-06-01 | 32728249 |
+| ENCSR133RZO | Histone ChIP-seq | H3K27me3 | Homo sapiens pancreas tissue female child (16 years) | GRCh38 | Bradley Bernstein, Broad | 2021-06-24 |  |
+| ENCSR918TVE | ATAC-seq |  | Homo sapiens pancreas tissue female adult (47 years) | GRCh38 | Michael Snyder, Stanford | 2020-08-17 |  |
+
+`pmids` holds the PMIDs of the publications tracking stored for that experiment (joined with `;`); the ENCODE consortium papers are not added to it.
 
 This table goes in Supplementary Materials. Some journals (Nature, Cell) require it. All journals benefit from having it.
 
@@ -248,13 +251,10 @@ Use these BibTeX entries for the most commonly cited ENCODE papers. Export addit
 @article{hitz2023encode,
   title={The {ENCODE} Uniform Analysis Pipelines},
   author={Hitz, Benjamin C and Lee, Jin-Wook and Jolanki, Otto and others},
-  journal={Nucleic Acids Research},
-  volume={51},
-  number={D1},
-  pages={D1014--D1024},
+  journal={bioRxiv},
   year={2023},
-  publisher={Oxford University Press},
-  doi={10.1093/nar/gkac1067}
+  note={Preprint},
+  doi={10.1101/2023.04.04.535623}
 }
 
 @article{encode2012integrated,
@@ -319,13 +319,9 @@ AU  - Hitz, Benjamin C
 AU  - Lee, Jin-Wook
 AU  - Jolanki, Otto
 TI  - The ENCODE Uniform Analysis Pipelines
-JO  - Nucleic Acids Research
-VL  - 51
-IS  - D1
-SP  - D1014
-EP  - D1024
+JO  - bioRxiv
 PY  - 2023
-DO  - 10.1093/nar/gkac1067
+DO  - 10.1101/2023.04.04.535623
 ER  -
 ```
 
@@ -411,7 +407,7 @@ Different journals have different requirements for citing public datasets like E
 
 ### Nucleic Acids Research
 
-- **Database papers**: If citing the ENCODE portal itself, cite Hitz et al. 2023.
+- **Database papers**: If citing the ENCODE portal itself, cite Luo et al. 2020 (Nucleic Acids Res 48, D882-D889).
 - **Citation format**: Author(s) (Year) Title. Journal, Volume, Pages.
 - **Web server / database issues**: NAR has dedicated database issues; ENCODE portal papers appear here.
 
@@ -465,8 +461,8 @@ Populate this table by running `encode_list_tracked()` to get all experiment acc
 ### 1. "ENCODE data" without accessions
 Always list specific ENCSR accessions. "We used ENCODE ChIP-seq data" is NOT sufficient for reproducibility. A reviewer has no way to identify which of the thousands of ENCODE ChIP-seq experiments you used. Write: "We used H3K27ac ChIP-seq data from human pancreatic islets (ENCODE accession ENCSR123ABC)."
 
-### 2. Citing only the consortium paper
-The ENCODE Phase 3 consortium paper (Nature 2020) covers the project as a whole. You must ALSO cite the specific laboratory publication associated with each experiment you used. Run `encode_get_citations(accession="ENCSR...")` for each experiment to find the lab paper.
+### 2. Citing only the consortium papers
+The ENCODE papers listed in Phase 3 (the 2012 integrative analysis, the portal papers and the pipelines preprint) cover the project as a whole. You must ALSO cite the specific laboratory publication associated with each experiment you used. Run `encode_get_citations(accession="ENCSR...")` for each experiment to find the lab paper.
 
 ### 3. Forgetting tool citations
 Every bioinformatics tool used in your pipeline must be cited. Reviewers routinely check for MACS2, STAR, DESeq2, samtools, and bedtools citations. Missing tool citations are one of the most common reasons for revision requests. See the `bioinformatics-installer` skill for complete DOI lists.
@@ -475,16 +471,16 @@ Every bioinformatics tool used in your pipeline must be cited. Reviewers routine
 When citing ENCODE data, always specify the genome assembly: "GRCh38 (hg38)" for human or "mm10 (GRCm38)" for mouse. Assembly version determines coordinate systems, and mixing assemblies silently corrupts integrative analyses. If you performed liftOver between assemblies, cite the liftOver tool and state both source and target assemblies.
 
 ### 5. Not distinguishing reanalyzed data
-If you reprocessed raw ENCODE data (FASTQ) with your own pipeline, state this clearly: "We reprocessed raw sequencing data from ENCODE (accession ENCSR...) using [your pipeline]." Do not cite ENCODE processed files (ENCFF) if you did not use them. Conversely, if you used ENCODE-processed files directly, say so: "We used IDR-thresholded peaks (ENCFF...) from the ENCODE uniform analysis pipeline."
+If you reprocessed raw ENCODE data (FASTQ) with your own pipeline, state this clearly: "We reprocessed raw sequencing data from ENCODE (accession ENCSR...) using [your pipeline]." Do not cite ENCODE processed files (ENCFF) if you did not use them. Conversely, if you used ENCODE-processed files directly, say so: "We used IDR thresholded peaks (ENCFF...) from the ENCODE uniform analysis pipeline." Name the output type the file actually has: TF ChIP-seq, ATAC-seq and DNase-seq have IDR thresholded peaks, while Histone ChIP-seq peak files are replicated peaks (pseudoreplicated peaks for single-replicate experiments).
 
 ### 6. Citing retracted or corrected papers
-Always verify publication status before submitting your manuscript. Use the `publication-trust` skill to check for retractions, corrections, and expressions of concern. A single retracted citation can undermine reviewer confidence in your entire study.
+Offer to check publication status before the user submits; the `publication-trust` skill does this (retractions, corrections, expressions of concern) when a PubMed server is connected. A single retracted citation can undermine reviewer confidence in your entire study.
 
 ### 7. Preprint vs. published version
 If an ENCODE experiment's publication was originally a preprint (bioRxiv) but has since been published in a peer-reviewed journal, always cite the journal version. Use `convert_article_ids` or check PubMed for the latest version. Citing a preprint when a peer-reviewed version exists signals to reviewers that you are not current with the literature.
 
 ### 8. Consortium vs. lab attribution
-The ENCODE consortium paper should be cited when referencing the project broadly. Individual lab papers should be cited when using specific experiments. Do both when appropriate -- they are complementary, not redundant.
+The ENCODE papers listed in Phase 3 should be cited when referencing the project broadly. Individual lab papers should be cited when using specific experiments. Do both when appropriate -- they are complementary, not redundant.
 
 ### 9. Stale DOIs
 DOI links can break if a publisher migrates. Always verify DOIs resolve correctly before submitting a manuscript. Use https://doi.org/[DOI] to check.
@@ -550,7 +546,8 @@ When using ENCODE data reduces the need for new data generation, state this:
 | ENCODE Phase 2 | 2012 | Nature 489, 57-74 | 22955616 | 10.1038/nature11247 |
 | ENCODE Pilot | 2007 | Nature 447, 799-816 | 17571346 | 10.1038/nature05874 |
 | ChIP-seq guidelines | 2012 | Genome Res 22, 1813-1831 | 22955991 | 10.1101/gr.136184.111 |
-| ENCODE Pipelines | 2023 | Nucleic Acids Res 51, D1014-D1024 | -- | 10.1093/nar/gkac1067 |
+| ENCODE Portal | 2020 | Nucleic Acids Res 48, D882-D889 | 31713622 | 10.1093/nar/gkz1062 |
+| ENCODE Pipelines | 2023 | bioRxiv (preprint) | 37066421 | 10.1101/2023.04.04.535623 |
 | ENCODE Blacklist | 2019 | Sci Rep 9, 9354 | 31249361 | 10.1038/s41598-019-45839-z |
 
 ### Data Citation Principles
@@ -558,12 +555,12 @@ When using ENCODE data reduces the need for new data generation, state this:
 | Paper | Year | Journal | DOI |
 |-------|------|---------|-----|
 | FAIR Principles | 2016 | Scientific Data 3, 160018 | 10.1038/sdata.2016.18 |
-| Data Citation Principles | 2015 | PeerJ Computer Science 1, e1 | 10.7717/peerj-cs.1 |
-| Force11 Data Citation Roadmap | 2014 | -- | 10.25490/a97f-egyk |
+| Joint Declaration of Data Citation Principles | 2014 | Force11 (Data Citation Synthesis Group) | 10.25490/a97f-egyk |
+| Implementing the data citation principles (Starr et al.) | 2015 | PeerJ Computer Science 1, e1 | 10.7717/peerj-cs.1 |
 
 The FAIR principles (Findable, Accessible, Interoperable, Reusable; Wilkinson et al. 2016) provide the conceptual framework for why proper data citation matters. ENCODE data is FAIR by design: each experiment has a persistent accession (Findable), data is freely downloadable (Accessible), uses standard formats like BED/BAM/bigWig (Interoperable), and includes full metadata and provenance (Reusable). Citing ENCODE data correctly is how you uphold the Reusable principle by crediting the data generators.
 
-The Joint Declaration of Data Citation Principles (Starr et al. 2015) established that data citations should be treated as first-class scholarly objects, equivalent to literature citations. When you cite ENCODE experiments, you are following this standard.
+The Joint Declaration of Data Citation Principles (Data Citation Synthesis Group 2014; implementation guidance in Starr et al. 2015) established that data citations should be treated as first-class scholarly objects, equivalent to literature citations. When you cite ENCODE experiments, you are following this standard.
 
 ---
 
@@ -574,34 +571,34 @@ The Joint Declaration of Data Citation Principles (Starr et al. 2015) establishe
 encode_get_citations(accession="ENCSR000AKA")
 ```
 
-Expected output (`export_format="json"`, the default; `"bibtex"` and `"ris"` return plain text instead):
+Expected output (`export_format="json"`, the default; `"bibtex"` and `"ris"` return plain text instead). ENCSR000AKA (Histone ChIP-seq, H3K4me3, GM12878) lists two publications on the portal; one is shown, with the author list and abstract abridged (`authors` holds the portal's full author string):
 ```json
 {
   "publications": [
     {
       "id": 1,
       "experiment_accession": "ENCSR000AKA",
-      "pmid": "29126249",
-      "doi": "10.1038/s41586-020-2493-4",
-      "title": "An integrated encyclopedia of DNA elements in the human genome",
-      "authors": "Dunham I, Kundaje A, Aldred SF",
-      "journal": "Nature",
-      "year": "2012",
-      "abstract": ""
+      "pmid": "32737473",
+      "doi": "10.1038/s41592-020-0907-8",
+      "title": "Supervised enhancer prediction with epigenetic pattern recognition and targeted validation",
+      "authors": "Sethi A, Gu M, Gumusgoz E, Chan L, Yan K-K, ..., Pennacchio LA, Gerstein M",
+      "journal": "Nature methods",
+      "year": "2020",
+      "abstract": "Enhancers are important non-coding elements, but they have traditionally been hard to characterize ..."
     }
   ],
-  "count": 1
+  "count": 2
 }
 ```
 
 ### 2. Link a reference to an experiment
 ```
-encode_link_reference(experiment_accession="ENCSR000AKA", reference_type="pmid", reference_id="29126249", description="ENCODE consortium paper")
+encode_link_reference(experiment_accession="ENCSR000AKA", reference_type="pmid", reference_id="22955616", description="ENCODE consortium paper")
 ```
 
 Expected output (`action` is `"already_linked"` if the same reference was linked before):
 ```json
-{"action": "linked", "experiment_accession": "ENCSR000AKA", "reference_type": "pmid", "reference_id": "29126249"}
+{"action": "linked", "experiment_accession": "ENCSR000AKA", "reference_type": "pmid", "reference_id": "22955616"}
 ```
 
 ### 3. List all tracked experiments for citation
@@ -616,22 +613,22 @@ Expected output (one of the two experiments shown, fields abridged; the `tracked
     {
       "accession": "ENCSR000AKA",
       "assay_title": "Histone ChIP-seq",
-      "target": "H3K27ac",
-      "biosample_summary": "GM12878",
+      "target": "H3K4me3",
+      "biosample_summary": "Homo sapiens GM12878",
       "updated_at": 1739452800.123456,
-      "notes": "GM12878 H3K27ac",
-      "publication_count": 1,
+      "notes": "GM12878 H3K4me3",
+      "publication_count": 2,
       "derived_file_count": 0
     }
   ],
   "count": 2,
   "stats": {
     "tracked_experiments": 2,
-    "publications": 1,
-    "pipeline_records": 2,
+    "publications": 2,
+    "pipeline_records": 4,
     "quality_metrics": 0,
     "derived_files": 0,
-    "external_references": 1,
+    "external_references": 3,
     "db_path": "/Users/you/.encode_connector/tracker.db"
   }
 }
@@ -657,7 +654,7 @@ Expected output (one of the two experiments shown, fields abridged; the `tracked
 | `cross-reference` | Link experiments to PubMed, DOI, GEO, and other identifiers |
 | `data-provenance` | Log the full analysis chain for methods sections |
 | `geo-connector` | Find GEO accessions for ENCODE experiments to include in citations |
-| `bioinformatics-installer` | Get canonical citations and DOIs for 134+ bioinformatics tools |
+| `bioinformatics-installer` | Get canonical citations and DOIs for the bioinformatics tools it installs |
 | `scientific-writing` | Generate publication-ready methods, figures, and tables sections |
 | `quality-assessment` | Get QC metrics to report in your methods section |
 

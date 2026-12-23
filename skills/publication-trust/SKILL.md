@@ -1,6 +1,6 @@
 ---
 name: publication-trust
-description: Assess the scientific integrity and trustworthiness of publications before relying on their findings. Use this skill whenever evaluating a paper for a workflow, citing a study, building an analysis on published methods, or when a user asks about the reliability of a study. Checks for formal retractions, corrections, expressions of concern, and — critically — informal contradictions where subsequent studies failed to reproduce key findings. Integrates with PubMed, bioRxiv, and Consensus to provide a trust assessment. Use this skill for ANY publication evaluation, retraction checking, author reliability assessment, or when a user says "can I trust this paper", "is this study reliable", "has this been refuted", or "check this publication".
+description: Check a publication that an ENCODE experiment cites, or that the user plans to rely on in an ENCODE analysis, for retractions, corrections, expressions of concern and published contradictions. Uses a PubMed, bioRxiv or Consensus MCP server when one is connected (this plugin does not include them). Use when the user asks whether such a paper can be trusted, has been retracted, or has been refuted.
 ---
 
 # Publication Trust Assessment
@@ -50,7 +50,8 @@ get_article_metadata(pmids=["PMID"])
 ```
 
 Record:
-- **article_types**: Check for "Retracted Publication", "Published Erratum", "Expression of Concern"
+- **article_types**: Check for "Retracted Publication". PubMed adds this type to the original record when it is retracted. "Published Erratum" and "Expression of Concern" are types of the separate notice records, so they never appear on the paper you are assessing.
+- **Linked notices**: The original record's CommentsCorrections list links it to later notices. Look for these RefTypes: `RetractionIn`, `ErratumIn`, `ExpressionOfConcernIn`, `UpdateIn`. Each one gives the PMID of the notice; fetch that PMID and read it. If `get_article_metadata` does not return these links, use NCBI efetch: `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pubmed&id=PMID&retmode=xml` and read the `<CommentsCorrections RefType="...">` elements.
 - **authors**: Note corresponding author and senior author (last position)
 - **journal**: Impact factor context (high-profile journals ≠ automatic reliability)
 - **publication_date**: Older papers have had more time for replication/refutation
@@ -64,22 +65,24 @@ convert_article_ids(ids=["DOI"], id_type="doi")
 
 ### 2a. Retraction Status
 
-Search PubMed for retraction notices linked to this paper:
+Check whether PubMed marks this paper as retracted:
 
 ```
-search_articles(query="PMID[PMID] AND (Retracted Publication[pt] OR Retraction of Publication[pt])")
+search_articles(query="PMID[PMID] AND Retracted Publication[pt]")
 ```
 
-Also check the `article_types` field from Step 1 — if it contains "Retracted Publication", the paper has been formally retracted.
+Also check the `article_types` field from Step 1 — if it contains "Retracted Publication", the paper has been formally retracted. The `RetractionIn` link from Step 1 gives the retraction notice; read it for the reason.
 
 **If retracted → Trust Level 1 (Compromised)**
 
 ### 2b. Errata and Corrections
 
-Search for corrections:
+Use the `ErratumIn` links from Step 1. A search restricted to the original PMID cannot find errata, because the "Published Erratum" type sits on the erratum's own record, not on the paper it corrects.
+
+If the linked notices were not available, search the notice records instead. They usually repeat the original title, so use three or four distinctive title words, each tagged `[ti]`. A quoted title phrase often returns nothing. Check that each hit points back to the paper you are assessing:
 
 ```
-search_articles(query="PMID[PMID] AND (Published Erratum[pt] OR Correction[pt])")
+search_articles(query="\"Published Erratum\"[pt] AND [word1][ti] AND [word2][ti] AND [word3][ti]")
 ```
 
 Errata can be minor (typo in a table) or major (recalculated results that change conclusions). Read the erratum to distinguish:
@@ -88,8 +91,10 @@ Errata can be minor (typo in a table) or major (recalculated results that change
 
 ### 2c. Expression of Concern
 
+Use the `ExpressionOfConcernIn` links from Step 1. As with errata, the "Expression of Concern" type is on the notice record, so a search restricted to the original PMID returns nothing. Fallback search of the notice records:
+
 ```
-search_articles(query="PMID[PMID] AND Expression of Concern[pt]")
+search_articles(query="\"Expression of Concern\"[pt] AND [word1][ti] AND [word2][ti] AND [word3][ti]")
 ```
 
 An Expression of Concern from a journal editor indicates an active investigation. **Trust Level 2 (Reliability concerns)** until resolved.
@@ -98,17 +103,23 @@ An Expression of Concern from a journal editor indicates an active investigation
 
 This is the most important and most nuanced step. Many problematic findings are never formally retracted — they are contradicted by subsequent independent work.
 
-### 3a. Find Citing Articles
+### 3a. Find Related and Citing Articles
 
 ```
 find_related_articles(pmids=["PMID"], link_type="pubmed_pubmed", max_results=50)
 ```
 
-This returns computationally similar articles. From these, search for contradiction signals.
+`pubmed_pubmed` returns computationally similar articles, not citing articles. Citing articles come from the `pubmed_pubmed_citedin` link. This list comes from PubMed Central reference lists, so it can be incomplete:
+
+```
+find_related_articles(pmids=["PMID"], link_type="pubmed_pubmed_citedin", max_results=50)
+```
+
+If the PubMed connector does not accept that link type, use NCBI elink directly: `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi?dbfrom=pubmed&db=pubmed&id=PMID&linkname=pubmed_pubmed_citedin`. Screen both lists for contradiction signals.
 
 ### 3b. Search for Contradiction Signals
 
-Search PubMed for articles that cite the original AND contain contradiction language:
+Search PubMed for articles on the same claim that contain contradiction language. This query matches text, not citations, so it can miss contradicting papers that use different wording. Combine it with the citing-article list from 3a:
 
 ```
 search_articles(query="\"[key claim from title]\" AND (\"fail to replicate\" OR \"unable to reproduce\" OR \"does not\" OR \"do not support\" OR \"contradicts\" OR \"challenges\" OR \"reanalysis\" OR \"re-analysis\" OR \"not reproducible\" OR \"could not confirm\")")
@@ -122,10 +133,10 @@ search_articles(query="[FirstAuthor] [KeyTopic] AND (Comment[pt] OR Letter[pt] O
 
 ### 3c. Search Academic Databases
 
-Use Consensus to find contradicting evidence:
+If the Consensus MCP server is installed (an optional companion; this plugin does not include it), use it to find contradicting evidence:
 
 ```
-consensus_search(query="does [key claim from paper] replicate? contradiction evidence")
+search(query="does [key claim from paper] replicate? contradiction evidence")
 ```
 
 ### 3d. Check bioRxiv for Preprints
@@ -150,11 +161,11 @@ Not every disagreement is a refutation. Assess:
 
 **If key finding is contradicted by independent group with stronger methodology → Trust Level 2**
 
-## Step 4: Author and Group Assessment
+## Step 4: Author and Group Assessment (only when asked)
 
 ### 4a. Check Author Track Record
 
-If a contradiction or retraction is found, check whether the authors have other problematic publications:
+Only if the user asks whether the authors' other work has been retracted, search for it:
 
 ```
 search_articles(query="[SeniorAuthor][Author] AND Retracted Publication[pt]")
@@ -193,8 +204,8 @@ Present findings in a structured format:
 - [Citation of contradicting paper] — [brief description of contradiction]
 - Independent replication: Yes/No/Unknown
 
-### Author Context
-- [Any relevant notes about author track record]
+### Author Context (include only if the user asked for the author check)
+- [Results of the author check the user asked for]
 
 ### Recommendation
 - [Clear guidance on whether to rely on this paper's findings]
@@ -222,19 +233,16 @@ When this skill identifies a trust issue, the finding should propagate:
 **Contradicting**: van der Meulen et al. 2017, Cell Metabolism — "Artemether Does Not Turn Alpha Cells into Beta Cells" (Huising lab)
 - Direct replication attempt by independent group
 - Found no evidence of alpha-to-beta transdifferentiation
-- Showed artemether actually suppresses Ins2 expression 100-fold and impairs beta cell function
+- Showed artemether actually reduces Ins2 expression more than 100-fold in primary beta cells and impairs beta cell function
 - Concluded artemisinins cause general dedifferentiation, not directed transdifferentiation
 
-**Trust Level: 2 (Reliability concerns)** — Key finding directly contradicted by independent group using primary cells (vs. cell lines in original).
-
-**Author context**: When encountering other publications from this group, note that a previous high-profile finding was independently contradicted.
+**Trust Level: 2 (Reliability concerns)** — Key finding directly contradicted by independent group using primary cells (the original's key initial experiments used islet cell lines).
 
 ### Example 2: Formal Retraction
 
 **Any paper with** `article_types` **containing** "Retracted Publication":
 - **Trust Level: 1 (Compromised)** — No further analysis needed
 - Note retraction reason if available
-- Check for other retractions from same group
 
 ### Example 3: Statistical Reanalysis Leading to Retraction
 
@@ -287,34 +295,33 @@ search_articles(query="Landt 2012 ChIP-seq quality guidelines ENCODE", max_resul
 
 Key findings:
 - Landt et al. 2012 (PMID: 22955991) — ENCODE ChIP-seq guidelines
-- FRiP >= 1% is indeed the ENCODE standard
-- **Verdict**: Claim is VALID. Source: Landt et al. 2012, Genome Research
+- FRiP >= 1% is the Landt et al. 2012 ENCODE/modENCODE guideline; current ENCODE standards set no FRiP threshold
+- **Verdict**: Claim is VALID as a 2012 guideline, not as a current ENCODE threshold. Source: Landt et al. 2012, Genome Research
 
 ### Step 4: Track verified experiments with literature provenance
 
 ```
-encode_track_experiment(accession="ENCSR000AKA", notes="H3K27ac ChIP-seq - QC thresholds verified per Landt 2012 (PMID:22955991)")
+encode_track_experiment(accession="ENCSR000AKA", fetch_pipelines=False, notes="H3K4me3 ChIP-seq (GM12878) - QC thresholds verified per Landt 2012 (PMID:22955991)")
 ```
 
-Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`):
+Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`). `publications` lists the papers ENCODE links to this experiment, not the papers you verified; author lists and abstracts are shortened here:
 ```json
 {
   "tracking": {"accession": "ENCSR000AKA", "action": "tracked"},
-  "auto_linked_references": [{"type": "geo_accession", "id": "GSE123456"}],
-  "publications_found": 1,
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSM733708"}],
+  "publications_found": 2,
   "publications": [
-    {"pmid": "22955991", "doi": "10.1101/gr.136184.111", "title": "ChIP-seq guidelines and practices of the ENCODE and modENCODE consortia", "authors": "Landt SG, Marinov GK, Kundaje A", "journal": "Genome Research", "year": "2012", "abstract": ""}
-  ],
-  "pipelines_found": 0,
-  "pipelines": []
+    {"pmid": "32737473", "doi": "10.1038/s41592-020-0907-8", "title": "Supervised enhancer prediction with epigenetic pattern recognition and targeted validation", "authors": "Sethi A, Gu M, Gumusgoz E, ...", "journal": "Nature methods", "year": "2020", "abstract": "Enhancers are important non-coding elements, ..."},
+    {"pmid": "32728046", "doi": "10.1038/s41467-020-14743-w", "title": "An integrative ENCODE resource for cancer genomics", "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ...", "journal": "Nature Communications", "year": "2020", "abstract": "ENCODE comprises thousands of functional genomics datasets, ..."}
+  ]
 }
 ```
 
 ### Step 5: Document verification results
 
 Record which claims were verified, sources found, and any caveats:
-- Verified: MACS2 for ChIP-seq, FRiP >= 1%, IDR < 0.05
-- Caveats: MACS2 not recommended for CUT&RUN (use SEACR instead)
+- Verified: MACS2 for ChIP-seq, FRiP >= 1% (as the Landt et al. 2012 guideline), IDR < 0.05
+- Caveats: MACS2 not recommended for CUT&RUN (use SEACR instead). ENCODE applies IDR to TF ChIP-seq and ATAC-seq peaks only; histone ChIP-seq experiments such as ENCSR000AKA have "replicated peaks" (or "pseudoreplicated peaks"), not "IDR thresholded peaks"
 - This verification log feeds into → **data-provenance** and → **scientific-writing**
 
 ### Integration with downstream skills
@@ -336,19 +343,19 @@ Expected output (fields abridged):
 {
   "accession": "ENCSR123ABC",
   "assay_title": "Histone ChIP-seq",
-  "target": "H3K27ac-human",
+  "target": "H3K27ac",
   "status": "released",
   "audit_error_count": 0,
   "audit_not_compliant_count": 0,
   "audit_warning_count": 1,
   "audit_internal_action_count": 0,
   "bio_replicate_count": 2,
-  "lab": "Bernstein, Broad",
+  "lab": "Bradley Bernstein, Broad",
   "date_released": "2020-03-15"
 }
 ```
 
-**Trust check**: `audit_error_count` 0, `bio_replicate_count` 2, released status — meets ENCODE standards.
+**Trust check**: `audit_error_count` 0, `audit_not_compliant_count` 0, `bio_replicate_count` 2, released status — it passes the checks these counts allow. The QC metric values behind ENCODE's standards are on the experiment's page at encodeproject.org.
 
 ### 2. Check citations for a tracked experiment
 

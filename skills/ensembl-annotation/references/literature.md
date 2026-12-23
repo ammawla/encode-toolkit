@@ -36,8 +36,8 @@
 
 ### Yates et al. 2020 — Ensembl 2020: enabling non-vertebrate genomics research
 
-- **Citation:** Yates AD, Achuthan P, Akanni W, Allen J, Allen J, Alvarez-
-  Jarreta J, Amode MR, Armean IM, Azov AG, Bennett R, et al. Ensembl 2020.
+- **Citation:** Yates AD, Achuthan P, Akanni W, Allen J, Allen J,
+  Alvarez-Jarreta J, Amode MR, Armean IM, Azov AG, Bennett R, et al. Ensembl 2020.
   Nucleic Acids Research, 48(D1):D682-D688, 2020.
 - **DOI:** [10.1093/nar/gkz966](https://doi.org/10.1093/nar/gkz966)
 - **PMID:** 31691826 | **PMC:** PMC7145704
@@ -65,7 +65,7 @@
   Amode MR, Armean IM, Azov AG, Bennett R, Bhai J, et al. Ensembl 2021.
   Nucleic Acids Research, 49(D1):D884-D891, 2021.
 - **DOI:** [10.1093/nar/gkaa942](https://doi.org/10.1093/nar/gkaa942)
-- **PMID:** 33137190 | **PMC:** PMC7778937
+- **PMID:** 33137190 | **PMC:** PMC7778975
 - **Citations:** ~800
 - **Key findings:** Ensembl 2021 annotated 238 vertebrate genomes with
   production-quality gene models and launched Ensembl Rapid Release covering
@@ -85,7 +85,7 @@
 
 ### Martin et al. 2023 — Ensembl 2023: T2T integration and pangenome support
 
-- **Citation:** Martin FJ, Amode MR, Anber A, Apweiler R, Arkinson RG, et al.
+- **Citation:** Martin FJ, Amode MR, Aneja A, Austine-Orimoloye O, Azov AG, et al.
   Ensembl 2023. Nucleic Acids Research, 51(D1):D933-D941, 2023.
 - **DOI:** [10.1093/nar/gkac958](https://doi.org/10.1093/nar/gkac958)
 - **PMID:** 36318249 | **PMC:** PMC9825606
@@ -145,7 +145,7 @@
 
 ---
 
-### Zerbino et al. 2018 — The Ensembl Regulatory Build
+### Zerbino et al. 2015 — The Ensembl Regulatory Build
 
 - **Citation:** Zerbino DR, Wilder SP, Johnson N, Juettemann T, Flicek P. The
   Ensembl Regulatory Build. Genome Biology, 16(1):56, 2015.
@@ -180,7 +180,7 @@
   Sheppard D, Parton A, Armean IM, Trevanion SJ, Flicek P, Cunningham F.
   Ensembl variation resources. Database, 2018:bay119, 2018.
 - **DOI:** [10.1093/database/bay119](https://doi.org/10.1093/database/bay119)
-- **PMID:** 30576484 | **PMC:** PMC6305438
+- **PMID:** 30576484 | **PMC:** PMC6310513
 - **Citations:** ~300
 - **Key findings:** Documented the Ensembl REST API (rest.ensembl.org)
   endpoints for variant annotation, coordinate conversion, sequence retrieval,
@@ -188,11 +188,12 @@
   programmatic data access. Key endpoints include: /vep/{species}/region
   (batch variant effect prediction), /overlap/region/{species}/{region}
   (features overlapping a genomic region), /lookup/id/{id} (gene/transcript
-  metadata by Ensembl ID), /sequence/region/{species}/{region} (genomic
-  sequence retrieval), and /regulatory/species/{species}/id/{id} (regulatory
-  feature details). The API supports JSON and XML response formats with rate
-  limiting at 15 requests/second for anonymous users and 55/second with
-  registered API keys. For large-scale annotation tasks (>1,000 variants), the
+  metadata by Ensembl ID), and /sequence/region/{species}/{region} (genomic
+  sequence retrieval). The /regulatory/species/{species}/id/{id} lookup is no
+  longer served (404 in release 116); query regulatory features with
+  /overlap/region instead. The API supports JSON and XML response formats
+  and is rate limited to 55,000 requests per hour (about 15 per second), as
+  the x-ratelimit response headers report. For large-scale annotation tasks (>1,000 variants), the
   paper recommends batch VEP submission via POST request or local VEP
   installation with cached databases. The REST API enables real-time Ensembl
   queries without requiring local database installation, making it the

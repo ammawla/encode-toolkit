@@ -20,21 +20,31 @@ encode_search_files(
 )
 ```
 
-Repeat for ATAC-seq and RNA-seq. All files must be GRCh38 fold-change-over-control so they are directly comparable.
+Repeat with `assay_title="ATAC-seq"` and no target. RNA-seq has no fold-change-over-control bigWig on ENCODE; its bigWigs are strand-specific read coverage, so search it separately:
+
+```
+encode_search_files(
+    file_format="bigWig", output_type="plus strand signal of unique reads",
+    assay_title="total RNA-seq", organ="pancreas", biosample_type="tissue",
+    assembly="GRCh38"
+)
+```
+
+Take all three tracks from one donor so they describe the same tissue. Here that is body of pancreas from a 51-year-old female: H3K27ac ENCSR432DPY (fold change over control ENCFF702NLW), ATAC-seq ENCSR773USD (fold change over control ENCFF353OXO) and total RNA-seq ENCSR671IYC (plus strand signal of unique reads ENCFF229OEP), all GRCh38. The regions come from the H3K27ac experiment's pseudoreplicated peaks (ENCFF848IRP): histone ChIP-seq has no IDR thresholded peaks, and a single-replicate experiment has pseudoreplicated rather than replicated peaks.
 
 ```
 encode_download_files(
-    file_accessions=["ENCFF735QAP", "ENCFF291DHB", "ENCFF803KQJ"],
+    file_accessions=["ENCFF702NLW", "ENCFF353OXO", "ENCFF229OEP", "ENCFF848IRP"],
     download_dir="/data/viz_pancreas", organize_by="flat"
 )
 ```
 
-### Step 2: Build the deepTools Signal Matrix at H3K27ac Peak Summits
+### Step 2: Build the deepTools Signal Matrix at H3K27ac Peak Centers
 
 ```bash
 computeMatrix reference-point \
-    -S H3K27ac_fc.bigWig ATAC_fc.bigWig RNA_fc.bigWig \
-    -R h3k27ac_idr_peaks.bed \
+    -S H3K27ac_fc.bigWig ATAC_fc.bigWig RNA_plus_unique.bigWig \
+    -R h3k27ac_pseudoreplicated_peaks.bed \
     --referencePoint center -b 3000 -a 3000 --binSize 50 \
     --missingDataAsZero --sortRegions descend --sortUsing mean \
     --blackListFileName hg38-blacklist.v2.bed \
@@ -51,13 +61,13 @@ plotHeatmap -m matrix_enhancers.gz \
     --whatToShow "heatmap and colorbar" \
     --heatmapHeight 15 --heatmapWidth 4 \
     --zMin 0 0 0 --zMax 12 8 5 \
-    --samplesLabel "H3K27ac" "ATAC-seq" "RNA-seq" \
+    --samplesLabel "H3K27ac" "ATAC-seq" "RNA-seq (+ strand)" \
     --regionsLabel "Active Enhancers" \
     --kmeans 3 --outFileSortedRegions enhancer_clusters.bed \
     --dpi 300
 ```
 
-Three clusters emerge: (1) high H3K27ac + high ATAC -- canonical active enhancers; (2) high H3K27ac + low ATAC -- primed enhancers; (3) moderate signal across all marks -- weaker elements. The `--zMax` values differ per track to match each signal's dynamic range.
+The three k-means clusters separate regions by their combination of signals, for example high H3K27ac with high ATAC (accessible active elements) from H3K27ac with weak ATAC signal. The `--zMax` values differ per track to match each signal's dynamic range. The RNA-seq track is read coverage on the plus strand, not a ratio over input, so its scale is not comparable to the other two.
 
 ### Step 4: Set Up UCSC Track Hub
 
@@ -65,7 +75,7 @@ Three files are needed: `hub.txt`, `genomes.txt`, and `hg38/trackDb.txt`. **hub.
 ```
 hub pancreas_enhancers
 shortLabel Pancreas Enhancers
-longLabel H3K27ac + ATAC + RNA-seq at pancreatic islet enhancers
+longLabel H3K27ac + ATAC + RNA-seq at pancreas enhancers
 genomesFile genomes.txt
 email researcher@institution.edu
 ```
@@ -94,7 +104,7 @@ Setting `viewLimits` manually is critical -- without it UCSC auto-scales each tr
 ```
 encode_log_derived_file(
     file_path="/data/viz_pancreas/enhancer_heatmap.pdf",
-    source_accessions=["ENCFF735QAP", "ENCFF291DHB", "ENCFF803KQJ"],
+    source_accessions=["ENCFF702NLW", "ENCFF353OXO", "ENCFF229OEP", "ENCFF848IRP"],
     description="3-mark heatmap at H3K27ac peaks, k-means=3, pancreas",
     file_type="publication_figure", tool_used="deepTools 3.5.4",
     parameters="reference-point; -b 3000 -a 3000; binSize=50; kmeans=3; blacklist=v2"
@@ -103,9 +113,9 @@ encode_log_derived_file(
 
 ## Key Principles
 
-- **Always use fold-change-over-control bigWigs.** Raw coverage is not comparable across experiments with different sequencing depths. Mixing normalization types produces misleading patterns.
+- **Use fold-change-over-control bigWigs for ChIP-seq and ATAC-seq.** Raw coverage is not comparable across experiments with different sequencing depths. Mixing normalization types produces misleading patterns. RNA-seq bigWigs are strand-specific coverage only, so give RNA-seq its own scale and label its units.
 - **Set color scales manually and per-track.** Auto-scaling hides real differences. Lock the scale across all panels after inspecting each signal distribution.
-- **Filter regions before visualization.** A heatmap of 200,000 unfiltered MACS2 peaks is dominated by noise. Use IDR thresholded peaks or filter by signalValue first.
+- **Filter regions before visualization.** A heatmap of 200,000 unfiltered MACS2 peaks is dominated by noise. Use IDR thresholded peaks (TF ChIP-seq, ATAC-seq), replicated or pseudoreplicated peaks (histone ChIP-seq), or filter by signalValue first.
 
 ## Related Skills
 

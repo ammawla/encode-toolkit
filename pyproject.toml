@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "encode-toolkit"
-version = "0.3.4"
-description = "MCP server for querying and downloading ENCODE Project genomics data directly from Claude"
+version = "0.4.0"
+description = "MCP server and Claude Code plugin for the ENCODE Project: search, download, track and analyze functional genomics data (ChIP-seq, ATAC-seq, DNase-seq, RNA-seq, WGBS, Hi-C) with 20 tools, 47 skills and 7 Nextflow pipelines"
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.10"
@@ -14,14 +14,24 @@ authors = [
 ]
 keywords = [
     "encode",
+    "encode-project",
     "genomics",
+    "functional-genomics",
+    "epigenomics",
     "bioinformatics",
     "mcp",
+    "mcp-server",
+    "model-context-protocol",
     "claude",
+    "claude-code",
     "chip-seq",
     "atac-seq",
+    "dnase-seq",
     "rna-seq",
-    "epigenomics",
+    "wgbs",
+    "hi-c",
+    "cut-and-run",
+    "nextflow",
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

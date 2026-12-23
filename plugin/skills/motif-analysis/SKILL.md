@@ -1,6 +1,6 @@
 ---
 name: motif-analysis
-description: "Guide for de novo and known motif enrichment analysis of ENCODE ChIP-seq and ATAC-seq peaks using HOMER and MEME Suite. Use when users need to discover TF binding motifs in peaks, validate ChIP-seq targets, or find co-binding partners. Trigger on: motif analysis, HOMER, MEME, de novo motif, motif enrichment, findMotifsGenome, AME, MEME-ChIP, known motif, TF binding motif, co-factor, motif discovery."
+description: "Guide for de novo and known motif enrichment analysis of ENCODE ChIP-seq and ATAC-seq peaks using HOMER and MEME Suite. Use when users need to discover TF binding motifs in ENCODE peaks, validate ENCODE ChIP-seq targets, or find co-binding partners. Trigger on: motif analysis of ENCODE peaks, HOMER, MEME, de novo motif discovery in ENCODE peaks, findMotifsGenome, AME, MEME-ChIP, known motif enrichment in ENCODE peaks."
 ---
 
 # Motif Analysis of ENCODE Peak Data
@@ -20,7 +20,7 @@ Help the user perform de novo and known motif enrichment analysis on ENCODE ChIP
 | Reference | Journal | Key Contribution | DOI | Citations |
 |-----------|---------|-----------------|-----|-----------|
 | Heinz et al. (2010) | Molecular Cell | HOMER: Simple combinations of lineage-determining TFs prime cis-regulatory elements; introduced findMotifsGenome.pl for ChIP-seq motif analysis | [10.1016/j.molcel.2010.05.004](https://doi.org/10.1016/j.molcel.2010.05.004) | ~6,000 |
-| Bailey et al. (2009) | Nucleic Acids Research | MEME Suite: comprehensive tools for motif discovery (MEME), enrichment (AME), scanning (FIMO), and spacing (SpaMo) | [10.1093/nar/gkp335](https://doi.org/10.1093/nar/gkp335) | ~2,500 |
+| Bailey et al. (2009) | Nucleic Acids Research | MEME Suite: motif discovery (MEME, GLAM2), scanning (MAST, FIMO), motif comparison (TOMTOM) and GO association (GOMO) | [10.1093/nar/gkp335](https://doi.org/10.1093/nar/gkp335) | ~2,500 |
 | Bailey & Elkan (1994) | ISMB | Foundational MEME algorithm: expectation maximization for discovering ungapped motifs in biopolymers | PMID: 7584402 | ~4,000 |
 | Machanick & Bailey (2011) | Bioinformatics | MEME-ChIP: all-in-one motif analysis pipeline optimized for large ChIP-seq datasets | [10.1093/bioinformatics/btr189](https://doi.org/10.1093/bioinformatics/btr189) | ~1,800 |
 | Fornes et al. (2020) | Nucleic Acids Research | JASPAR 2020: curated, non-redundant TF binding profile database; standard reference for known motifs | [10.1093/nar/gkz1001](https://doi.org/10.1093/nar/gkz1001) | ~2,200 |
@@ -54,13 +54,16 @@ encode_download_files(
 )
 ```
 
+ENCODE peak files download gzipped (`ENCFF....bed.gz`). Decompress them with `gunzip -k` before the steps below: `awk` and HOMER's `findMotifsGenome.pl` read plain text only.
+
 ### Preparing Sequences from Peaks
 
 Motif analysis requires DNA sequences, not just genomic coordinates. Extract sequences centered on peak summits:
 
 ```bash
 # For TF ChIP-seq: extract summit +/- 100bp (200bp window)
-awk 'BEGIN{OFS="\t"} {summit=$2+$10; print $1, summit-100, summit+100, $4, $5}' \
+# Columns: chrom, start, end, name, signalValue (narrowPeak column 7), strand
+awk 'BEGIN{OFS="\t"} {summit=$2+$10; if(summit-100>=0) print $1, summit-100, summit+100, $4, $7, "+"}' \
     peaks.narrowPeak > summits_200bp.bed
 
 # Remove blacklisted regions (Amemiya et al. 2019)
@@ -81,8 +84,8 @@ bedtools getfasta -fi hg38.fa -bed atac_peaks_clean.bed -fo atac_peaks.fa
 For peak sets larger than 50,000, subsample the top peaks by signal strength:
 
 ```bash
-# Sort by signalValue (column 7) descending, take top 10,000
-sort -k7,7nr summits_clean.bed | head -10000 > top10k_summits.bed
+# Sort by signalValue (column 5 of the summit BED) descending, take top 10,000
+sort -k5,5gr summits_clean.bed | head -10000 > top10k_summits.bed
 bedtools getfasta -fi hg38.fa -bed top10k_summits.bed -fo top10k_summits.fa
 ```
 
@@ -153,7 +156,7 @@ The MEME Suite (Bailey et al. 2009) provides a complementary approach with diffe
 
 ### 2a. MEME-ChIP: All-in-One Pipeline
 
-MEME-ChIP runs five tools sequentially: MEME (de novo discovery), DREME (short motif discovery), CentriMo (motif centrality), AME (known motif enrichment), and SpaMo (motif spacing).
+MEME-ChIP runs MEME and STREME (de novo discovery; releases before 5.4 used DREME instead of STREME), CentriMo (central enrichment of known and discovered motifs), Tomtom (comparison of discovered motifs to the database), SpaMo (motif spacing), and FIMO (site scanning). It does not run AME; run AME separately (Part 2b) for known-motif enrichment by Fisher's exact test.
 
 ```bash
 meme-chip \
@@ -260,7 +263,7 @@ CentriMo tests whether a motif is enriched at the center of peak sequences. This
 
 Both HOMER and MEME report p-values, but they are calculated differently:
 
-- **HOMER**: Uses hypergeometric test comparing motif frequency in target peaks vs background sequences. Reports both p-value and percentage of target/background sequences containing the motif.
+- **HOMER**: Uses a binomial test by default (the `-h` flag switches to a hypergeometric test, which is advisable when the background set is not much larger than the target set) comparing motif frequency in target peaks vs background sequences. Reports both p-value and percentage of target/background sequences containing the motif.
 - **MEME**: Uses E-value (expected number of motifs with equal or better score found by chance). E-value < 0.05 is significant.
 - **AME**: Uses Fisher's exact test by default. Adjusts for multiple testing.
 
@@ -280,8 +283,8 @@ Step 2: Prepare input sequences
     Subsample to top 10,000 if needed
     Extract FASTA with bedtools getfasta
 
-Step 3: Run HOMER
-    findMotifsGenome.pl peaks.bed hg38 output/ -size 200 -mask -p 8
+Step 3: Run HOMER on the summit-centered BED
+    findMotifsGenome.pl summits_clean.bed hg38 output/ -size 200 -mask -p 8
 
 Step 4: Run MEME-ChIP
     meme-chip -meme-maxw 30 -db JASPAR2024.meme -o output/ summits.fa
@@ -319,8 +322,13 @@ THREADS=8
 # Step 1: Filter blacklisted regions
 bedtools intersect -a $PEAKS -b $BLACKLIST -v > peaks_clean.narrowPeak
 
-# Step 2: Run HOMER (handles summit extraction internally with -size)
-findMotifsGenome.pl peaks_clean.narrowPeak $GENOME $OUTDIR/ \
+# Step 2: Build a summit-centered BED. HOMER centers -size on the midpoint of
+# each input region and ignores the narrowPeak summit column (column 10).
+awk 'BEGIN{OFS="\t"} {s=$2+$10; if(s-100>=0) print $1,s-100,s+100,$4,$7,"+"}' \
+    peaks_clean.narrowPeak > summits_200bp.bed
+
+# Step 3: Run HOMER
+findMotifsGenome.pl summits_200bp.bed $GENOME $OUTDIR/ \
     -size 200 \
     -mask \
     -p $THREADS \
@@ -364,7 +372,7 @@ meme-chip \
     -o $OUTDIR/ \
     top5k_summits.fa
 
-echo "Results: $OUTDIR/index.html"
+echo "Results: $OUTDIR/meme-chip.html"
 ```
 
 ## Common Pitfalls
@@ -401,6 +409,7 @@ When reporting motif enrichment analysis results:
 encode_search_files(
   assay_title="TF ChIP-seq",
   organ="liver",
+  biosample_type="tissue",
   target="CTCF",
   file_format="bed",
   output_type="IDR thresholded peaks",
@@ -408,13 +417,15 @@ encode_search_files(
 )
 ```
 
+Without `biosample_type="tissue"` the liver filter also returns HepG2 cell-line files (25 files in total).
+
 Expected output (fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCFF345CTF", "file_format": "bed", "file_type": "bed narrowPeak", "output_type": "IDR thresholded peaks", "assembly": "GRCh38", "file_size": 2202009, "file_size_human": "2.1 MB", "experiment_accession": "ENCSR000DKB"}
+    {"accession": "ENCFF585ZAP", "file_format": "bed", "file_type": "bed narrowPeak", "output_type": "IDR thresholded peaks", "assembly": "GRCh38", "file_size": 653945, "file_size_human": "638.6 KB", "experiment_accession": "ENCSR839NFL"}
   ],
-  "total": 3,
+  "total": 7,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -426,13 +437,22 @@ Expected output (fields abridged):
 
 ```
 encode_download_files(
-  file_accessions=["ENCFF345CTF"],
+  file_accessions=["ENCFF585ZAP"],
   download_dir="/data/motifs/liver_ctcf"
 )
 ```
 
 ### Step 3: Run HOMER findMotifsGenome.pl
-`findMotifsGenome.pl ENCFF345CTF.bed hg38 output_dir/ -size 200 -mask`
+
+The download is `ENCFF585ZAP.bed.gz`. Decompress it and center a 200bp window on each summit, since HOMER centers `-size` on the region midpoint:
+
+```bash
+cd /data/motifs/liver_ctcf
+gunzip -k ENCFF585ZAP.bed.gz
+awk 'BEGIN{OFS="\t"} {s=$2+$10; if(s-100>=0) print $1,s-100,s+100,$4,$7,"+"}' \
+    ENCFF585ZAP.bed > ENCFF585ZAP_summits.bed
+findMotifsGenome.pl ENCFF585ZAP_summits.bed hg38 output_dir/ -size 200 -mask
+```
 
 **Interpretation**: Expect CTCF motif as top hit (validation). Liver-specific co-binders (HNF4A, FOXA2) appearing in the known motif results suggest regulatory cooperation.
 
@@ -444,20 +464,22 @@ encode_download_files(
 encode_search_files(
   assay_title="TF ChIP-seq",
   organ="pancreas",
-  target="NKX2-2",
+  target="TCF7L2",
   file_format="bed",
   output_type="IDR thresholded peaks",
   assembly="GRCh38"
 )
 ```
 
+All three files come from one Panc1 cell-line experiment; ENCODE has no released TF ChIP-seq for the islet TFs NKX2-2, NKX6-1 or PDX1.
+
 Expected output (fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCFF789NKX", "file_format": "bed", "file_type": "bed narrowPeak", "output_type": "IDR thresholded peaks", "assembly": "GRCh38", "file_size": 1468006, "file_size_human": "1.4 MB", "experiment_accession": "ENCSR447NKX"}
+    {"accession": "ENCFF990SDV", "file_format": "bed", "file_type": "bed narrowPeak", "output_type": "IDR thresholded peaks", "assembly": "GRCh38", "file_size": 349987, "file_size_human": "341.8 KB", "experiment_accession": "ENCSR000EXL"}
   ],
-  "total": 1,
+  "total": 3,
   "limit": 25,
   "offset": 0,
   "has_more": false,

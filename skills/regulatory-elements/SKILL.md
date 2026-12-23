@@ -1,6 +1,6 @@
 ---
 name: regulatory-elements
-description: Discover and characterize regulatory elements (enhancers, promoters, silencers, insulators, super-enhancers) using ENCODE data and the cCRE catalog. Use when the user wants to find candidate regulatory elements, identify active enhancers in a tissue, map promoter states, classify chromatin states with ChromHMM, identify super-enhancers with ROSE, understand the functional validation hierarchy (CRISPR > MPRA > reporter), or characterize non-coding genomic regions. Covers the full workflow from ENCODE cCRE lookup through chromatin state segmentation to functional validation and enhancer-gene linkage. Use this skill for ANY regulatory element discovery, classification, or characterization task.
+description: Discover and characterize regulatory elements (enhancers, promoters, silencers, insulators, super-enhancers) using ENCODE data and the cCRE catalog. Use when the user wants to find candidate regulatory elements, identify active enhancers in a tissue, map promoter states, classify chromatin states with ChromHMM, identify super-enhancers with ROSE, understand the functional validation hierarchy (CRISPR > MPRA > reporter), or characterize non-coding genomic regions. Covers the full workflow from ENCODE cCRE lookup through chromatin state segmentation to functional validation and enhancer-gene linkage. Use for regulatory element discovery, classification or characterization with ENCODE data.
 ---
 
 # Discover and Characterize Regulatory Elements with ENCODE
@@ -106,22 +106,27 @@ encode_search_experiments(assay_title="DNase-seq", organ="...", biosample_type="
 
 # TF binding (for super-enhancers and insulator identification)
 encode_search_experiments(assay_title="TF ChIP-seq", target="CTCF", organ="...", biosample_type="...")
-encode_search_experiments(assay_title="TF ChIP-seq", target="p300", organ="...", biosample_type="...")
+encode_search_experiments(assay_title="TF ChIP-seq", target="EP300", organ="...", biosample_type="...")
 ```
 
 ### Download Peak Files
-For each passing experiment:
+For each passing experiment, leave out `output_type` and take the preferred peak file:
 ```
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
     assembly="GRCh38",
     preferred_default=True
 )
 ```
 
-**Note**: H3K27me3, H3K9me3, and H3K36me3 produce **broad peaks** (broadPeak format), not narrow peaks. Use `output_type="replicated peaks"` for these marks.
+**Note**: The preferred peak output type depends on the assay, so combining `preferred_default=True` with a fixed `output_type` returns no files for some assays:
+- TF ChIP-seq: `IDR thresholded peaks` (older experiments: `optimal IDR thresholded peaks`)
+- Histone ChIP-seq (all marks): `pseudoreplicated peaks` (most common) or `replicated peaks`. The histone pipeline calls peaks by replicate overlap, not IDR, so `output_type="IDR thresholded peaks"` returns nothing for almost every histone experiment.
+- ATAC-seq: `pseudoreplicated peaks` or `replicated peaks`
+- DNase-seq: `peaks`
+
+ENCODE4 histone peak files are `bed narrowPeak` even for broad marks such as H3K27me3, H3K9me3, and H3K36me3; ENCODE has almost no histone broadPeak files.
 
 **ENCODE Blacklist filtering (required)**: Before using any peak or signal files, remove regions overlapping the ENCODE Blacklist (Amemiya et al. 2019, Scientific Reports, 1,372 citations). Blacklisted regions produce artifactual signal in ChIP-seq, ATAC-seq, and DNase-seq assays — they will appear as regulatory elements if not removed. This step is essential before ChromHMM, cCRE overlap analysis, or any regulatory element classification.
 - Human GRCh38: `hg38-blacklist.v2.bed.gz` from [Boyle-Lab/Blacklist](https://github.com/Boyle-Lab/Blacklist)
@@ -206,9 +211,18 @@ Not all biochemically-defined regulatory elements are functionally validated. Th
 - **CRISPR deletion/mutagenesis**: Complete removal or specific mutation of the element
 - **Limitation**: Limited to cell lines amenable to CRISPR delivery; cannot test in primary tissue
 
-Search for ENCODE perturbation data:
+ENCODE stores CRISPR screens, MPRA, and STARR-seq as `FunctionalCharacterizationExperiment` objects, not `Experiment` objects. `encode_search_experiments` and `encode_get_facets` search that object type when `assay_title` is one of these assay titles, and `encode_get_facets(search_type="FunctionalCharacterizationExperiment")` counts them all.
+
+Check for ENCODE CRISPR screen data, one call per screen type:
 ```
-encode_search_experiments(assay_title="CRISPR screen", organ="...", biosample_type="...")
+encode_search_experiments(assay_title="CRISPR screen", organ="...")
+encode_search_experiments(assay_title="Flow-FISH CRISPR screen", organ="...")
+encode_search_experiments(assay_title="proliferation CRISPR screen", organ="...")
+encode_search_experiments(assay_title="FACS CRISPR screen", organ="...")
+```
+
+Perturbed biosamples in standard experiments (a separate question from functional characterization):
+```
 encode_search_experiments(perturbed=True, organ="...")
 ```
 
@@ -217,9 +231,10 @@ encode_search_experiments(perturbed=True, organ="...")
 - **MPRA**: Massively parallel reporter assay — tests element activity outside genomic context
 - **Limitation**: Removes element from its native chromatin environment; may not reflect endogenous regulation
 
+Both are `FunctionalCharacterizationExperiment` objects too, and the same tool searches them:
 ```
-encode_search_experiments(assay_title="STARR-seq", organ="...", biosample_type="...")
-encode_search_experiments(assay_title="MPRA", organ="...", biosample_type="...")
+encode_search_experiments(assay_title="STARR-seq", organ="...")
+encode_search_experiments(assay_title="MPRA", organ="...")
 ```
 
 ### Level 3: In Vivo Validation (High Confidence, Low Throughput)
@@ -249,9 +264,11 @@ Activity-By-Contact model = Enhancer Activity (H3K27ac × ATAC) × Contact Frequ
 
 ### Hi-C / ChIA-PET
 ```
-encode_search_experiments(assay_title="Hi-C", organ="...", biosample_type="...")
+encode_search_experiments(assay_title="intact Hi-C", organ="...", biosample_type="...")
+encode_search_experiments(assay_title="in situ Hi-C", organ="...", biosample_type="...")
 encode_search_experiments(assay_title="ChIA-PET", organ="...", biosample_type="...")
 ```
+- The assay title must match exactly: most ENCODE Hi-C data is under "intact Hi-C" or "in situ Hi-C"; "dilution Hi-C" and "capture Hi-C" hold a few more experiments, and `assay_title="Hi-C"` returns only a few experiments
 - Direct measurement of 3D chromatin contacts
 - ChIA-PET (Pol2 or H3K27ac) enriches for active regulatory contacts
 
@@ -330,6 +347,7 @@ encode_log_derived_file(
 - Be cautious about calling them "enhancers" — they are poised but not active
 
 ### CUT&RUN/CUT&Tag Data
+- ENCODE has no released CUT&RUN or CUT&Tag experiments, so these notes apply to your own or other published data (the `pipeline-cutandrun` skill processes your FASTQs), and an ENCODE Histone ChIP-seq experiment of the same mark can serve as the reference
 - Newer assays with lower background than ChIP-seq
 - May detect additional elements, especially low-signal ones
 - But also have different artifact profiles — CUT&RUN suspect list (Nordin et al. 2023) should be applied
@@ -353,7 +371,7 @@ For the final regulatory element catalog, report:
 
 ## Histone Mark Interpretation Reference
 
-For detailed biology of each histone mark (writers, erasers, readers, contradictions, cancer-specific states) and ChromHMM combinatorial state definitions, consult `skills/histone-aggregation/references/histone-marks-reference.md` (1,442 lines, 21 marks, 37 key papers).
+For detailed biology of each histone mark (writers, erasers, readers, contradictions, cancer-specific states) and ChromHMM combinatorial state definitions, consult `skills/histone-aggregation/references/histone-marks-reference.md` (1,442 lines, 21 marks, 74 references).
 
 ## Walkthrough: Classifying ENCODE Regulatory Elements by Chromatin Signature
 
@@ -370,11 +388,12 @@ Expected output:
 ```json
 {
   "target.label": [
-    {"term": "H3K27ac", "count": 6},
-    {"term": "H3K4me3", "count": 5},
-    {"term": "H3K4me1", "count": 4},
-    {"term": "CTCF", "count": 4},
-    {"term": "H3K27me3", "count": 3}
+    {"term": "H3K4me3", "count": 13},
+    {"term": "H3K36me3", "count": 11},
+    {"term": "H3K27ac", "count": 10},
+    {"term": "H3K27me3", "count": 10},
+    {"term": "H3K4me1", "count": 10},
+    {"term": "H3K9me3", "count": 10}
   ]
 }
 ```
@@ -398,8 +417,9 @@ encode_search_experiments(assay_title="Histone ChIP-seq", organ="liver", target=
 
 ### Step 4: Download and intersect mark files
 
+The preferred GRCh38 peak files (pseudoreplicated peaks) of H3K27ac (ENCSR779ISJ), H3K4me1 (ENCSR589JCY), and H3K4me3 (ENCSR249KTU) from one liver donor (right lobe, female, 47 years):
 ```
-encode_download_files(file_accessions=["ENCFF100AC", "ENCFF200K4M1", "ENCFF300K4M3"], download_dir="/data/regulatory")
+encode_download_files(file_accessions=["ENCFF271HJI", "ENCFF189UID", "ENCFF504QPL"], download_dir="/data/regulatory")
 ```
 
 ### Integration with downstream skills
@@ -418,8 +438,8 @@ encode_search_experiments(assay_title="TF ChIP-seq", organ="liver", target="CTCF
 Expected output:
 ```json
 {
-  "results": [{"accession": "ENCSR500CTF", "target": "CTCF", "biosample_summary": "liver tissue male adult (54 years)"}],
-  "total": 4,
+  "results": [{"accession": "ENCSR000VGD", "target": "CTCF", "biosample_summary": "Homo sapiens right lobe of liver tissue female adult (47 years)"}],
+  "total": 11,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -429,30 +449,36 @@ Expected output:
 
 ### 2. List preferred peak files
 ```
-encode_list_files(experiment_accession="ENCSR500CTF", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR000VGD", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (file record fields abridged):
 ```json
-[
-  {"accession": "ENCFF600CTF", "output_type": "IDR thresholded peaks", "assembly": "GRCh38", "file_size": 524288, "file_size_human": "512.0 KB", "preferred_default": true}
-]
+{
+  "files": [
+    {"accession": "ENCFF870ZRR", "output_type": "IDR thresholded peaks", "assembly": "GRCh38", "file_size": 706095, "file_size_human": "689.5 KB", "preferred_default": true}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### 3. Track regulatory classification experiments
 ```
-encode_track_experiment(accession="ENCSR500CTF", notes="Liver CTCF for insulator classification in regulatory element mapping")
+encode_track_experiment(accession="ENCSR000VGD", notes="Liver CTCF for insulator classification in regulatory element mapping")
 ```
 
-Expected output:
+Expected output (software list abridged):
 ```json
 {
-  "tracking": {"accession": "ENCSR500CTF", "action": "tracked"},
+  "tracking": {"accession": "ENCSR000VGD", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE208452"}],
   "publications_found": 0,
   "publications": [],
   "pipelines_found": 1,
   "pipelines": [
-    {"title": "Transcription factor ChIP-seq 2", "version": "1.5.1", "software": [{"name": "bowtie2", "version": "2.3.4.3"}], "status": "released"}
+    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [{"name": "MACS", "version": "2.2.4"}, {"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "Irreproducible Discovery Rate (IDR)", "version": "2.0.4.2"}], "status": "released"}
   ]
 }
 ```

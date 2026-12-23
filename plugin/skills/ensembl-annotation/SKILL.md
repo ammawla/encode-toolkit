@@ -1,6 +1,6 @@
 ---
 name: ensembl-annotation
-description: Query the Ensembl REST API for regulatory feature annotations, variant effect prediction (VEP), coordinate liftover, gene lookups, and cross-references. Use when the user needs to annotate variants with VEP (consequence, CADD, REVEL, SpliceAI), check Ensembl Regulatory Build overlap for ENCODE regions, convert coordinates between GRCh37 and GRCh38, resolve gene IDs (Ensembl ↔ symbol ↔ RefSeq), look up gene phenotype associations, or cross-reference ENCODE targets with Ensembl annotations. Also use when the user mentions Ensembl, VEP, variant effect predictor, liftover, assembly conversion, regulatory build, gene lookup, or cross-references between databases.
+description: Query the Ensembl REST API for regulatory feature annotations, variant effect prediction (VEP), coordinate liftover, gene lookups, and cross-references for ENCODE regions and targets. Use when the user needs to annotate variants in ENCODE regions with VEP (consequence, CADD, REVEL, SpliceAI), check Ensembl Regulatory Build overlap for ENCODE regions, convert coordinates between GRCh37 and GRCh38, resolve gene IDs (Ensembl ↔ symbol ↔ RefSeq), look up gene phenotype associations, or cross-reference ENCODE targets with Ensembl annotations. Also use when the user mentions Ensembl, VEP, variant effect predictor, or the Ensembl Regulatory Build. VEP scores and phenotype links are research annotation, not clinical interpretation or medical advice.
 ---
 
 # Query the Ensembl REST API
@@ -36,8 +36,8 @@ Ensembl's Regulatory Build incorporates ENCODE ChIP-seq, DNase-seq, and CTCF dat
 **Base URL**: `https://rest.ensembl.org`
 **Authentication**: None required
 **Rate limit**: Reasonable use expected; max 5Mb region queries
-**Formats**: JSON (default), XML, GFF3, BED
-**Current version**: Ensembl 114
+**Formats**: JSON, XML, GFF3, BED, chosen with the `Content-type` header. With no header the server returns YAML wrapped in HTML, which a JSON parser rejects.
+**Release**: check the current release with `GET /info/data` (it returned `{"releases":[116]}` in September 2026) and record it in your analysis.
 
 Add `content-type: application/json` header to all requests.
 
@@ -57,14 +57,16 @@ curl -H "Content-type: application/json" \
 
 ### Regulatory Feature Types
 
-| Type | Description | ENCODE Equivalent |
+The current Regulatory Build returns four types in the `description` field of `feature=regulatory` results (and in `biotype` of VEP `regulatory_feature_consequences`):
+
+| `description` | Meaning | ENCODE Equivalent |
 |------|-------------|-------------------|
-| Promoter | Active promoter region | cCRE PLS |
-| Enhancer | Active enhancer region | cCRE pELS/dELS |
-| Open chromatin | Accessible region without H3K27ac | DNase-only sites |
-| CTCF binding site | CTCF-occupied region | cCRE CTCF-only |
-| TF binding site | Other TF binding | TF ChIP-seq peaks |
-| Promoter flanking | Region flanking a promoter | cCRE TssAFlnk |
+| `promoter` | Promoter region | cCRE PLS |
+| `enhancer` | Enhancer region | cCRE pELS/dELS |
+| `open_chromatin_region` | Accessible region without H3K27ac | DNase-only sites |
+| `CTCF_binding_site` | CTCF-occupied region | cCRE CTCF-only |
+
+Older builds also had "TF binding site" and "Promoter flanking" features; the current build does not return them. TF binding motifs come back separately as `feature_type: "motif"` when you add `feature=motif`.
 
 ## Step 2: Variant Effect Prediction (VEP)
 
@@ -99,7 +101,7 @@ curl -X POST -H "Content-type: application/json" \
 | `AlphaMissense=1` | Include AlphaMissense pathogenicity | Off |
 | `REVEL=1` | Include REVEL scores | Off |
 | `SpliceAI=1` | Include SpliceAI splicing predictions | Off |
-| `regulatory=1` | Include regulatory feature overlap | Off |
+| `regulatory=1` | Include regulatory feature overlap | On in REST (release 116 returned `regulatory_feature_consequences` without it) |
 | `cell_type=` | Cell type for regulatory annotations | All |
 
 ### VEP Consequence Hierarchy (most to least severe)
@@ -116,7 +118,7 @@ curl -X POST -H "Content-type: application/json" \
 | `regulatory_region_variant` | MODIFIER | In regulatory element |
 | `intergenic_variant` | MODIFIER | Between genes |
 
-**For ENCODE regulatory variants**: Most will be classified as `regulatory_region_variant` (MODIFIER impact). The VEP consequence alone does not capture regulatory impact — combine with ENCODE cCRE class, tissue activity, and TF disruption data.
+**For ENCODE regulatory variants**: VEP lists overlap with a Regulatory Build feature as `regulatory_region_variant` (MODIFIER impact) under `regulatory_feature_consequences`. `most_severe_consequence` shows `regulatory_region_variant` only when nothing ranks higher; a regulatory variant inside a gene is usually reported as `intron_variant` or similar, so read `regulatory_feature_consequences` directly. The VEP consequence alone does not capture regulatory impact — combine with ENCODE cCRE class, tissue activity, and TF disruption data.
 
 ## Step 3: Coordinate Conversion (LiftOver)
 
@@ -181,21 +183,21 @@ curl -H "Content-type: application/json" \
    → Intersect GWAS variants with ENCODE cCREs
 
 2. Annotate with VEP:
-   curl "https://rest.ensembl.org/vep/human/id/rs699?CADD=1;regulatory=1;REVEL=1"
+   curl -H "Content-type: application/json" "https://rest.ensembl.org/vep/human/id/rs699?CADD=1;regulatory=1;REVEL=1"
    → Get consequence, CADD score, regulatory overlap
 
 3. Check Ensembl Regulatory Build for independent confirmation:
-   curl "https://rest.ensembl.org/overlap/region/human/CHR:START-END?feature=regulatory"
+   curl -H "Content-type: application/json" "https://rest.ensembl.org/overlap/region/human/CHR:START-END?feature=regulatory"
    → Compare with ENCODE cCRE classification
 
 4. If working with GRCh37 data, liftOver:
-   curl "https://rest.ensembl.org/map/human/GRCh37/CHR:POS..POS:1/GRCh38"
+   curl -H "Content-type: application/json" "https://rest.ensembl.org/map/human/GRCh37/CHR:POS..POS:1/GRCh38"
 
 5. Resolve gene identifiers for ENCODE targets:
-   curl "https://rest.ensembl.org/lookup/symbol/homo_sapiens/GENE_SYMBOL"
+   curl -H "Content-type: application/json" "https://rest.ensembl.org/lookup/symbol/homo_sapiens/GENE_SYMBOL"
 
 6. Check disease associations:
-   curl "https://rest.ensembl.org/phenotype/gene/homo_sapiens/GENE"
+   curl -H "Content-type: application/json" "https://rest.ensembl.org/phenotype/gene/homo_sapiens/GENE"
 ```
 
 ## Pitfalls and Caveats
@@ -222,20 +224,22 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR800BRN", "assay_title": "ATAC-seq", "biosample_summary": "brain tissue male adult (54 years)", "assembly": ["GRCh38"], "status": "released"}
+    {"accession": "ENCSR729FNL", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens posterior cingulate cortex tissue male adult (20 years)", "assembly": ["GRCh38"], "status": "released"}
   ],
-  "total": 32,
+  "total": 13,
   "limit": 25,
   "offset": 0,
-  "has_more": true,
-  "next_offset": 25
+  "has_more": false,
+  "next_offset": null
 }
 ```
 
 ### Step 2: Download peaks and extract variants
 
+ENCSR729FNL is unreplicated, so its preferred default peak file is the pseudoreplicated peaks BED (ENCFF129OYC, GRCh38):
+
 ```
-encode_download_files(file_accessions=["ENCFF900ATK"], download_dir="/data/brain_atac")
+encode_download_files(file_accessions=["ENCFF129OYC"], download_dir="/data/brain_atac")
 ```
 
 ### Step 3: Run VEP on regulatory variants
@@ -244,27 +248,41 @@ Using Ensembl REST API (via skill guidance):
 ```
 POST https://rest.ensembl.org/vep/human/region
 Content-Type: application/json
-{"variants": ["1 230710048 . A G", "7 87160618 . T C"]}
+{"variants": ["6 105259003 . C T", "1 230710048 . A G"]}
 ```
 
-Expected VEP output:
+Expected VEP output (Ensembl 116, abridged to the fields discussed here):
 ```json
 [
   {
-    "input": "1 230710048 . A G",
+    "input": "6 105259003 . C T",
     "most_severe_consequence": "regulatory_region_variant",
+    "colocated_variants": [{"id": "rs1743292", "allele_string": "C/T"}],
+    "intergenic_consequences": [
+      {"variant_allele": "T", "consequence_terms": ["intergenic_variant"], "impact": "MODIFIER"}
+    ],
     "regulatory_feature_consequences": [
       {
-        "regulatory_feature_id": "ENSR00000123456",
-        "biotype": "promoter",
-        "consequence_terms": ["regulatory_region_variant"]
+        "variant_allele": "T",
+        "regulatory_feature_id": "ENSR6_854K3Q",
+        "biotype": "enhancer",
+        "consequence_terms": ["regulatory_region_variant"],
+        "impact": "MODIFIER"
       }
+    ]
+  },
+  {
+    "input": "1 230710048 . A G",
+    "most_severe_consequence": "missense_variant",
+    "colocated_variants": [{"id": "rs699"}],
+    "transcript_consequences": [
+      {"gene_symbol": "AGT", "consequence_terms": ["missense_variant"], "impact": "MODERATE"}
     ]
   }
 ]
 ```
 
-**Interpretation**: VEP classifies this as a regulatory_region_variant in an Ensembl Regulatory Build promoter. Cross-referencing with the ENCODE ATAC-seq peak confirms the variant is in open chromatin in brain tissue.
+**Interpretation**: The first variant (rs1743292) is intergenic and falls in Regulatory Build enhancer ENSR6_854K3Q, so VEP reports it as a `regulatory_region_variant` with MODIFIER impact. If it also lies inside an ENCODE brain ATAC-seq peak, the two sources agree that the site is regulatory; VEP says nothing about how the allele changes activity. The second variant (rs699) is a missense change in AGT with no Regulatory Build overlap, so it belongs in a coding-variant analysis rather than this one.
 
 ### Step 4: Liftover if needed
 
@@ -275,10 +293,20 @@ If ENCODE peaks are in GRCh38 but variants are in hg19:
 ### Step 5: Integrate Ensembl Regulatory Build with ENCODE peaks
 
 ```
-GET https://rest.ensembl.org/regulatory/species/homo_sapiens/id/ENSR00000123456
+GET https://rest.ensembl.org/overlap/region/human/6:105259003-105259003?feature=regulatory
+Content-Type: application/json
 ```
 
-**Interpretation**: Compare Ensembl Regulatory Build activity with ENCODE experimental data. If the Regulatory Build calls a region a "promoter" and ENCODE H3K4me3 ChIP-seq confirms this, the annotation is high confidence.
+Expected output:
+```json
+[
+  {"id": "ENSR6_854K3Q", "feature_type": "regulatory", "description": "enhancer", "seq_region_name": "6", "start": 105258882, "end": 105259107, "strand": 0, "source": "Ensembl"}
+]
+```
+
+Release 116 has no endpoint that looks up a regulatory feature by its ID (`/regulatory/species/homo_sapiens/id/ENSR6_854K3Q` returns 404), so query the feature's coordinates with `/overlap/region` instead. Intersect the returned interval (`6:105258882-105259107`) with the ENCODE peaks.
+
+**Interpretation**: Compare Ensembl Regulatory Build activity with ENCODE experimental data. If the Regulatory Build calls a region an "enhancer" and ENCODE H3K27ac ChIP-seq or ATAC-seq in the relevant tissue shows signal there, the annotation is high confidence.
 
 ### Integration with downstream skills
 - ENCODE peaks define regions to annotate via → VEP regulatory consequence prediction
@@ -308,13 +336,13 @@ Expected output:
 {
   "results": [
     {
-      "accession": "ENCSR123ABC",
+      "accession": "ENCSR458RRZ",
       "assay_title": "Histone ChIP-seq",
-      "target": "H3K27ac-human",
-      "biosample_summary": "liver tissue male adult (54 years)"
+      "target": "H3K27ac",
+      "biosample_summary": "Homo sapiens with nonobstructive coronary artery disease; liver tissue male adult (32 years)"
     }
   ],
-  "total": 8,
+  "total": 9,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -326,33 +354,33 @@ Expected output:
 
 ```
 encode_track_experiment(
-  accession="ENCSR123ABC",
+  accession="ENCSR458RRZ",
+  fetch_pipelines=False,
   notes="Liver H3K27ac for VEP-annotated enhancer variants"
 )
 ```
 
-Expected output:
+Expected output (the author list and abstract are shortened here; the tool returns them in full):
 ```json
 {
-  "tracking": {"accession": "ENCSR123ABC", "action": "tracked"},
+  "tracking": {"accession": "ENCSR458RRZ", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSM1127173"}],
   "publications_found": 1,
   "publications": [
     {
-      "pmid": "32728249",
-      "doi": "10.1038/s41586-020-2493-4",
-      "title": "An atlas of gene regulatory elements in adult human liver",
-      "authors": "Li YE, Preissl S, Hou X",
-      "journal": "Nature",
+      "pmid": "32728046",
+      "doi": "10.1038/s41467-020-14743-w",
+      "title": "An integrative ENCODE resource for cancer genomics",
+      "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ..., Mark Gerstein",
+      "journal": "Nature Communications",
       "year": "2020",
-      "abstract": ""
+      "abstract": "ENCODE comprises thousands of functional genomics datasets, ..."
     }
-  ],
-  "pipelines_found": 1,
-  "pipelines": [
-    {"title": "Histone ChIP-seq 2 (unreplicated)", "version": "1.7.1", "software": [{"name": "bowtie2", "version": "2.3.4.3"}], "status": "released"}
   ]
 }
 ```
+
+With the default `fetch_pipelines=True` the output also carries `pipelines_found` and `pipelines`, one record per analysis of the experiment.
 
 ## Integration
 

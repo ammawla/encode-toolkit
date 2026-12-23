@@ -19,11 +19,11 @@ Help the user find ENCODE experiments and files. Use the appropriate tools based
 ## Search Strategy
 
 1. **Finding experiments**: Use `encode_search_experiments` with filters:
-   - `assay_title`: "Histone ChIP-seq", "ATAC-seq", "total RNA-seq", "polyA plus RNA-seq", "TF ChIP-seq", "Hi-C", "CUT&RUN", "WGBS", etc.
+   - `assay_title`: "Histone ChIP-seq", "ATAC-seq", "total RNA-seq", "polyA plus RNA-seq", "TF ChIP-seq", "in situ Hi-C", "intact Hi-C", "WGBS", etc.
    - `organ`: "pancreas", "brain", "liver", "heart", "kidney", "lung", etc.
    - `biosample_type`: "tissue", "cell line", "primary cell", "organoid"
    - `biosample_term_name`: specific name like "GM12878", "HepG2", "K562"
-   - `target`: ChIP/CUT&RUN target like "H3K27me3", "H3K4me3", "CTCF", "p300"
+   - `target`: ChIP-seq target like "H3K27me3", "H3K4me3", "CTCF", "EP300"
    - `organism`: "Homo sapiens" (default) or "Mus musculus"
 
 2. **Finding files across experiments**: Use `encode_search_files` when the user wants specific file types from multiple experiments.
@@ -42,15 +42,15 @@ Always start with `encode_get_facets` to understand what data exists. Facets ret
 
 ```
 encode_get_facets(organ="pancreas")
-  -> Shows: Histone ChIP-seq (42), ATAC-seq (8), RNA-seq (15), TF ChIP-seq (6), ...
+  -> Shows: Histone ChIP-seq (73), DNase-seq (31), TF ChIP-seq (25), total RNA-seq (11), ATAC-seq (10), ...
   -> Also shows: biosample types, life stages, labs, replication types
 ```
 
-This avoids the frustrating pattern of searching for data that does not exist. Facets may also reveal data you did not expect -- for example, CUT&RUN data where you only anticipated ChIP-seq, or organoid samples alongside tissue.
+This avoids the frustrating pattern of searching for data that does not exist. Facets may also reveal data you did not expect -- for example, both "in situ Hi-C" and "intact Hi-C" where you expected a single Hi-C assay, or organoid samples alongside tissue.
 
 ### Phase 2: Validate Filter Values
 
-Before searching, confirm that your filter values match ENCODE's controlled vocabulary. A mistyped assay name returns zero results with no error.
+Before searching, confirm that your filter values match ENCODE's controlled vocabulary. A search that matches nothing -- a mistyped assay name, or a valid name with no data for your other filters -- is not an error: the tool returns `results: []` and `total: 0`, with a `suggestion` to broaden the filters. Recheck the filter values when that happens.
 
 ```
 encode_get_metadata(metadata_type="assays")
@@ -61,16 +61,16 @@ Available metadata types: `assays`, `organisms`, `organs`, `biosample_types`, `f
 
 ### Phase 3: Search and Refine
 
-Start with broad filters and add constraints one at a time. If a search returns too many results (>100), add a filter. If it returns zero, remove the most restrictive filter first.
+Start with broad filters and add constraints one at a time. If a search returns too many results (>100), add a filter. If it matches nothing (`total: 0`), remove the most restrictive filter first.
 
 ```
-# Too broad: 2,400 results
+# Too broad: about 3,100 results
 encode_search_experiments(assay_title="Histone ChIP-seq")
 
-# Add organ: 42 results
+# Add organ: 73 results
 encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas")
 
-# Add target: 6 results
+# Add target: 13 results
 encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", target="H3K27ac")
 ```
 
@@ -78,10 +78,11 @@ encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", targ
 
 1. **Wrong assay_title values**: Assay names must match ENCODE's controlled vocabulary exactly. Run `encode_get_metadata(metadata_type="assays")` first to discover valid values. For example, use "Histone ChIP-seq" not "ChIP-seq" or "H3K27ac ChIP".
 2. **Confusing biosample_term_name vs organ**: `organ` is a broad anatomical system (e.g., "pancreas", "brain"). `biosample_term_name` is a specific cell or tissue name (e.g., "GM12878", "islet of Langerhans"). Use `organ` for tissue-level exploration, `biosample_term_name` when you know the exact biosample.
-3. **Not exploring first**: Always call `encode_get_facets` before searching to see what data exists. This avoids empty results and reveals unexpected data availability. For example, facets may show CUT&RUN data exists for your organ when you only expected ChIP-seq.
+3. **Not exploring first**: Always call `encode_get_facets` before searching to see what data exists. This avoids empty results and reveals unexpected data availability. For example, facets may show organoid or in vitro differentiated samples for your organ when you only expected tissue.
 4. **Mixing organisms**: Human and mouse experiments use different assemblies (GRCh38 vs mm10) and cannot be directly compared. Always filter by `organism` to avoid mixing species in results.
 5. **Expecting file-level results from experiment search**: `encode_search_experiments` returns experiments, not individual files. If the user wants specific BED or bigWig files, use `encode_search_files` instead with `file_format` and `output_type` filters.
 6. **Searching for deprecated data**: The default `status="released"` is correct for most use cases. Archived or revoked experiments may have known quality issues. Only change status if the user explicitly needs historical data.
+7. **Functional characterization assays are a separate object type**: CRISPR screens ("CRISPR screen", "proliferation CRISPR screen", "Flow-FISH CRISPR screen", "FACS CRISPR screen"), MPRA and STARR-seq are stored as `FunctionalCharacterizationExperiment` objects, not `Experiment` objects, and so are their controls ("Control CRISPR screen", "Control MPRA", "Control STARR-seq"), "perturbation followed by scRNA-seq", "perturbation followed by snATAC-seq" and "pooled clone sequencing". `encode_search_experiments` and `encode_get_facets` with one of these 12 assay titles search that object type, `encode_get_facets(search_type="FunctionalCharacterizationExperiment")` counts all of them, `encode_get_experiment` opens them by accession, and `encode_search_files(assay_title="STARR-seq")` finds their files.
 
 ## Gotchas
 
@@ -108,7 +109,7 @@ ENCODE uses a controlled vocabulary for assay names. Common mistakes:
 | "ATAC" | "ATAC-seq" |
 | "DNase" | "DNase-seq" |
 | "Bisulfite-seq" | "WGBS" |
-| "scRNA-seq" | "scRNA-seq" |
+| "single-cell RNA-seq" | "scRNA-seq" or "snRNA-seq" |
 | "scATAC-seq" | "snATAC-seq" |
 
 Always run `encode_get_metadata(metadata_type="assays")` to see valid values.
@@ -147,12 +148,12 @@ Ready-to-use filter combinations for common research questions:
 | Open chromatin atlas | Run two searches: `assay_title="ATAC-seq"` and `assay_title="DNase-seq"` for the same organ |
 | TF binding for a specific factor | `encode_search_experiments(assay_title="TF ChIP-seq", target="CTCF", organ="liver")` |
 | Cell line data | `encode_search_experiments(biosample_type="cell line", organ="blood")` |
-| Tier 1 cell line (most data) | `encode_search_experiments(biosample_term_name="K562")` or "GM12878" or "H1-hESC" |
+| Tier 1 cell line (most data) | `encode_search_experiments(biosample_term_name="K562")` or "GM12878" or "H1" (ENCODE2 called H1 "H1-hESC"; that name matches nothing now) |
 | Mouse developmental data | `encode_search_experiments(organism="Mus musculus", life_stage="embryonic", organ="brain")` |
 | Recent high-quality data | `encode_search_experiments(status="released", date_released_from="2023-01-01")` |
 | Perturbation experiments | `encode_search_experiments(perturbed=True, organ="liver")` |
-| CRISPR screen data | `encode_search_experiments(assay_title="CRISPR screen")` |
-| 3D genome structure | `encode_search_experiments(assay_title="Hi-C", organ="brain")` |
+| CRISPR screens, MPRA, STARR-seq | `encode_search_experiments(assay_title="STARR-seq")` / `encode_search_files(assay_title="STARR-seq")` (see Pitfall 7) |
+| 3D genome structure | `encode_search_experiments(assay_title="in situ Hi-C", organ="brain")` (or "intact Hi-C") |
 | DNA methylation | `encode_search_experiments(assay_title="WGBS", organ="pancreas")` |
 | Specific BED peak files | `encode_search_files(file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")` |
 | Signal tracks for visualization | `encode_search_files(file_format="bigWig", output_type="fold change over control", organ="heart")` |
@@ -211,7 +212,7 @@ The full experiment record includes one count per audit severity (there is no ne
 
 The counts do not carry the audit messages themselves — open the experiment on encodeproject.org to read those.
 
-For ChIP-seq, also check: FRiP (fraction of reads in peaks) should be at least 1%, NSC (normalized strand coefficient) should exceed 1.05, and the experiment should have 2+ biological replicates.
+For ChIP-seq, also check: FRiP (fraction of reads in peaks) should be at least 1% (the Landt et al. 2012 guideline; the current ENCODE ChIP-seq standards set no FRiP threshold), NSC (normalized strand coefficient) should exceed 1.05, and the experiment should have 2+ biological replicates.
 
 ### Step 5: List Preferred Default Files
 
@@ -223,19 +224,22 @@ encode_list_files(
 ```
 
 ENCODE curators mark recommended files as `preferred_default=True`. These are the best files for each output type. For Histone ChIP-seq, this typically includes:
-- IDR thresholded peaks (BED narrowPeak) -- use for enhancer/promoter identification
-- Fold change over control (bigWig) -- use for signal visualization in genome browsers
-- Signal p-value (bigWig) -- use for statistical thresholding
+- Replicated peaks or pseudoreplicated peaks (BED narrowPeak, with a bigBed copy) -- use for enhancer/promoter identification
+- Signal p-value (bigWig) -- use for signal visualization in genome browsers and for statistical thresholding
+
+Histone ChIP-seq peaks are not IDR-thresholded: "IDR thresholded peaks" come from the TF ChIP-seq and ATAC-seq pipelines, not the histone pipeline. Histone experiments also have "fold change over control" bigWigs, but these are rarely marked `preferred_default`.
 
 If `preferred_default` returns no results, fall back to filtering manually:
 
 ```
 encode_list_files(
   experiment_accession="ENCSR...",
-  output_type="IDR thresholded peaks",
+  output_type="replicated peaks",
   assembly="GRCh38"
 )
 ```
+
+If the experiment has no replicated peaks, use `output_type="pseudoreplicated peaks"`.
 
 ## Walkthrough: Cross-Assay Data Collection
 
@@ -263,15 +267,16 @@ encode_search_experiments(assay_title="total RNA-seq", organ="liver", biosample_
 
 ### Step 3: Match by Biosample
 
-From each result set, extract the `biosample_summary` and `biosample_type` values (`biosample_term_name` is a search filter, not a field of the results). Look for overlap: which specific biosamples appear in all three result sets? For example, "liver" tissue may appear in all three, but "hepatocyte" primary cells may only have ChIP-seq and RNA-seq.
+From each result set, extract the `biosample_summary` and `biosample_type` values (`biosample_term_name` is a search filter, not a field of the results). Look for overlap: which specific biosamples appear in all three result sets? For example, "right lobe of liver" tissue appears in all three, but "hepatocyte" (in vitro differentiated cells) has Histone ChIP-seq and total RNA-seq and no ATAC-seq.
 
-Present the coverage as a matrix:
+Present the coverage as a matrix (released human experiments with `organ="liver"`, September 2026; the searches above keep only the tissue rows):
 
-| Biosample | Histone ChIP-seq | ATAC-seq | RNA-seq |
+| Biosample | Histone ChIP-seq | ATAC-seq | total RNA-seq |
 |-----------|-----------------|----------|---------|
-| liver (tissue) | 12 experiments | 4 experiments | 8 experiments |
-| hepatocyte (primary cell) | 3 experiments | 0 | 2 experiments |
-| HepG2 (cell line) | 18 experiments | 6 experiments | 10 experiments |
+| liver (tissue) | 25 experiments | 1 experiment | 2 experiments |
+| right lobe of liver (tissue) | 23 experiments | 6 experiments | 6 experiments |
+| hepatocyte (in vitro differentiated cells) | 12 experiments | 0 | 1 experiment |
+| HepG2 (cell line) | 15 experiments | 2 experiments | 6 experiments |
 
 ### Step 4: Verify Coverage with Facets
 
@@ -298,20 +303,23 @@ Search tools return paginated results. The response includes fields for navigati
 | `total` | integer | Total number of matching results across all pages |
 | `has_more` | boolean | True if more results exist beyond the current page |
 | `next_offset` | integer or null | The offset value to pass for the next page, null if no more pages |
+| `paging_note` | string (only when needed) | Present when more results exist but they lie past the first 1,000, which cannot be paged through |
 
 ### Paging Through Results
 
 ```
 # Page 1: first 25 results
-encode_search_experiments(assay_title="Histone ChIP-seq", limit=25, offset=0)
-  -> total: 142, has_more: true, next_offset: 25
+encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", limit=25, offset=0)
+  -> total: 73, has_more: true, next_offset: 25
 
 # Page 2: results 26-50
-encode_search_experiments(assay_title="Histone ChIP-seq", limit=25, offset=25)
-  -> total: 142, has_more: true, next_offset: 50
+encode_search_experiments(assay_title="Histone ChIP-seq", organ="pancreas", limit=25, offset=25)
+  -> total: 73, has_more: true, next_offset: 50
 
 # ... continue until has_more is false
 ```
+
+Only the first 1,000 results of a search can be paged through. When more exist, the page that reaches 1,000 returns `next_offset: null` with `has_more: true` and a `paging_note`; add filters to narrow the search instead.
 
 ### Choosing a Limit
 
@@ -327,10 +335,10 @@ For very large result sets (>100), page through with `offset` rather than settin
 - **Use metadata discovery**: Call `encode_get_metadata(metadata_type="assays")` to see all valid assay names before searching. Same for "organs", "biosample_types", "output_types".
 - **Pagination**: Default `limit=25`. Use `limit=100` for comprehensive searches. Check the `total` count in results. Use `offset` to page through large result sets.
 - **Free text search**: Use `search_term` parameter for keyword search across all fields when structured filters are insufficient (e.g., `search_term="CRISPR screen pancreatic"`).
-- **Tier 1 cell lines**: K562, GM12878, and H1-hESC have the most data across all assay types. Use these as starting points for exploratory analysis.
+- **Tier 1 cell lines**: K562, GM12878, and H1 (called "H1-hESC" in ENCODE2; search for `biosample_term_name="H1"`) have the most data across all assay types. Use these as starting points for exploratory analysis.
 - **Life stage matters**: Filter by `life_stage` ("adult", "embryonic", "child") when comparing developmental stages. This is especially important for tissue samples.
 - **Date filtering**: Use `date_released_from` and `date_released_to` (YYYY-MM-DD format) to find recently released experiments or to scope searches to a specific time window.
-- **Perturbation experiments**: Set `perturbed=True` to find only experiments with genetic modifications or treatments. Combine with `genetic_modification="CRISPR"` or `treatment` to narrow further.
+- **Perturbation experiments**: Set `perturbed=True` to find only experiments with genetic modifications or treatments. Combine with `genetic_modification` or `treatment` to narrow further. `genetic_modification` filters on the modification method, such as "CRISPR" or "RNAi" (for example `genetic_modification="CRISPR"`).
 - **Lab filtering**: If you know which lab produced the data you need, use `lab` to restrict results. This is useful for finding data from specific ENCODE production centers.
 
 ## Code Examples
@@ -341,7 +349,7 @@ For very large result sets (>100), page through with `offset` rather than settin
 Step 1: Explore what's available
   encode_get_facets(organ="pancreas")
   -> Shows assay types and counts available for pancreas
-  -> Example output: Histone ChIP-seq (42), ATAC-seq (8), RNA-seq (15)
+  -> Example output: Histone ChIP-seq (73), DNase-seq (31), TF ChIP-seq (25), total RNA-seq (11), ATAC-seq (10)
 
 Step 2: Search experiments
   encode_search_experiments(
@@ -356,10 +364,10 @@ Step 3: Get files for a specific experiment
   encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
     assembly="GRCh38"
   )
-  -> Returns peak files ready for analysis
+  -> Returns peak files ready for analysis (use "pseudoreplicated peaks" if there are none)
 
 Step 4: Or get the recommended default files directly
   encode_list_files(
@@ -386,42 +394,41 @@ Step 3: Search both assays
   -> Present side-by-side comparison of experiment counts, biosamples, labs
 
 Step 4: Present comparison summary
-  -> "ATAC-seq: 12 experiments across 4 biosample types (3 labs)"
-  -> "DNase-seq: 28 experiments across 7 biosample types (5 labs)"
-  -> "DNase-seq has broader biosample coverage; ATAC-seq experiments are more recent"
+  -> "ATAC-seq: 10 experiments across 4 biosamples (tissue and cell line; 1 lab)"
+  -> "DNase-seq: 18 experiments across 8 biosamples (tissue, cell line, primary cell,
+     in vitro differentiated cells; 2 labs)"
+  -> "DNase-seq has broader biosample coverage"
 ```
 
-### 3. Time-based discovery: "Find recently released CRISPR screen experiments"
+### 3. Functional characterization data: "What CRISPR screens does ENCODE have?"
 
 ```
-Step 1: Validate the assay name
-  encode_get_metadata(metadata_type="assays")
-  -> Confirms "CRISPR screen" is a valid assay_title
+Step 1: List one screen type with the experiment search
+  encode_search_experiments(assay_title="proliferation CRISPR screen")
+  -> CRISPR screens, MPRA and STARR-seq are FunctionalCharacterizationExperiment
+     objects; for these assay titles the tool searches that object type.
+     59 released human proliferation CRISPR screens (December 2026)
 
-Step 2: Search with date filter
-  encode_search_experiments(
-    assay_title="CRISPR screen",
-    date_released_from="2024-01-01",
-    limit=25
-  )
-  -> Returns recent CRISPR screen experiments
+Step 2: Open one and find its files
+  encode_get_experiment(accession="ENCSR800VEG")
+  encode_search_files(assay_title="proliferation CRISPR screen")
 
-Step 3: Explore details for a specific experiment
-  encode_get_experiment(accession="ENCSR...")
-  -> Full metadata: assay, biosample, replicate counts, file list, audit counts
-
-Step 4: Check audit status for quality
-  -> Look at audit_error_count, audit_not_compliant_count, audit_warning_count
-  -> Experiments with audit_error_count > 0 should be flagged to the user
+Step 3 (optional): Count every title
+  encode_get_facets(search_type="FunctionalCharacterizationExperiment")
+  -> assay_title counts, all organisms and all statuses (December 2026; the facets also count revoked and archived experiments: 775 released, 91 revoked, 3 archived): Flow-FISH CRISPR screen (353),
+     pooled clone sequencing (134), MPRA (125), proliferation CRISPR screen (78),
+     Control MPRA (54), STARR-seq (42), Control CRISPR screen (40), FACS CRISPR screen (25),
+     perturbation followed by snATAC-seq (8), CRISPR screen (5), Control STARR-seq (3),
+     perturbation followed by scRNA-seq (2)
 ```
 
-### 4. File-level search: "Find all IDR thresholded peak BED files for human brain ChIP-seq"
+### 4. File-level search: "Find all replicated peak BED files for human brain Histone ChIP-seq"
 
 ```
 Step 1: Search files directly across experiments
   encode_search_files(
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="replicated peaks",
     assay_title="Histone ChIP-seq",
     organ="brain",
     assembly="GRCh38",
@@ -459,14 +466,14 @@ When presenting search results to the user:
 - Show results in a clear table format with columns: **accession** | **assay** | **biosample** | **target** | **lab** | **status**
 - Always show the total count and note if results are paginated (e.g., "Showing 25 of 142 experiments")
 - Suggest narrowing filters if too many results (>100)
-- Suggest broadening filters if no results returned
+- Suggest broadening filters if the search matched nothing (`total: 0`; the tool adds a `suggestion`)
 - Suggest next steps: "Would you like to see files for any of these experiments?" or "Would you like to track any of these experiments?"
 - When results span multiple labs or biosample types, summarize the distribution
 
 ## Key Literature
 
-- **ENCODE Phase 3**: ENCODE Project Consortium 2020 (Nature, ~2,000 citations) DOI: 10.1038/s41586-020-2493-4 -- Defines the catalog of functional genomic elements that this search covers.
-- **ENCODE Portal**: Hitz et al. 2023 (Nucleic Acids Research) DOI: 10.1093/nar/gkac1067 -- Documents the portal, search API, and data access patterns used by this skill.
+- **ENCODE Phase 3**: ENCODE Project Consortium 2020 (Nature, ~2,700 citations) DOI: 10.1038/s41586-020-2493-4 -- Defines the catalog of functional genomic elements that this search covers.
+- **ENCODE Portal**: Luo et al. 2020 (Nucleic Acids Research) DOI: 10.1093/nar/gkz1062 -- Documents the portal, search API, and data access patterns used by this skill.
 
 ## Related Skills
 

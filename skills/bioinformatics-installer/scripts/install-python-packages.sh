@@ -2,6 +2,10 @@
 # Install Python packages for ENCODE data analysis
 # Usage: bash install-python-packages.sh [--all | --singlecell | --hic | --deeptools | --genomics]
 #
+# Packages go into the interpreter that `python3` runs, so activate a virtual environment or a
+# conda environment first: Homebrew Python and the system Python of Debian 12, Ubuntu 23.04 and
+# later refuse pip installs outside one (PEP 668).
+#
 # Categories:
 #   --all          Install all packages (default if no argument)
 #   --singlecell   scanpy, scvi-tools, harmony-pytorch, scrublet, scanorama, bbknn
@@ -24,8 +28,16 @@ if [ ! -f "$CONSTRAINTS" ]; then
     exit 1
 fi
 
+USAGE="Usage: bash install-python-packages.sh [--all | --singlecell | --hic | --deeptools | --genomics]"
+if [ $# -gt 1 ]; then
+    echo "ERROR: pass one category, got $#: $*"
+    echo "$USAGE"
+    exit 1
+fi
+
+# pip of the same interpreter the banner reports, so packages land where `python3` finds them
 pip_install() {
-    pip3 install --constraint "$CONSTRAINTS" "$@"
+    python3 -m pip install --constraint "$CONSTRAINTS" "$@"
 }
 
 echo "============================================"
@@ -33,7 +45,7 @@ echo "ENCODE Bioinformatics Python Package Installer"
 echo "============================================"
 echo ""
 echo "Python: $(python3 --version 2>&1)"
-echo "pip:    $(pip3 --version 2>&1 | head -1)"
+echo "pip:    $(python3 -m pip --version 2>&1 | head -1)"
 echo ""
 
 CATEGORY="${1:---all}"
@@ -113,7 +125,7 @@ case "$CATEGORY" in
         ;;
     *)
         echo "Unknown category: $CATEGORY"
-        echo "Usage: bash install-python-packages.sh [--all | --singlecell | --hic | --deeptools | --genomics]"
+        echo "$USAGE"
         exit 1
         ;;
 esac

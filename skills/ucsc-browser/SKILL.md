@@ -1,6 +1,6 @@
 ---
 name: ucsc-browser
-description: Query the UCSC Genome Browser REST API to retrieve regulatory tracks, DNA sequences, cCRE annotations, TF binding clusters, and track schemas for any genomic region. Use when the user wants to look up what regulatory elements exist at a genomic locus, retrieve DNA sequence under peaks, query ENCODE cCREs or TF rPeak clusters from UCSC, check what tracks are available for a genome assembly, get chromatin accessibility across cell types, or cross-reference ENCODE data with UCSC-hosted annotations. Also use when the user mentions UCSC, genome browser, cCRE lookup, SCREEN, TF binding clusters, DNA sequence retrieval, or track data extraction.
+description: Query the UCSC Genome Browser REST API to retrieve regulatory tracks, DNA sequences, cCRE annotations, TF binding clusters, and track schemas for any genomic region. Use when the user wants to look up what regulatory elements exist at a genomic locus, retrieve DNA sequence under peaks, query ENCODE cCREs or TF rPeak clusters from UCSC, check what tracks are available for a genome assembly, get chromatin accessibility across cell types, or cross-reference ENCODE data with UCSC-hosted annotations. Also use when the user mentions UCSC, the UCSC Genome Browser, cCRE lookup, SCREEN, TF binding clusters, or retrieving UCSC sequence or track data.
 ---
 
 # Query the UCSC Genome Browser REST API
@@ -61,7 +61,7 @@ curl "https://api.genome.ucsc.edu/list/schema?genome=hg38;track=encodeCcreCombin
 | `encodeCcreCombined` | 926,535 candidate cis-regulatory elements (V3) | bigBed 9+ | ENCODE Phase 3 |
 | `TFrPeakClusters` | 21.8M TF rPeak clusters, 912 factors, 1,152 biosamples | bigBed 12+ | ENCODE 4 |
 | `wgEncodeRegDnaseClustered` | 2.1M+ DNase clusters across 95 cell types | MySQL table | ENCODE 2/3 |
-| `wgEncodeRegTfbsClustered` | TF binding site clusters (legacy) | MySQL table | ENCODE 2/3 |
+| `encRegTfbsClustered` | TF ChIP-seq clusters, 340 factors, 129 cell types (legacy) | MySQL table | ENCODE 3 |
 
 ### Key Non-ENCODE Regulatory Tracks
 
@@ -81,7 +81,7 @@ The most common use case — what regulatory elements does ENCODE predict at thi
 # Get all cCREs in a 100kb window
 curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=encodeCcreCombined;chrom=chr1;start=1000000;end=1100000"
 
-# Use jsonOutputArrays for named fields (recommended)
+# jsonOutputArrays=1 returns each row as a positional array without field names
 curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=encodeCcreCombined;chrom=chr1;start=1000000;end=1100000;jsonOutputArrays=1"
 ```
 
@@ -114,7 +114,7 @@ Which transcription factors bind at your region across all ENCODE biosamples?
 
 ```bash
 # Get TF rPeak clusters in a region
-curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=TFrPeakClusters;chrom=chr1;start=1000000;end=1100000;jsonOutputArrays=1"
+curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=TFrPeakClusters;chrom=chr1;start=1000000;end=1100000"
 ```
 
 ### Response Fields (TFrPeakClusters)
@@ -122,8 +122,8 @@ curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=TFrPeakCluster
 | Field | Description |
 |-------|-------------|
 | `factor` | Transcription factor name (e.g., CTCF, POLR2A) |
-| `ubiquity` | Fraction of experiments showing binding (0-1) |
-| `cCRE` | Overlapping cCRE accession |
+| `ubiquity` | `n/m` string: experiments with this rPeak / total experiments for the factor (e.g., `14/20`) |
+| `cCRE` | Overlapping cCRE accessions from the ENCODE4 (V4) registry; these match the `cCREregistry` track, not the V3 `encodeCcreCombined` track |
 | `exp` | ENCODE experiment accessions (links to Portal) |
 
 **Cross-reference with ENCODE Portal**: The `exp` field contains ENCODE experiment accessions. Use `encode_get_experiment` to get full metadata:
@@ -155,7 +155,7 @@ Response includes a `dna` field with the nucleotide sequence.
 
 ```bash
 # DNase clusters (95 cell types)
-curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=wgEncodeRegDnaseClustered;chrom=chr1;start=1000000;end=1100000;jsonOutputArrays=1"
+curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=wgEncodeRegDnaseClustered;chrom=chr1;start=1000000;end=1100000"
 ```
 
 The `sourceCount` field tells you how many of the 95 cell types show accessibility at each site — a measure of how constitutive vs tissue-specific the element is.
@@ -169,7 +169,7 @@ For genome-wide queries, use UCSC command-line utilities instead of the REST API
 # Available at: https://hgdownload.gi.ucsc.edu/admin/exe/
 
 # Extract ENCODE cCREs for a region from hosted bigBed
-bigBedToBed https://hgdownload.gi.ucsc.edu/gbdb/hg38/encode3/encodeCcreCombined.bb \
+bigBedToBed https://hgdownload.gi.ucsc.edu/gbdb/hg38/encode3/ccre/encodeCcreCombined.bb \
   -chrom=chr1 -start=1000000 -end=2000000 stdout
 
 # Extract TF rPeak clusters
@@ -196,13 +196,14 @@ A typical regulatory analysis workflow combining both:
    encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", organ="pancreas")
 
 2. Get experiment details and download peaks:
-   encode_list_files(experiment_accession="ENCSR...", output_type="IDR thresholded peaks", assembly="GRCh38")
+   encode_list_files(experiment_accession="ENCSR...", output_type="replicated peaks", assembly="GRCh38")
+   (histone experiments have no IDR thresholded peaks; use "pseudoreplicated peaks" if there are no replicated peaks)
 
 3. For each peak region, query UCSC for regulatory context:
-   curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=encodeCcreCombined;chrom=CHR;start=START;end=END;jsonOutputArrays=1"
+   curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=encodeCcreCombined;chrom=CHR;start=START;end=END"
 
 4. Check which TFs bind at each peak:
-   curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=TFrPeakClusters;chrom=CHR;start=START;end=END;jsonOutputArrays=1"
+   curl "https://api.genome.ucsc.edu/getData/track?genome=hg38;track=TFrPeakClusters;chrom=CHR;start=START;end=END"
 
 5. Get DNA sequence for motif analysis:
    curl "https://api.genome.ucsc.edu/getData/sequence?genome=hg38;chrom=CHR;start=START;end=END"
@@ -216,8 +217,8 @@ A typical regulatory analysis workflow combining both:
 1. **1M item cap**: REST API returns maximum 1,000,000 items per query. For genome-wide analyses, iterate by chromosome or use command-line tools.
 2. **No keyword filtering**: The API returns raw track data. Filtering (e.g., only PLS elements, only zScore > 5) must be done client-side after retrieval.
 3. **Coordinate system mismatch**: UCSC uses 0-based half-open (BED format). VCF and GFF use 1-based. Always verify coordinate systems when cross-referencing.
-4. **Legacy vs current tracks**: Tracks with `wgEncode` prefix are from ENCODE 2/3 and stored in MySQL tables. ENCODE 4 data uses bigBed files accessed via the REST API. Access methods differ.
-5. **cCRE version**: The `encodeCcreCombined` track contains V3 cCREs (926,535). The expanded V4 registry (2.35M cCREs, Moore et al. 2024) may not yet be reflected on UCSC — check the SCREEN portal for the latest.
+4. **Legacy vs current tracks**: Tracks with a `wgEncode` or `encReg` prefix are from ENCODE 2/3 and stored in MySQL tables. ENCODE 4 data uses bigBed files accessed via the REST API. Access methods differ.
+5. **cCRE version**: The `encodeCcreCombined` track contains V3 cCREs (926,535). The expanded V4 registry (2.35M cCREs, Moore et al. 2024) is on UCSC hg38 as the separate track `cCREregistry` ("ENCODE4 cCREs", 2,348,854 elements, `/gbdb/hg38/encode4/ccre/encodeCcreRegistry.bb`). Query that track for V4 cCREs.
 6. **Mirror availability**: Use `api.genome.ucsc.edu` (US), `genome-euro.ucsc.edu` (EU), or `genome-asia.ucsc.edu` (Asia) based on your location.
 
 ## Walkthrough: Visualizing ENCODE Data in the UCSC Genome Browser
@@ -235,9 +236,9 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR100HRT", "assay_title": "ATAC-seq", "biosample_summary": "heart left ventricle", "assembly": ["GRCh38"], "status": "released"}
+    {"accession": "ENCSR204PZT", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens heart left ventricle tissue female adult (41 years)", "assembly": ["GRCh38"], "status": "released"}
   ],
-  "total": 18,
+  "total": 45,
   "limit": 5,
   "offset": 0,
   "has_more": true,
@@ -248,20 +249,20 @@ Expected output:
 ### Step 2: Get ENCODE file URLs for UCSC track hub
 
 ```
-encode_get_file_info(accession="ENCFF200BW")
+encode_get_file_info(accession="ENCFF516KOG")
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCFF200BW",
+  "accession": "ENCFF516KOG",
   "file_format": "bigWig",
   "output_type": "fold change over control",
-  "download_url": "https://www.encodeproject.org/files/ENCFF200BW/@@download/ENCFF200BW.bigWig",
-  "s3_uri": "s3://encode-public/2021/06/14/ENCFF200BW.bigWig",
+  "download_url": "https://www.encodeproject.org/files/ENCFF516KOG/@@download/ENCFF516KOG.bigWig",
+  "s3_uri": "s3://encode-public/2021/02/24/4c5cc541-64d5-4a26-ba27-f0346ac06bff/ENCFF516KOG.bigWig",
   "assembly": "GRCh38",
-  "file_size": 47400058,
-  "file_size_human": "45.2 MB"
+  "file_size": 2643382296,
+  "file_size_human": "2.5 GB"
 }
 ```
 
@@ -278,18 +279,18 @@ Expected response (key fields):
 ```json
 {
   "encodeCcreCombined": [
-    {"chrom": "chr1", "chromStart": 1020500, "chromEnd": 1021200, "name": "EH38E1234567", "ucscLabel": "pELS"},
-    {"chrom": "chr1", "chromStart": 1050800, "chromEnd": 1051500, "name": "EH38E1234568", "ucscLabel": "dELS"}
+    {"chrom": "chr1", "chromStart": 1000508, "chromEnd": 1000670, "name": "EH38E1310346", "encodeLabel": "pELS", "ucscLabel": "enhP"},
+    {"chrom": "chr1", "chromStart": 1004748, "chromEnd": 1004994, "name": "EH38E1310356", "encodeLabel": "dELS", "ucscLabel": "enhD"}
   ]
 }
 ```
 
-**Interpretation**: pELS = proximal enhancer-like signature, dELS = distal enhancer-like signature. These cCRE classifications are derived from ENCODE data and provide standardized regulatory element annotations.
+**Interpretation**: `encodeLabel` pELS = proximal enhancer-like signature, dELS = distal enhancer-like signature. `ucscLabel` holds UCSC's short names for the same classes (prom, enhP, enhD, K4m3, CTCF); filter on `encodeLabel` for the ENCODE class names. These cCRE classifications are derived from ENCODE data and provide standardized regulatory element annotations.
 
 ### Step 4: Retrieve sequence for motif analysis
 
 ```
-GET https://api.genome.ucsc.edu/getData/sequence?genome=hg38&chrom=chr1&start=1020500&end=1021200
+GET https://api.genome.ucsc.edu/getData/sequence?genome=hg38&chrom=chr1&start=1000508&end=1000670
 ```
 
 Use the retrieved sequence for downstream motif scanning with → **jaspar-motifs**.
@@ -316,23 +317,31 @@ If you have hg19 coordinates that need conversion:
 ```
 encode_search_experiments(
   assay_title="ATAC-seq",
-  organ="brain"
+  organ="brain",
+  biosample_type="tissue"
 )
 ```
 
-Expected output:
+Expected output (fields abridged):
 ```json
 {
   "results": [
     {
-      "accession": "ENCSR789XYZ",
+      "accession": "ENCSR729FNL",
       "assay_title": "ATAC-seq",
-      "biosample_summary": "brain tissue female adult (53 years)",
+      "biosample_summary": "Homo sapiens posterior cingulate cortex tissue male adult (20 years)",
+      "organ": "brain",
+      "assembly": ["GRCh38"]
+    },
+    {
+      "accession": "ENCSR802GEV",
+      "assay_title": "ATAC-seq",
+      "biosample_summary": "Homo sapiens cerebellum tissue male adult (20 years)",
       "organ": "brain",
       "assembly": ["GRCh38"]
     }
   ],
-  "total": 24,
+  "total": 2,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -344,26 +353,41 @@ Expected output:
 
 ```
 encode_list_files(
-  experiment_accession="ENCSR789XYZ",
+  experiment_accession="ENCSR729FNL",
   file_format="bigWig",
   assembly="GRCh38"
 )
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (an object with the file records under `files`; two of the four files shown, fields abridged):
 ```json
-[
-  {
-    "accession": "ENCFF456DEF",
-    "file_format": "bigWig",
-    "output_type": "fold change over control",
-    "assembly": "GRCh38",
-    "file_size": 131386573,
-    "file_size_human": "125.3 MB",
-    "download_url": "https://www.encodeproject.org/files/ENCFF456DEF/@@download/ENCFF456DEF.bigWig",
-    "preferred_default": true
-  }
-]
+{
+  "files": [
+    {
+      "accession": "ENCFF143FWG",
+      "file_format": "bigWig",
+      "output_type": "signal p-value",
+      "assembly": "GRCh38",
+      "file_size": 334635955,
+      "file_size_human": "319.1 MB",
+      "download_url": "https://www.encodeproject.org/files/ENCFF143FWG/@@download/ENCFF143FWG.bigWig",
+      "preferred_default": true
+    },
+    {
+      "accession": "ENCFF752ZXK",
+      "file_format": "bigWig",
+      "output_type": "fold change over control",
+      "assembly": "GRCh38",
+      "file_size": 398300326,
+      "file_size_human": "379.8 MB",
+      "download_url": "https://www.encodeproject.org/files/ENCFF752ZXK/@@download/ENCFF752ZXK.bigWig",
+      "preferred_default": false
+    }
+  ],
+  "total": 4,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ## Integration

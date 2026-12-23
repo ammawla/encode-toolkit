@@ -13,8 +13,8 @@ regulatory sequence analysis.
 
 ### Heinz et al. 2010 — HOMER: de novo motif discovery and next-gen sequencing analysis
 
-- **Citation:** Heinz S, Benner C, Spann N, Bertolino E, Shaughnessy J, Murre C,
-  Singh H, Glass CK, Natoli G. Simple combinations of lineage-determining transcription
+- **Citation:** Heinz S, Benner C, Spann N, Bertolino E, Lin YC, Laslo P, Cheng JX,
+  Murre C, Singh H, Glass CK. Simple combinations of lineage-determining transcription
   factors prime cis-regulatory elements required for macrophage and B cell identities.
   Molecular Cell, 38(4):576-589, 2010.
 - **DOI:** [10.1016/j.molcel.2010.05.004](https://doi.org/10.1016/j.molcel.2010.05.004)
@@ -90,7 +90,7 @@ regulatory sequence analysis.
 ### Castro-Mondragon et al. 2022 — JASPAR 2022: expanded open-access TF profiles
 
 - **Citation:** Castro-Mondragon JA, Riudavets-Puig R, Rauluseviciute I, Lemma RB,
-  Turber L, Blanc-Mathieu R, Lucas J, Boddie P, Khan A, Manosalva Perez N, et al.
+  Turchi L, Blanc-Mathieu R, Lucas J, Boddie P, Khan A, Manosalva Perez N, et al.
   JASPAR 2022: the 9th release of the open-access database of transcription factor
   binding profiles. Nucleic Acids Research, 50(D1):D165-D173, 2022.
 - **DOI:** [10.1093/nar/gkab1113](https://doi.org/10.1093/nar/gkab1113)
@@ -114,7 +114,7 @@ regulatory sequence analysis.
 ### Kulakovskiy et al. 2018 — HOCOMOCO v11: comprehensive TF binding models
 
 - **Citation:** Kulakovskiy IV, Vorontsov IE, Yevshin IS, Sharipov RN, Fedorova AD,
-  Rumyantcev EI, Medvedeva YA, Magana-Mora A, Bajic VB, Papatsenko DA, et al.
+  Rumynskiy EI, Medvedeva YA, Magana-Mora A, Bajic VB, Papatsenko DA, et al.
   HOCOMOCO: towards a complete collection of transcription factor binding models for
   human and mouse via large-scale ChIP-Seq analysis. Nucleic Acids Research,
   46(D1):D252-D259, 2018.
@@ -142,7 +142,7 @@ regulatory sequence analysis.
   open-access database of transcription factor binding profiles. Nucleic Acids
   Research, 42(D1):D142-D147, 2014.
 - **DOI:** [10.1093/nar/gkt997](https://doi.org/10.1093/nar/gkt997)
-- **PMID:** 24194598 | **PMC:** PMC3965078
+- **PMID:** 24194598 | **PMC:** PMC3965086
 - **Citations:** ~1,500
 - **Key findings:** JASPAR 2014 introduced 205 new curated TF binding profiles, expanding
   the vertebrate collection by 135% over JASPAR 2010 to reach 205 vertebrate profiles.
@@ -242,7 +242,7 @@ regulatory sequence analysis.
 - **Citation:** Stormo GD. Modeling the specificity of protein-DNA interactions.
   Quantitative Biology, 1(2):115-130, 2013.
 - **DOI:** [10.1007/s40484-013-0012-4](https://doi.org/10.1007/s40484-013-0012-4)
-- **PMID:** 25093161 | **PMC:** PMC4119722
+- **PMID:** 25045190 | **PMC:** PMC4101922
 - **Citations:** ~400
 - **Key findings:** Comprehensive theoretical review of computational approaches to model
   TF-DNA binding specificity, ranging from simple consensus sequences through position

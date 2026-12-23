@@ -1,6 +1,6 @@
 ---
 name: epigenome-profiling
-description: Build comprehensive epigenomic profiles for tissues or cell types using ENCODE data. Use when the user wants to characterize chromatin states, assemble histone modification panels, create epigenomic landscapes, run ChromHMM segmentation, identify super-enhancers or bivalent domains, profile regulatory elements across a biosample, or understand epigenetic regulation in a specific biological context. Covers histone marks, chromatin accessibility, TF binding, transcription, DNA methylation, and 3D genome structure.
+description: Build comprehensive epigenomic profiles for tissues or cell types using ENCODE data. Use when the user wants to characterize chromatin states, assemble histone modification panels, create epigenomic landscapes, run ChromHMM segmentation, identify super-enhancers or bivalent domains, profile regulatory elements across a biosample, or understand epigenetic regulation of a tissue or cell type with ENCODE data. Covers histone marks, chromatin accessibility, TF binding, transcription, DNA methylation, and 3D genome structure.
 ---
 
 # Build Comprehensive Epigenomic Profiles with ENCODE
@@ -47,7 +47,7 @@ encode_get_facets(organ="pancreas", biosample_type="tissue")
 
 | Tier | Cell Lines | Data Depth | Notes |
 |------|-----------|------------|-------|
-| **Tier 1** (most data) | K562, GM12878, H1-hESC | Deep profiling across all assays | Preferred for methods development and benchmarking |
+| **Tier 1** (most data) | K562, GM12878, H1 | Deep profiling across all assays | Preferred for methods development and benchmarking |
 | **Tier 2** (good coverage) | HeLa-S3, HepG2, HUVEC, A549, MCF-7 | Most core marks and accessibility | Suitable for tissue-specific profiling |
 | **Tier 3+** (variable) | 100+ additional cell lines and primary tissues | Variable coverage | Check availability per assay before committing |
 
@@ -111,8 +111,8 @@ These acetylation marks provide additional granularity for specialized analyses.
 | **H3K14ac** | Active promoters, DNA damage response | Active TSSs, DNA double-strand break sites | Wang et al. 2008 |
 | **H3K18ac** | Active transcription | Active promoters and enhancers | Wang et al. 2008 |
 | **H3K23ac** | Active transcription | Active promoters | Wang et al. 2008 |
-| **H4K5ac** | Active chromatin, super-enhancers | Promoters, enhancers | Das et al. 2023 |
-| **H4K8ac** | Active chromatin, super-enhancers | Promoters, enhancers | Das et al. 2023 |
+| **H4K5ac** | Active chromatin, super-enhancers | Promoters, enhancers | Das et al. 2023, *BMC Genomics* (10.1186/s12864-023-09659-w) |
+| **H4K8ac** | Active chromatin, super-enhancers | Promoters, enhancers | Das et al. 2023, *BMC Genomics* (10.1186/s12864-023-09659-w) |
 | **H4K16ac** | Euchromatin maintenance | Globally across active euchromatin | Shogren-Knaak et al. 2006 |
 
 **For detailed mark biology, writers, erasers, readers, and contradictions, see the histone marks reference in the `histone-aggregation` skill's `references/histone-marks-reference.md` (1,442 lines, 74 references).**
@@ -185,8 +185,9 @@ If WGBS is unavailable, check for RRBS (reduced representation bisulfite sequenc
 3D genome organization data connects regulatory elements to their target genes through chromatin loops and topologically associating domains (TADs).
 
 ```
-# Hi-C: genome-wide chromatin conformation
-encode_search_experiments(assay_title="Hi-C", biosample_term_name="...")
+# Hi-C: genome-wide chromatin conformation. Most ENCODE Hi-C experiments are "intact Hi-C";
+# "in situ Hi-C", "dilution Hi-C", "Hi-C" and "capture Hi-C" also exist, in far smaller numbers
+encode_search_experiments(assay_title="intact Hi-C", biosample_term_name="...")
 
 # ChIA-PET: protein-centric interaction mapping
 encode_search_experiments(assay_title="ChIA-PET", biosample_term_name="...")
@@ -295,12 +296,12 @@ Bivalent domains carry both H3K4me3 (active mark) and H3K27me3 (repressive mark)
 
 The original model proposed that bivalency "poises" genes for rapid activation upon developmental cues (Bernstein et al. 2006). An alternative model argues that H3K4me3 at bivalent promoters primarily protects CpG islands from de novo DNA methylation, preventing irreversible silencing (Kumar et al. 2021, *Genome Res*).
 
-**Current consensus** (Macrae et al. 2022, *Nat Rev Mol Cell Biol*, DOI:10.1038/s41580-022-00544-w): Both models are compatible. Bivalency maintains epigenetic plasticity by preventing permanent silencing, which as a consequence preserves potential for future activation. In cancer, loss of bivalency at tumor suppressor promoters correlates with aberrant DNA hypermethylation and irreversible gene silencing (Ohm et al. 2007).
+**Current consensus** (Macrae et al. 2023, *Nat Rev Mol Cell Biol* 24:6-26, DOI:10.1038/s41580-022-00518-2): Both models are compatible. Bivalency maintains epigenetic plasticity by preventing permanent silencing, which as a consequence preserves potential for future activation. In cancer, loss of bivalency at tumor suppressor promoters correlates with aberrant DNA hypermethylation and irreversible gene silencing (Ohm et al. 2007).
 
 ### Detecting Bivalent Domains in ENCODE Data
 
-1. Call H3K4me3 peaks (narrowPeak, IDR thresholded)
-2. Call H3K27me3 peaks (broadPeak preferred for this broad mark)
+1. Get H3K4me3 peaks (ENCODE `pseudoreplicated peaks` or `replicated peaks`, whichever is preferred_default; narrowPeak)
+2. Get H3K27me3 peaks. ENCODE ships these as narrowPeak too, so merge nearby peaks into domains (e.g. `bedtools merge -d`) or call broad domains from the BAMs (e.g. MACS2 `--broad`)
 3. Intersect: regions carrying both marks within 2kb of a TSS are candidate bivalent promoters
 4. Validate using ChromHMM state 10 (TssBiv) from the 15-state model
 
@@ -332,7 +333,7 @@ encode_search_experiments(
 )
 ```
 
-Download fold-change-over-control bigWig and IDR thresholded peaks for input to ROSE. Cancer cells acquire de novo super-enhancers at oncogenes (Hnisz et al. 2013, *Cell*, DOI:10.1016/j.cell.2013.09.053), making super-enhancer profiling valuable for disease research.
+Download the fold-change-over-control bigWig and the replicated (or pseudoreplicated) peaks for input to ROSE. Cancer cells acquire de novo super-enhancers at oncogenes (Hnisz et al. 2013, *Cell*, DOI:10.1016/j.cell.2013.09.053), making super-enhancer profiling valuable for disease research.
 
 **Caveat**: The super-enhancer concept is debated. Pott & Lieb (2015, *Nat Genet* 47:8-12) argued that individual constituent enhancers within super-enhancers can function independently, and the term may imply a mechanistic distinction that does not exist.
 
@@ -357,7 +358,7 @@ Present a coverage matrix to the user showing what data layers are available:
 | mRNA expression      | RNA-seq      | Yes       | ENCSR...    | PASS         |
 | Total RNA            | total RNA-seq| No        | -           | -            |
 | DNA methylation      | WGBS         | No        | -           | -            |
-| 3D structure         | Hi-C         | No        | -           | -            |
+| 3D structure         | intact Hi-C  | No        | -           | -            |
 ```
 
 ### Minimum viable profile
@@ -390,12 +391,16 @@ Use `encode_batch_download` with dry_run=True first to preview:
 # file accessions with encode_search_experiments(biosample_term_name=...) + encode_list_files and
 # pass them to encode_download_files instead.
 
-# Histone mark signal tracks
+# Histone mark signal tracks. ENCODE flags the "signal p-value" bigWigs as preferred_default;
+# "fold change over control" bigWigs exist but are almost never flagged. To get those, drop
+# preferred_default; ENCODE makes one per replicate plus one pooled file per experiment, so
+# pick the pooled one (biological_replicates lists every replicate) with encode_list_files
+# and download it with encode_download_files.
 encode_batch_download(
     assay_title="Histone ChIP-seq",
     organ="...",
     file_format="bigWig",
-    output_type="fold change over control",
+    output_type="signal p-value",
     assembly="GRCh38",
     download_dir="/path/to/epigenome_profile/signal",
     preferred_default=True,
@@ -403,12 +408,11 @@ encode_batch_download(
     dry_run=True
 )
 
-# Histone mark peak calls
+# Histone mark peak calls (every mark, broad marks included, is narrowPeak)
 encode_batch_download(
     assay_title="Histone ChIP-seq",
     organ="...",
-    file_format="bed",
-    output_type="IDR thresholded peaks",
+    file_format="bed",  # no output_type: preferred_default picks pseudoreplicated or replicated peaks
     assembly="GRCh38",
     download_dir="/path/to/epigenome_profile/peaks",
     preferred_default=True,
@@ -421,12 +425,11 @@ encode_batch_download(
 
 Follow this hierarchy when selecting files for analysis:
 1. **preferred_default=True** files (ENCODE-recommended)
-2. **IDR thresholded peaks** for narrow marks (H3K4me3, H3K4me1, H3K27ac, H3K9ac)
-3. **Replicated peaks** for broad marks (H3K27me3, H3K9me3, H3K36me3)
-4. **Fold change over control** bigWig for signal visualization
-5. Assembly: **GRCh38** for human, **mm10** for mouse. Never mix assemblies in a single profile.
+2. **Pseudoreplicated peaks** or **replicated peaks**, whichever is preferred_default (ENCODE4 runs flag pseudoreplicated peaks, replicated experiments included; some older ENCODE3 runs flag replicated peaks), for every histone mark, narrow (H3K4me3, H3K4me1, H3K27ac, H3K9ac) and broad (H3K27me3, H3K9me3, H3K36me3) alike. IDR thresholded peaks are a TF ChIP-seq and ATAC-seq output; ENCODE has almost none for histone marks.
+3. **Signal p-value** bigWig (preferred_default) or **fold change over control** bigWig (not flagged preferred_default) for signal visualization
+4. Assembly: **GRCh38** for human, **mm10** for mouse. Never mix assemblies in a single profile.
 
-**Always filter with the ENCODE blacklist** (Amemiya et al. 2019) before any downstream analysis. Download from: `https://github.com/Boyle-Lab/Blacklist/blob/master/lists/hg38-blacklist.v2.bed.gz`
+**Always filter with the ENCODE blacklist** (Amemiya et al. 2019) before any downstream analysis. Download from: `https://github.com/Boyle-Lab/Blacklist/raw/master/lists/hg38-blacklist.v2.bed.gz`
 
 ---
 
@@ -448,9 +451,9 @@ Bulk tissue profiling averages signal across all cell types present. A chromatin
 
 ChromHMM states are probabilistic assignments, not deterministic annotations. The same genomic region may have different posterior probabilities for multiple states. A "Quiescent" call often means "low signal for all marks" -- this could be true quiescence or simply poor data quality in that region. Always cross-reference ChromHMM calls with individual mark tracks.
 
-### 5. Broad Marks Require broadPeak Calls
+### 5. Broad Marks Come as NarrowPeak Calls
 
-H3K27me3, H3K9me3, and H3K36me3 form broad domains spanning tens to hundreds of kilobases. Use broadPeak (not narrowPeak) calls for these marks. NarrowPeak calls fragment broad domains into many small peaks and lose domain-level information critical for Polycomb and heterochromatin annotation.
+H3K27me3, H3K9me3, and H3K36me3 form broad domains spanning tens to hundreds of kilobases. ENCODE calls every histone mark, these included, with MACS2 in narrow mode, so their `replicated peaks` and `pseudoreplicated peaks` files are `bed narrowPeak`; there are essentially no ENCODE broadPeak files for them. NarrowPeak calls fragment broad domains into many small peaks and lose domain-level information critical for Polycomb and heterochromatin annotation. For domain-level analysis, merge nearby narrowPeaks (e.g. `bedtools merge -d`) or call broad domains yourself from the BAMs (e.g. MACS2 `--broad`).
 
 ### 6. H3K27ac vs. H3K27me3 Mutual Exclusivity
 
@@ -458,7 +461,7 @@ H3K27ac and H3K27me3 modify the same lysine residue and are biochemically mutual
 
 ### 7. CUT&RUN and CUT&Tag Data
 
-ENCODE increasingly includes CUT&RUN and CUT&Tag data alongside traditional ChIP-seq. These assays have lower background but different peak characteristics (sharper, lower read depth). Do not directly merge CUT&RUN peaks with ChIP-seq peaks without accounting for assay-specific biases. CUT&RUN data may also carry suspect regions not captured by the standard ENCODE blacklist (Nordin et al. 2023).
+ENCODE has released no CUT&RUN or CUT&Tag experiments (the portal has no such assay titles), so these assays only enter this toolkit as your own data through the `pipeline-cutandrun` skill. They have lower background but different peak characteristics from ChIP-seq (sharper, lower read depth). Do not mix them with ChIP-seq peaks in one aggregation without saying so.
 
 ---
 
@@ -477,9 +480,12 @@ Expected output (facet field names are the top-level keys):
 ```json
 {
   "assay_title": [
-    {"term": "Histone ChIP-seq", "count": 25},
-    {"term": "total RNA-seq", "count": 12},
-    {"term": "ATAC-seq", "count": 6}
+    {"term": "Histone ChIP-seq", "count": 73},
+    {"term": "DNase-seq", "count": 31},
+    {"term": "total RNA-seq", "count": 11},
+    {"term": "ATAC-seq", "count": 10},
+    {"term": "WGBS", "count": 5},
+    {"term": "intact Hi-C", "count": 5}
   ]
 }
 ```
@@ -497,19 +503,24 @@ encode_search_experiments(assay_title="ATAC-seq", organ="pancreas", organism="Ho
 ### Step 3: Track all profiling experiments
 
 ```
-encode_track_experiment(accession="ENCSR100PAN", notes="Pancreas H3K27ac for epigenome profiling")
+encode_track_experiment(accession="ENCSR520BIM", notes="Pancreas H3K27ac for epigenome profiling")
 ```
 
-Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`):
+Expected output (ENCSR520BIM is H3K27ac in body of pancreas tissue; the author list, abstract and software lists are abridged here and come back in full; the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`):
 ```json
 {
-  "tracking": {"accession": "ENCSR100PAN", "action": "tracked"},
+  "tracking": {"accession": "ENCSR520BIM", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE96212"}],
   "publications_found": 1,
   "publications": [
-    {"pmid": "32728249", "doi": "10.1038/s41586-020-2493-4", "title": "Expanded encyclopaedias of DNA elements in the human and mouse genomes", "authors": "ENCODE Project Consortium", "journal": "Nature", "year": "2020", "abstract": ""}
+    {"pmid": "32728046", "doi": "10.1038/s41467-020-14743-w", "title": "An integrative ENCODE resource for cancer genomics", "authors": "Jing Zhang*, Donghoon Lee*, Vineet Dhiman*, ...", "journal": "Nature Communications", "year": "2020", "abstract": "ENCODE comprises thousands of functional genomics datasets, ..."}
   ],
-  "pipelines_found": 0,
-  "pipelines": []
+  "pipelines_found": 3,
+  "pipelines": [
+    {"title": "ENCODE3 hg19", "version": "", "software": [{"name": "BWA", "version": "0.7.10"}, {"name": "MACS", "version": "2.1.0"}], "status": "archived"},
+    {"title": "ENCODE4 v1.6.1 GRCh38", "version": "1.6.1", "software": [{"name": "Bowtie 2", "version": "2.3.4.3"}, {"name": "MACS", "version": "2.2.4"}], "status": "released"},
+    {"title": "ENCODE3 GRCh38", "version": "", "software": [{"name": "BWA", "version": "0.7.10"}, {"name": "MACS", "version": "2.1.0"}], "status": "archived"}
+  ]
 }
 ```
 
@@ -526,12 +537,12 @@ Expected output:
   "total_publications": 2,
   "total_derived_files": 0,
   "total_external_references": 3,
-  "by_assay": {"Histone ChIP-seq": 3, "ATAC-seq": 1, "WGBS": 1, "Hi-C": 1},
+  "by_assay": {"Histone ChIP-seq": 3, "ATAC-seq": 1, "WGBS": 1, "intact Hi-C": 1},
   "by_target": {"H3K27ac": 1, "H3K4me3": 1, "H3K27me3": 1, "none": 3},
   "by_organism": {"Homo sapiens": 6},
   "by_organ": {"pancreas": 6},
   "by_biosample_type": {"tissue": 6},
-  "by_lab": {"Bing Ren, UCSD": 6}
+  "by_lab": {"Bradley Bernstein, Broad": 3, "Michael Snyder, Stanford": 1, "Joe Ecker, Salk": 1, "Erez Aiden, Baylor": 1}
 }
 ```
 
@@ -552,28 +563,37 @@ Expected output (facet field names are the top-level keys):
 ```json
 {
   "target.label": [
-    {"term": "H3K27ac", "count": 5},
-    {"term": "H3K4me3", "count": 4},
-    {"term": "H3K27me3", "count": 3}
+    {"term": "H3K4me3", "count": 14},
+    {"term": "H3K27ac", "count": 13},
+    {"term": "H3K27me3", "count": 12},
+    {"term": "H3K9me3", "count": 12},
+    {"term": "H3K4me1", "count": 11},
+    {"term": "H3K36me3", "count": 10}
   ]
 }
 ```
 
 ### 2. Get experiment details for profiling
 ```
-encode_get_experiment(accession="ENCSR100PAN")
+encode_get_experiment(accession="ENCSR520BIM")
 ```
 
 Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR100PAN",
+  "accession": "ENCSR520BIM",
   "assay_title": "Histone ChIP-seq",
   "target": "H3K27ac",
-  "biosample_summary": "pancreas",
-  "assembly": ["GRCh38"],
+  "biosample_summary": "Homo sapiens body of pancreas tissue male adult (37 years)",
+  "organ": "pancreas",
+  "biosample_type": "tissue",
+  "lab": "Bradley Bernstein, Broad",
+  "assembly": ["GRCh38", "hg19"],
   "bio_replicate_count": 2,
-  "tech_replicate_count": 2
+  "tech_replicate_count": 3,
+  "possible_controls": ["ENCSR888RBQ"],
+  "audit_warning_count": 6,
+  "audit_internal_action_count": 5
 }
 ```
 
@@ -589,12 +609,12 @@ Expected output (aggregates only; `by_*` keys are values from your own tracked r
   "total_publications": 2,
   "total_derived_files": 0,
   "total_external_references": 3,
-  "by_assay": {"Histone ChIP-seq": 3, "ATAC-seq": 1, "WGBS": 1, "Hi-C": 1},
+  "by_assay": {"Histone ChIP-seq": 3, "ATAC-seq": 1, "WGBS": 1, "intact Hi-C": 1},
   "by_target": {"H3K27ac": 1, "H3K4me3": 1, "H3K27me3": 1, "none": 3},
   "by_organism": {"Homo sapiens": 6},
   "by_organ": {"pancreas": 6},
   "by_biosample_type": {"tissue": 6},
-  "by_lab": {"Bing Ren, UCSD": 6}
+  "by_lab": {"Bradley Bernstein, Broad": 3, "Michael Snyder, Stanford": 1, "Joe Ecker, Salk": 1, "Erez Aiden, Baylor": 1}
 }
 ```
 

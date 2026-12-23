@@ -113,7 +113,7 @@ PIPES = {
 }
 
 TEMPLATE = """// ============================================================================
-// ENCODE {title} Pipeline — Nextflow Configuration
+// ENCODE Toolkit {title} pipeline — Nextflow Configuration
 // Profiles: local, slurm, gcp, aws
 // ============================================================================
 
@@ -156,6 +156,9 @@ params {{
 
 process {{
     container      = params.container
+    // pipefail: a command that fails inside a pipe (for example an aligner killed for memory
+    // in `bwa mem | samtools sort`) fails the task instead of leaving a truncated output file.
+    shell          = ['/bin/bash', '-euo', 'pipefail']
     // Retry with more memory and time only when a task was killed for exceeding them
     // (exit codes 130-145 and 104). Any other failure is a real error: stop and report it.
     errorStrategy  = {{ task.exitStatus in ((130..145) + 104) ? 'retry' : 'finish' }}

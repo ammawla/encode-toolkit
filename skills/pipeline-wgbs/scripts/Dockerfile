@@ -1,3 +1,5 @@
+# ENCODE Toolkit WGBS pipeline Docker image
+
 # Several tools below are distributed only as linux/x86_64 binaries, so the image is
 # pinned to that platform (it runs under emulation on arm64 hosts).
 FROM --platform=linux/amd64 ubuntu:22.04

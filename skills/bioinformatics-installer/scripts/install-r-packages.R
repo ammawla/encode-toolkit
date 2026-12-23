@@ -9,13 +9,22 @@
 #   --rnaseq         DESeq2, edgeR, limma
 #   --singlecell     Seurat, Signac, scater, scran
 #   --methylation    DMRcate, bsseq, methylKit
-#   --deconvolution  BisqueRNA, DWLS (prints the GitHub install lines for BayesPrism and InstaPrism)
+#   --deconvolution  DWLS (prints the GitHub install lines for BisqueRNA, BayesPrism and InstaPrism)
 #   --visualization  ComplexHeatmap, EnhancedVolcano, Gviz, ggplot2
 #   --stats          sva, WGCNA, ReactomePA
 
 # --- Setup ---
 args <- commandArgs(trailingOnly = TRUE)
 if (length(args) == 0) args <- "--all"
+
+valid_args <- c("--all", "--core", "--chipseq", "--rnaseq", "--singlecell", "--methylation",
+                "--deconvolution", "--visualization", "--stats")
+unknown_args <- setdiff(args, valid_args)
+if (length(unknown_args) > 0) {
+  cat(sprintf("Unknown category: %s\n", paste(unknown_args, collapse = ", ")))
+  cat(sprintf("Usage: Rscript install-r-packages.R [%s]\n", paste(valid_args, collapse = " | ")))
+  quit(status = 1)
+}
 
 cat("============================================\n")
 cat("ENCODE Bioinformatics R Package Installer\n")
@@ -89,8 +98,9 @@ singlecell_pkgs <- c(
 )
 
 deconvolution_pkgs <- c(
-  "BisqueRNA", "DWLS"
-  # BayesPrism and InstaPrism require GitHub install:
+  "DWLS"
+  # BisqueRNA (archived on CRAN in 2025), BayesPrism and InstaPrism require GitHub install:
+  # devtools::install_github("cozygene/bisque")
   # devtools::install_github("Danko-Lab/BayesPrism/BayesPrism")
   # devtools::install_github("humengying0907/InstaPrism")
 )
@@ -132,6 +142,7 @@ if (install_all || "--deconvolution" %in% args) {
   install_pkgs(deconvolution_pkgs, "Deconvolution (CRAN/Bioc)")
   cat("\n--- GitHub-only deconvolution packages ---\n")
   cat("  Run manually:\n")
+  cat("    devtools::install_github('cozygene/bisque')   # BisqueRNA\n")
   cat("    devtools::install_github('Danko-Lab/BayesPrism/BayesPrism')\n")
   cat("    devtools::install_github('humengying0907/InstaPrism')\n")
   cat("    devtools::install_github('dtsoucas/DWLS')   # if CRAN version unavailable\n")

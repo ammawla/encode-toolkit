@@ -1,18 +1,16 @@
 # SignalValue Filtering for Histone Peak Aggregation
 
-Reference guide for per-sample noise filtering using signalValue thresholds, based on Perna et al. 2024 and the corrected quantile computation.
+Reference guide for per-sample noise filtering using signalValue thresholds and the corrected quantile computation.
 
 ## Background
 
 NarrowPeak/broadPeak files include a **signalValue** column (column 7) representing the enrichment of the ChIP signal over input at each peak. Higher signalValue indicates stronger evidence for true binding. However, peak callers report many weak peaks that are inconsistent across processing pipelines and sequencing depths.
 
-## The Perna et al. 2024 Finding
+## Rationale
 
-Perna et al. (2024, BMC Genomics) systematically compared how different processing pipelines affect ChIP-seq peak reproducibility. Key finding:
+This skill removes the weakest quartile of peaks by signalValue in each sample before cross-sample merging, keeping the **top 75%**. The weakest peaks are the ones most likely to be noise, and a per-sample quantile adapts to each experiment's own signal distribution.
 
-> Peaks in the **top 75% by signalValue** (above the 25th percentile) are the most reproducible across different aligners, peak callers, and parameter settings. The bottom 25% of peaks by signal are the most variable and least trustworthy.
-
-This provides a principled, per-sample noise filter: remove the weakest quartile of peaks before cross-sample merging.
+The cut-off is a heuristic, not a published threshold. Earlier versions of this guide credited it to "Perna et al. 2024, BMC Genomics", said to show that the top 75% of peaks by signalValue are the most reproducible across pipelines. No such paper is in PubMed or Crossref, and the closest record (Gunasekaran, Perna & Lee 2024, ICBBS proceedings) does not report that result; see `literature.md`.
 
 ## Correct Quantile Computation
 
@@ -33,10 +31,15 @@ Compute the true 25th percentile of the signalValue distribution:
 
 ```bash
 # CORRECT: True distribution quantile (25th percentile)
+# Sets with fewer than 1,000 peaks are kept whole (see "When to Adjust the Threshold")
 TOTAL=$(wc -l < sample.filtered.narrowPeak)
-LINE_25=$(echo "$TOTAL" | awk '{printf "%d", $1 * 0.25}')
-THRESHOLD=$(sort -k7,7n sample.filtered.narrowPeak | awk -v line="$LINE_25" 'NR==line{print $7}')
-awk -v t="$THRESHOLD" '$7 >= t' sample.filtered.narrowPeak > sample.qfiltered.narrowPeak
+if [ "$TOTAL" -lt 1000 ]; then
+    cp sample.filtered.narrowPeak sample.qfiltered.narrowPeak
+else
+    LINE_25=$(echo "$TOTAL" | awk '{printf "%d", $1 * 0.25}')
+    THRESHOLD=$(sort -k7,7n sample.filtered.narrowPeak | awk -v line="$LINE_25" 'NR==line{print $7}')
+    awk -v t="$THRESHOLD" '$7 >= t' sample.filtered.narrowPeak > sample.qfiltered.narrowPeak
+fi
 ```
 
 ### Numerical Example
@@ -68,6 +71,7 @@ Applying a single global threshold across all samples biases toward high-signal 
 For each sample:
   1. Filter by ENCODE blacklist
   2. Compute the 25th percentile of signalValue for THIS sample
+     (skip steps 2-3 if the sample has fewer than 1,000 peaks)
   3. Remove peaks below that sample's threshold
   4. Proceed to cross-sample merging
 ```
@@ -76,7 +80,7 @@ For each sample:
 
 | Scenario | Threshold | Rationale |
 |----------|-----------|-----------|
-| Standard aggregation | 25th percentile | Perna et al. 2024 recommendation |
+| Standard aggregation | 25th percentile | This skill's default (heuristic) |
 | Conservative (high confidence) | 50th percentile | Top half only, for stringent analyses |
 | Permissive (maximum catalog) | 10th percentile | Keep more peaks, accept more noise |
 | Very few peaks (<1,000) | No filtering | Small peak sets are already stringent |
@@ -88,7 +92,7 @@ The signalValue filter should be applied **after** blacklist filtering and **bef
 ```
 Raw peaks
   -> ENCODE blacklist removal (Amemiya et al. 2019)
-  -> SignalValue percentile filter (Perna et al. 2024)
+  -> SignalValue percentile filter (skipped for sets under 1,000 peaks)
   -> Sample tagging
   -> Cross-sample union merge (bedtools merge)
   -> Confidence annotation
@@ -117,16 +121,16 @@ python3 scripts/validate_peaks.py sample.qfiltered.broadPeak --format broad
 
 | Method | Tool | Description | Trade-off |
 |--------|------|-------------|-----------|
-| SignalValue percentile | Manual (awk) | Per-sample 25th pct | Simple, well-validated |
-| IDR (Irreproducible Discovery Rate) | ENCODE pipeline | Cross-replicate concordance | Already applied in ENCODE files |
-| MSPC | Jalili et al. 2021 | Rescues weak-but-replicated peaks | More sensitive, requires replicates |
+| SignalValue percentile | Manual (awk) | Per-sample 25th pct | Simple; the cut-off is a heuristic |
+| IDR (Irreproducible Discovery Rate) | ENCODE TF ChIP-seq pipeline | Cross-replicate concordance | Not run on ENCODE histone data |
+| MSPC | Jalili et al. 2015 | Rescues weak-but-replicated peaks | More sensitive, requires replicates |
 | PBS (Probability-of-Being-Signal) | Hecht et al. 2023 | Read-depth-aware scoring | Best for heterogeneous depths |
 
-When using ENCODE IDR thresholded peaks, the IDR filter has already removed irreproducible peaks. The signalValue filter provides an additional layer of noise reduction beyond IDR.
+ENCODE histone peaks are not IDR-filtered: the ENCODE ChIP-seq pipeline runs IDR only for TF ChIP-seq. Histone experiments come as `replicated peaks` (peaks from the pooled replicates that are also found in each replicate) or, for a single replicate, `pseudoreplicated peaks` (peaks also found in both pseudoreplicates, i.e. random halves of the reads). The signalValue filter adds noise reduction on top of that overlap requirement.
 
 ## References
 
-- Perna et al. 2024, BMC Genomics -- signalValue top 75% most consistent across pipelines
+- "Perna et al. 2024, BMC Genomics" -- cited in earlier versions for the top-75% result; not found in PubMed or Crossref (unverified, see `literature.md`)
 - Hecht et al. 2023, PLoS Computational Biology -- Probability-of-Being-Signal for cross-dataset comparison
-- Jalili et al. 2021, BMC Bioinformatics -- MSPC for rescuing weak peaks across replicates
+- Jalili et al. 2015, Bioinformatics -- MSPC for rescuing weak peaks across replicates
 - Li et al. 2011, Annals of Applied Statistics -- IDR framework for reproducibility

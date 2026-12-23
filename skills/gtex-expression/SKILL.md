@@ -1,6 +1,6 @@
 ---
 name: gtex-expression
-description: "Guide for integrating GTEx tissue expression data with ENCODE regulatory elements. Use when users need to check if a gene is expressed in a tissue, correlate regulatory elements with expression, or validate ENCODE findings against GTEx. Trigger on: GTEx, tissue expression, gene expression levels, expression atlas, eQTL, tissue-specific expression, TPM values."
+description: "Guide for integrating GTEx tissue expression data with ENCODE regulatory elements. Use when users need to check whether a gene near an ENCODE element is expressed in a tissue, correlate ENCODE regulatory elements with expression, or validate ENCODE findings against GTEx. Trigger on: GTEx, GTEx eQTL, GTEx tissue expression for ENCODE target genes or regulatory elements."
 ---
 
 # Integrating GTEx Tissue Expression with ENCODE Regulatory Data
@@ -36,7 +36,7 @@ An active enhancer (H3K27ac+, ATAC-seq+) near a gene in pancreas tissue is much 
 ## Key Literature
 
 - **GTEx Consortium 2020** "The GTEx Consortium atlas of genetic regulatory effects across human tissues" (Science, ~4,000 citations). The flagship publication describing the v8 release with 17,382 samples across 54 tissues from 948 donors. Identified cis-eQTLs for 95% of genes, tissue-sharing patterns, and cell-type interaction eQTLs. [DOI: 10.1126/science.aaz1776](https://doi.org/10.1126/science.aaz1776)
-- **Aguet et al. 2017** "Genetic effects on gene expression across human tissues" (Nature, ~3,000 citations). The v6p analysis establishing the multi-tissue eQTL framework, demonstrating widespread tissue-specific genetic regulation. [DOI: 10.1038/nature24277](https://doi.org/10.1038/nature24277)
+- **GTEx Consortium 2017** "Genetic effects on gene expression across human tissues" (Nature, ~3,000 citations). The v6p analysis establishing the multi-tissue eQTL framework, demonstrating widespread tissue-specific genetic regulation. [DOI: 10.1038/nature24277](https://doi.org/10.1038/nature24277)
 - **ENCODE Project Consortium 2020** (Nature, ~1,656 citations). Registry of 926,535 human cCREs. Provides the regulatory element catalog to cross-reference with GTEx expression. [DOI: 10.1038/s41586-020-2493-4](https://doi.org/10.1038/s41586-020-2493-4)
 - **Nasser et al. 2021** (Nature, ~468 citations). ABC model linking enhancers to genes using ENCODE data. GTEx expression validates ABC-predicted enhancer-gene pairs. [DOI: 10.1038/s41586-021-03446-x](https://doi.org/10.1038/s41586-021-03446-x)
 
@@ -61,16 +61,22 @@ No authentication required. Responses are JSON.
 
 | Endpoint | Purpose | Key Parameters |
 |---------|---------|---------------|
-| `/expression/geneExpression` | Median TPM by tissue for a gene | `geneId`, `datasetId` |
-| `/expression/medianTranscriptExpression` | Transcript-level TPM by tissue | `geneId`, `datasetId` |
-| `/eqtl/singleTissueEqtl` | eQTLs for a gene in a tissue | `geneId`, `tissueSiteDetailId`, `datasetId` |
+| `/reference/gene` | Gene metadata lookup; resolves a gene to its versioned GENCODE ID | `geneId` (gene symbol or Ensembl ID), `gencodeVersion` |
+| `/expression/medianGeneExpression` | Median TPM by tissue for a gene | `gencodeId` (versioned), `datasetId`, `tissueSiteDetailId` |
+| `/expression/geneExpression` | Per-sample TPM values by tissue (a `data` array per tissue, no median) | `gencodeId` (versioned), `datasetId`, `tissueSiteDetailId` |
+| `/expression/medianTranscriptExpression` | Transcript-level median TPM by tissue | `gencodeId` (versioned), `datasetId` |
+| `/association/singleTissueEqtl` | eQTLs for a gene in a tissue | `gencodeId` (versioned), `tissueSiteDetailId`, `datasetId` |
 | `/expression/topExpressedGene` | Most expressed genes in a tissue | `tissueSiteDetailId`, `datasetId` |
 | `/dataset/tissueSiteDetail` | List all GTEx tissues with IDs | — |
-| `/reference/gene` | Gene metadata lookup | `geneId` or `geneName` |
+
+The expression and eQTL endpoints take `gencodeId`, not `geneId`, and the ID must carry the GENCODE version used by the dataset (e.g. `ENSG00000254647.6` for INS in `gtex_v8`). An unversioned ID, or a version from a different GENCODE release, returns HTTP 200 with an empty `data` list rather than an error. Resolve the ID first with `/reference/gene?geneId=INS`, which returns GENCODE v26 IDs (`gtex_v8`) by default; pass `gencodeVersion=v39` to get the IDs used by `gtex_v10`.
 
 ### Dataset IDs
 
-- `gtex_v8` — Current release (54 tissues, 948 donors, 17,382 samples)
+- `gtex_v10` — Current release (GENCODE v39; 54 tissues, 946 donors, 19,788 samples). The expression endpoints use it when `datasetId` is omitted.
+- `gtex_v8` — Previous release (GENCODE v26; 54 tissues, 948 donors, 17,382 samples), described in GTEx Consortium 2020. The examples below use it.
+
+Gene versions differ between the two releases (INS is `ENSG00000254647.6` in v8 and `ENSG00000254647.7` in v10), so always pass `datasetId` together with a `gencodeId` of the matching version.
 
 ## Step 1: Identify the Gene of Interest from ENCODE Data
 
@@ -84,12 +90,14 @@ encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", orga
 encode_list_files(
     experiment_accession="ENCSR...",
     file_format="bed",
-    output_type="IDR thresholded peaks",
+    output_type="pseudoreplicated peaks",
     assembly="GRCh38"
 )
 ```
 
-From the peak file, identify the nearest gene(s) to the enhancer. You will need the Ensembl gene ID (ENSG...) for GTEx queries.
+Histone ChIP-seq experiments have no "IDR thresholded peaks" files: their peak calls are "replicated peaks" or "pseudoreplicated peaks" (only pseudoreplicated peaks for single-replicate experiments, which includes most tissue samples; ENCODE4 runs flag pseudoreplicated peaks as preferred_default for replicated experiments too). Use whichever the experiment has.
+
+From the peak file, identify the nearest gene(s) to the enhancer. You will need the gene symbol or Ensembl gene ID (ENSG...); Step 2 resolves it to the versioned GENCODE ID that GTEx expression queries require.
 
 ## Step 2: Query GTEx for Gene Expression
 
@@ -98,17 +106,22 @@ From the peak file, identify the nearest gene(s) to the enhancer. You will need 
 ```python
 import requests
 
-gene_id = "ENSG00000254647"  # INS (insulin)
-url = f"https://gtexportal.org/api/v2/expression/geneExpression"
+# Resolve the gene to the versioned GENCODE ID used by gtex_v8 (GENCODE v26).
+# For gtex_v10, add "gencodeVersion": "v39" and use "datasetId": "gtex_v10".
+url = "https://gtexportal.org/api/v2/reference/gene"
+response = requests.get(url, params={"geneId": "INS"})  # symbol or ENSG ID
+gencode_id = response.json()["data"][0]["gencodeId"]  # "ENSG00000254647.6"
+
+url = "https://gtexportal.org/api/v2/expression/medianGeneExpression"
 params = {
-    "geneId": gene_id,
+    "gencodeId": gencode_id,
     "datasetId": "gtex_v8"
 }
 
 response = requests.get(url, params=params)
 data = response.json()
 
-# Each entry has: tissueSiteDetailId, median, geneSymbol, etc.
+# Each entry has: tissueSiteDetailId, median, unit, geneSymbol, gencodeId, etc.
 for entry in sorted(data["data"], key=lambda x: x["median"], reverse=True)[:10]:
     print(f"{entry['tissueSiteDetailId']}: {entry['median']:.1f} TPM")
 ```
@@ -118,10 +131,11 @@ for entry in sorted(data["data"], key=lambda x: x["median"], reverse=True)[:10]:
 ```python
 url = "https://gtexportal.org/api/v2/expression/medianTranscriptExpression"
 params = {
-    "geneId": gene_id,
+    "gencodeId": gencode_id,
     "datasetId": "gtex_v8"
 }
 response = requests.get(url, params=params)
+# Each entry has: transcriptId, tissueSiteDetailId, median, unit, etc.
 ```
 
 ## Step 3: Map GTEx Tissues to ENCODE Biosamples
@@ -167,7 +181,7 @@ for t in tissues:
 | 1 - 10 | Expressed | Regulatory elements expected to show moderate activity |
 | 10 - 100 | Moderately expressed | Strong expectation of active promoter + enhancers |
 | 100 - 1,000 | Highly expressed | Expect broad H3K27ac, multiple enhancers |
-| >1,000 | Very highly expressed | Tissue-defining genes (e.g., INS in pancreas at ~400 TPM) |
+| >1,000 | Very highly expressed | Tissue-defining genes (e.g., INS in pancreas at ~2,300 TPM in GTEx v8) |
 
 **The 1 TPM threshold**: Widely used as a minimum for "expressed" status. Below this, signal is difficult to distinguish from noise in bulk RNA-seq. However, genes expressed in rare cell types within a tissue (e.g., beta cells in pancreas) may show low bulk TPM but high single-cell expression.
 
@@ -240,9 +254,9 @@ GTEx eQTLs identify variants that regulate gene expression. These can be cross-r
 ### Query eQTLs for a Gene
 
 ```python
-url = "https://gtexportal.org/api/v2/eqtl/singleTissueEqtl"
+url = "https://gtexportal.org/api/v2/association/singleTissueEqtl"
 params = {
-    "geneId": "ENSG00000254647",
+    "gencodeId": "ENSG00000254647.6",  # INS, versioned for gtex_v8
     "tissueSiteDetailId": "Pancreas",
     "datasetId": "gtex_v8"
 }
@@ -268,11 +282,15 @@ for eqtl in eqtls[:5]:
 library(httr)
 library(jsonlite)
 
-# Query GTEx API
-gene_id <- "ENSG00000254647"
-url <- paste0("https://gtexportal.org/api/v2/expression/geneExpression",
-              "?geneId=", gene_id, "&datasetId=gtex_v8")
-response <- GET(url)
+# Resolve the versioned GENCODE ID for gtex_v8 (GENCODE v26)
+response <- GET("https://gtexportal.org/api/v2/reference/gene",
+                query = list(geneId = "INS"))
+ref <- fromJSON(content(response, "text", encoding = "UTF-8"))
+gencode_id <- ref$data$gencodeId[1]  # "ENSG00000254647.6"
+
+# Query median expression by tissue
+response <- GET("https://gtexportal.org/api/v2/expression/medianGeneExpression",
+                query = list(gencodeId = gencode_id, datasetId = "gtex_v8"))
 data <- fromJSON(content(response, "text", encoding = "UTF-8"))
 
 # Create expression table
@@ -302,13 +320,13 @@ Start with H3K27ac ChIP-seq peaks near gene promoters:
 encode_search_experiments(assay_title="Histone ChIP-seq", organ="liver", target="H3K27ac", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (1 of the 9 results shown; fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR123LIV", "assay_title": "Histone ChIP-seq", "biosample_summary": "liver", "target": "H3K27ac"}
+    {"accession": "ENCSR230IMS", "assay_title": "Histone ChIP-seq", "biosample_summary": "Homo sapiens liver tissue male adult (31 years)", "target": "H3K27ac"}
   ],
-  "total": 8,
+  "total": 9,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -320,21 +338,22 @@ Expected output:
 
 Using the GTEx REST API (via skill guidance):
 ```
-GET https://gtexportal.org/api/v2/expression/medianGeneExpression?gencodeId=ENSG00000134243&tissueSiteDetailId=Liver
+GET https://gtexportal.org/api/v2/expression/medianGeneExpression?gencodeId=ENSG00000169174.10&datasetId=gtex_v8
 ```
 
-Expected response:
+Expected response (PCSK9; 3 of the 54 tissue rows shown):
 ```json
 {
-  "medianGeneExpression": [
-    {"geneSymbol": "SORT1", "tissueSiteDetailId": "Liver", "median": 45.2, "unit": "TPM"},
-    {"geneSymbol": "SORT1", "tissueSiteDetailId": "Brain_Cortex", "median": 12.8, "unit": "TPM"},
-    {"geneSymbol": "SORT1", "tissueSiteDetailId": "Heart_Left_Ventricle", "median": 2.1, "unit": "TPM"}
-  ]
+  "data": [
+    {"median": 25.5472, "tissueSiteDetailId": "Liver", "ontologyId": "UBERON:0001114", "datasetId": "gtex_v8", "gencodeId": "ENSG00000169174.10", "geneSymbol": "PCSK9", "unit": "TPM"},
+    {"median": 23.4952, "tissueSiteDetailId": "Brain_Cerebellar_Hemisphere", "ontologyId": "UBERON:0002037", "datasetId": "gtex_v8", "gencodeId": "ENSG00000169174.10", "geneSymbol": "PCSK9", "unit": "TPM"},
+    {"median": 0.0114516, "tissueSiteDetailId": "Heart_Left_Ventricle", "ontologyId": "UBERON:0006566", "datasetId": "gtex_v8", "gencodeId": "ENSG00000169174.10", "geneSymbol": "PCSK9", "unit": "TPM"}
+  ],
+  "paging_info": {"numberOfPages": 1, "page": 0, "maxItemsPerPage": 250, "totalNumberOfItems": 54}
 }
 ```
 
-**Interpretation**: SORT1 is highly expressed in liver (45.2 TPM) — consistent with the H3K27ac enhancer mark in liver tissue. The 22x enrichment over heart confirms tissue-specific regulation.
+**Interpretation**: PCSK9 has its highest median expression in liver (25.5 TPM, rank 1 of 54), consistent with the H3K27ac enhancer mark in liver tissue. It is not liver-exclusive: the cerebellum is close behind (23.5 TPM), while heart left ventricle is near zero (0.01 TPM). Not every liver-relevant gene looks like this in bulk data; SORT1, for example, has 58 liver eQTLs in `gtex_v8` but a liver median of only 2.4 TPM (rank 53 of 54).
 
 ### Step 3: Validate multi-gene enhancer targets
 
@@ -345,7 +364,7 @@ For each gene near an ENCODE enhancer peak, check GTEx expression:
 ### Step 4: Track validated experiments
 
 ```
-encode_track_experiment(accession="ENCSR123LIV", notes="Liver H3K27ac - validated with GTEx expression for SORT1, PCSK9")
+encode_track_experiment(accession="ENCSR230IMS", notes="Liver H3K27ac - PCSK9 validated with GTEx v8 expression (liver 25.5 TPM, rank 1 of 54)")
 ```
 
 ### Integration with downstream skills
@@ -361,17 +380,17 @@ encode_track_experiment(accession="ENCSR123LIV", notes="Liver H3K27ac - validate
 encode_search_experiments(assay_title="Histone ChIP-seq", organ="brain", target="H3K27ac", organism="Homo sapiens")
 ```
 
-Expected output:
+Expected output (1 of the 85 results shown; fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR456BRN", "assay_title": "Histone ChIP-seq", "biosample_summary": "brain", "target": "H3K27ac"}
+    {"accession": "ENCSR946LTR", "assay_title": "Histone ChIP-seq", "biosample_summary": "Homo sapiens with Alzheimer's disease; dorsolateral prefrontal cortex tissue female adult (89 years)", "target": "H3K27ac"}
   ],
-  "total": 24,
+  "total": 85,
   "limit": 25,
   "offset": 0,
-  "has_more": false,
-  "next_offset": null
+  "has_more": true,
+  "next_offset": 25
 }
 ```
 
@@ -380,26 +399,31 @@ Expected output:
 encode_get_facets(assay_title="Histone ChIP-seq", organism="Homo sapiens")
 ```
 
-Expected output (facet field names are the top-level keys):
+Expected output (one facet and two of its terms shown; facet field names are the top-level keys):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 45},
-    {"term": "liver", "count": 18}
+    {"term": "brain", "count": 375},
+    {"term": "liver", "count": 77}
   ]
 }
 ```
 
 ### 3. Get file details for expression comparison
 ```
-encode_list_files(experiment_accession="ENCSR456BRN", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR138TQF", file_format="bed", output_type="pseudoreplicated peaks", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (an object with the file records under `files`, plus `total` and pagination; file fields abridged):
 ```json
-[
-  {"accession": "ENCFF789IDR", "output_type": "IDR thresholded peaks", "file_format": "bed", "file_type": "bed narrowPeak", "file_size_human": "1.2 MB"}
-]
+{
+  "files": [
+    {"accession": "ENCFF955SXY", "output_type": "pseudoreplicated peaks", "file_format": "bed", "file_type": "bed narrowPeak", "file_size_human": "1.3 MB"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ## Integration
@@ -420,9 +444,9 @@ Expected output (a JSON array of file records; fields abridged):
 
 | Tissue | GTEx Median TPM | Rank (of 54) | ENCODE Data Available | Concordance |
 |--------|----------------|-------------|----------------------|-------------|
-| Pancreas | 387.2 | 1 | H3K27ac, ATAC-seq, RNA-seq | Active enhancer confirmed |
-| Liver | 0.3 | 48 | H3K27ac, ATAC-seq | No active enhancer (expected) |
-| Brain_Cortex | 0.0 | 54 | H3K27ac, ATAC-seq, Hi-C | No signal (expected) |
+| Pancreas | 2325.3 | 1 | H3K27ac, ATAC-seq, RNA-seq | Active enhancer confirmed |
+| Liver | 0.3 | 10 | H3K27ac, ATAC-seq | No active enhancer (expected) |
+| Brain_Cortex | 0.03 | 40 | H3K27ac, ATAC-seq, intact Hi-C | No signal (expected) |
 
 ### Key Numbers to Report
 
@@ -436,7 +460,8 @@ Expected output (a JSON array of file records; fields abridged):
 ## Pitfalls & Edge Cases
 
 - **GTEx tissue names ≠ ENCODE organ names**: GTEx uses specific tissue subregions (e.g., "Brain - Cortex", "Brain - Cerebellum") while ENCODE uses broader organ terms ("brain"). Map carefully using the GTEx tissue-to-ENCODE organ mapping table.
-- **GTEx v8 vs v10 coordinate differences**: GTEx v8 uses GRCh38 but gene models differ from v10. Ensure you match the GTEx version to your GENCODE annotation version.
+- **GTEx v8 vs v10 coordinate differences**: GTEx v8 uses GRCh38 but gene models differ from v10 (GENCODE v26 vs v39). Ensure you match the GTEx version to your GENCODE annotation version.
+- **Empty results instead of errors**: `/reference/gene` returns GENCODE v26 IDs (`gtex_v8`) by default, while the expression endpoints default to `gtex_v10`. Looking up an ID and then querying without `datasetId`, or passing an unversioned `gencodeId`, returns HTTP 200 with `"data": []`. Always pass `datasetId` and a `gencodeId` from the matching `gencodeVersion`.
 - **Bulk tissue heterogeneity**: GTEx expression represents a mixture of cell types. A gene with "low" GTEx expression may be highly expressed in a rare cell type. Use single-cell deconvolution for cell-type resolution.
 - **eQTL effect sizes are tissue-specific**: A variant that is an eQTL in liver may not be one in pancreas. Never assume eQTL effects generalize across tissues — always check the specific tissue of interest.
 - **TPM normalization caveats**: GTEx TPM values cannot be directly compared across tissues with very different transcriptome compositions. Use the GTEx-provided median TPM or normalized values for cross-tissue comparisons.

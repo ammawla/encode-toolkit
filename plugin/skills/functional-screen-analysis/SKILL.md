@@ -45,23 +45,50 @@ These functional assays provide the strongest evidence (short of genetic studies
 - **Fulco et al. 2019** (Nature Genetics, ~1,200 citations): CRISPRi tiling screen combined with the Activity-By-Contact (ABC) model. Demonstrated that ABC predictions outperform distance-based enhancer-gene assignment. Quantitative relationship between enhancer activity, contact frequency, and gene regulation. [DOI](https://doi.org/10.1038/s41588-019-0538-0)
 - **Shalem et al. 2014** (Science, ~5,500 citations): Genome-scale CRISPR-Cas9 knockout screening. The foundational paper for CRISPR loss-of-function screens. Established library design principles and analytical frameworks. [DOI](https://doi.org/10.1126/science.1247005)
 - **Arnold et al. 2013** (Science, ~1,100 citations): STARR-seq — Self-Transcribing Active Regulatory Region sequencing. First genome-wide quantitative enhancer activity assay. Tests millions of fragments simultaneously in Drosophila; adapted to human. [DOI](https://doi.org/10.1126/science.1232542)
-- **Inoue et al. 2017** (Genome Research, ~400 citations): MPRA for systematic variant effect prediction. Tested thousands of regulatory variants for allele-specific enhancer activity. Demonstrated that GWAS risk alleles frequently alter enhancer function. [DOI](https://doi.org/10.1101/gr.218032.116)
+- **Inoue et al. 2017** (Genome Research, ~340 citations): Compared the same candidate liver enhancers in HepG2 cells as chromosomally integrated (lentiMPRA) and as episomal reporters. Integrated measurements agreed better with ENCODE chromatin annotations, showing that episomal MPRA can misjudge enhancer activity. [DOI](https://doi.org/10.1101/gr.212092.116)
 - **Li et al. 2014** (Genome Biology, ~2,800 citations): MAGeCK — Model-based Analysis of Genome-wide CRISPR-Cas9 Knockout. The standard computational tool for CRISPR screen analysis. Robust negative binomial model for guide RNA count data. [DOI](https://doi.org/10.1186/s13059-014-0554-4)
-- **Gordon et al. 2020** (Nature Protocols, ~200 citations): MPRAflow — standardized computational pipeline for MPRA data analysis. Reproducible barcode counting, normalization, and activity scoring. [DOI](https://doi.org/10.1038/s41596-020-0339-z)
-- **Tewhey et al. 2016** (Cell, ~600 citations): High-throughput identification of regulatory variants using MPRA. Tested >30,000 allelic pairs across 3,642 GWAS loci. Identified hundreds of variants with allele-specific regulatory activity. [DOI](https://doi.org/10.1016/j.cell.2016.09.027)
+- **Gordon et al. 2020** (Nature Protocols, ~170 citations): lentiMPRA and MPRAflow — standardized computational pipeline for MPRA data analysis. Reproducible barcode counting, normalization, and activity scoring. [DOI](https://doi.org/10.1038/s41596-020-0333-5)
+- **Tewhey et al. 2016** (Cell, ~500 citations): High-throughput identification of regulatory variants using MPRA. Tested ~32,000 variants from 3,642 cis-eQTLs in lymphoblastoid cells. Identified hundreds of variants with allele-specific regulatory activity. [DOI](https://doi.org/10.1016/j.cell.2016.04.027)
 - **Nasser et al. 2021** (Nature, ~700 citations): ABC model for enhancer-gene prediction using ENCODE data. Linked 5,036 GWAS signals to 2,249 genes across 131 cell types. Validated predictions against CRISPRi perturbation data. [DOI](https://doi.org/10.1038/s41586-021-03446-x)
-- **Klein et al. 2020** (Nature Genetics, ~350 citations): CRISPRi screen design principles for non-coding regulatory elements. Established that guide RNA positioning relative to regulatory element boundaries is critical. Quantified the "shadow" of CRISPRi repression (~1–2 kb). [DOI](https://doi.org/10.1038/s41588-020-0620-7)
 - **Yao et al. 2024** (Nature Methods, ~26 citations): ENCODE4 Functional Characterization Centers — 108 CRISPRi screens, >540,000 perturbations across multiple cell types. Pre-designed sgRNA library targeting 3.27M ENCODE SCREEN cCREs. Establishes the largest functional characterization dataset for regulatory elements. [DOI](https://doi.org/10.1038/s41592-024-02216-7)
 - **Lee et al. 2020** (Genome Biology, ~150 citations): STARRPeaker — peak caller designed specifically for STARR-seq data. Handles input library normalization and identifies significant enhancer peaks from STARR-seq enrichment. [DOI](https://doi.org/10.1186/s13059-020-02194-x)
-- **Kim & Hart 2021** (Genome Medicine, ~200 citations): BAGEL2 — Bayesian Analysis of Gene Essentiality. Updated framework for identifying essential genes and functional elements from CRISPR screen data. [DOI](https://doi.org/10.1186/s13073-021-00898-0)
+- **Kim & Hart 2021** (Genome Medicine, ~130 citations): BAGEL2 — Bayesian Analysis of Gene Essentiality. Updated framework for identifying essential genes and functional elements from CRISPR screen data. [DOI](https://doi.org/10.1186/s13073-020-00809-3)
 
 ## Finding ENCODE Screen Data
+
+ENCODE stores CRISPR screens, MPRA and STARR-seq as `FunctionalCharacterizationExperiment` objects (accessions still start with ENCSR). Many CRISPR screen results sit one level up, on `FunctionalCharacterizationSeries` objects that group the per-locus experiments. The tools reach both:
+
+- `encode_search_experiments` and `encode_get_facets` (with the default `search_type="Experiment"`) search `FunctionalCharacterizationExperiment` objects when `assay_title` is one of the titles below. `encode_get_facets(search_type="FunctionalCharacterizationExperiment")` counts all of them at once; `search_type="File"` counts their files.
+- `encode_get_experiment` and `encode_list_files` read a functional characterization experiment or series by its own path, so they return its metadata and its files.
+
+| Route | What it reaches |
+|-------|-----------------|
+| `encode_search_experiments(assay_title="MPRA", ...)` (or `"STARR-seq"`, or a CRISPR screen title) | Functional characterization experiments and their `total` (series are not returned) |
+| `encode_get_experiment`, `encode_list_files` | Metadata and files of one functional characterization experiment or series |
+| `encode_get_facets(assay_title=...)` or `encode_get_facets(search_type="FunctionalCharacterizationExperiment")` | Live counts of experiments per assay title, biosample, lab and assembly |
+| `encode_get_facets(search_type="File", assay_title=...)` | Live counts of files (not experiments) per biosample, lab, assembly and output type |
+| `encode_search_files(assay_title=..., ...)` | Files of these assays, including files that belong to a series |
+| `encode_get_file_info`, `encode_download_files` | Any of their files, series files included |
+| `encode_track_experiment` | Functional characterization experiment and series accessions |
+| Portal: `https://www.encodeproject.org/search/?type=FunctionalCharacterizationSeries` | Lists of series (no tool lists series) |
+
+The assay titles ENCODE uses for these objects are `Flow-FISH CRISPR screen`, `proliferation CRISPR screen`, `FACS CRISPR screen`, `CRISPR screen` (only a handful of experiments), `MPRA` and `STARR-seq`, plus the controls `Control CRISPR screen`, `Control MPRA` and `Control STARR-seq`, and `perturbation followed by scRNA-seq`, `perturbation followed by snATAC-seq` and `pooled clone sequencing`. Perturbation followed by RNA-seq (`CRISPRi RNA-seq`, `CRISPR RNA-seq`, `shRNA RNA-seq`) is stored as `Experiment` and is found by `encode_search_experiments`.
+
+Notes on `encode_search_files` for these assays:
+- With `organism`, the tool searches the matching functional characterization experiments and lists their files, so files that belong to a series (most CRISPR screen element quantifications) are left out. Without `organism`, the file search includes them; narrow by cell line with `search_term` (for example `search_term="K562"`).
+- Files of a functional characterization experiment carry its accession in `experiment_accession`. Files that belong to a series come back with `experiment_accession` empty; their file page (`https://www.encodeproject.org/files/<ENCFF accession>/`) names the series. `biosample_summary` is empty for these files.
 
 ### CRISPR Screens
 
 ```
-encode_search_experiments(assay_title="CRISPR screen")
+encode_search_experiments(assay_title="proliferation CRISPR screen")
+encode_get_facets(assay_title="proliferation CRISPR screen")
+encode_get_facets(search_type="File", assay_title="proliferation CRISPR screen")
 ```
+
+The first facet call counts experiments, the second files.
+
+For Flow-FISH screens (the largest set, mostly K562): `encode_search_experiments(assay_title="Flow-FISH CRISPR screen", biosample_term_name="K562")`. Their element quantifications sit on the series; open a series with `encode_get_experiment` or `encode_list_files`, or browse them on the portal: `https://www.encodeproject.org/search/?type=FunctionalCharacterizationSeries`.
 
 ENCODE contains CRISPRi (inhibition) and CRISPRa (activation) screens targeting regulatory elements:
 
@@ -71,59 +98,63 @@ ENCODE contains CRISPRi (inhibition) and CRISPRa (activation) screens targeting 
 | CRISPRa (dCas9-VP64/p65) | Transcriptional activation | Activates latent elements | Gain-of-function; identifies sufficient elements |
 | CRISPR knockout | Cas9 nuclease | Deletes element | Irreversible loss-of-function |
 
-**Typical ENCODE CRISPR screen outputs**:
-- Guide RNA quantifications (sgRNA counts per condition)
-- Element quantifications (aggregated guide effects per target element)
-- Differential expression results
+**ENCODE CRISPR screen outputs** (`output_type`):
+- `guide quantifications` (TSV) — per-guide counts or effects
+- `element quantifications` (TSV or BED) — guide effects aggregated per target element, usually on the series
+- `perturbation signal` (bigWig) and `element gene interactions signal` (bigInteract) — browser tracks
+- `reads` (FASTQ)
 
-```
-# List available files for a CRISPR screen experiment
-encode_list_files(
-    experiment_accession="ENCSR...",
-    file_format="tsv",
-    assembly="GRCh38"
-)
-```
+Most Flow-FISH screens are on hg19. Lift their coordinates to GRCh38 (**liftover-coordinates** skill) before intersecting them with GRCh38 ENCODE data.
 
 ### MPRA Experiments
 
 ```
-encode_search_experiments(assay_title="MPRA")
+encode_search_experiments(assay_title="MPRA", biosample_term_name="HepG2")
+encode_get_facets(search_type="File", assay_title="MPRA")
+encode_search_files(assay_title="MPRA", output_type="element quantifications", search_term="HepG2")
 ```
 
 ENCODE MPRA experiments test candidate cis-regulatory elements for enhancer/promoter activity:
 
-**Typical MPRA outputs**:
-- Barcode count matrices (RNA and DNA)
-- Activity scores per tested element
-- Differential activity between alleles (for variant testing)
+**ENCODE MPRA outputs** (`output_type`):
+- `element quantifications` (TSV, also BED/bigBed) — activity per tested element; many TSVs carry no assembly
+- `variant effect quantifications` — differential activity between alleles (for variant testing)
+- `reads` and `index reads` (FASTQ)
 
 ### STARR-seq Experiments
 
 ```
-encode_search_experiments(assay_title="STARR-seq")
+encode_search_experiments(assay_title="STARR-seq", biosample_term_name="K562")
+encode_get_facets(search_type="File", assay_title="STARR-seq")
+encode_search_files(assay_title="STARR-seq", output_type="peaks", assembly="GRCh38")
 ```
 
 STARR-seq tests enhancer activity genome-wide using self-transcribing reporter constructs:
 
-**Typical STARR-seq outputs**:
-- Aligned reads (BAM)
-- Signal tracks (bigWig) — enrichment over input
-- Peak files (BED) — identified enhancer elements
+**ENCODE STARR-seq outputs** (`output_type`):
+- `alignments` (BAM)
+- `signal of unique reads`, `control normalized signal`, `signal p-value` (bigWig) — enrichment over input
+- `peaks` and `element quantifications` (BED/bigBed) — identified enhancer elements
 
 ### Combined Discovery
 
-To find ALL functional characterization data for a tissue or cell type:
+To find all functional characterization data for a tissue or cell type:
 
 ```
-# All perturbation experiments
+# Functional characterization experiments of one assay title in a cell type or tissue
+encode_search_experiments(assay_title="MPRA", biosample_term_name="...")
+
+# Experiment counts per assay title, biosample and lab, all functional characterization assays
+encode_get_facets(search_type="FunctionalCharacterizationExperiment", organism="Homo sapiens")
+
+# File counts per biosample, lab, assembly and output type for one assay title
+encode_get_facets(search_type="File", assay_title="MPRA")
+
+# Perturbation experiments of the Experiment type (CRISPRi/CRISPR/shRNA RNA-seq), not screens
 encode_search_experiments(perturbed=True, organ="...")
-
-# Functional characterization in a specific cell line
-encode_search_experiments(assay_title="CRISPR screen", biosample_term_name="K562")
-encode_search_experiments(assay_title="MPRA", biosample_term_name="K562")
-encode_search_experiments(assay_title="STARR-seq", biosample_term_name="K562")
 ```
+
+The same counts are on the portal: `https://www.encodeproject.org/search/?type=FunctionalCharacterizationExperiment&replicates.library.biosample.donor.organism.scientific_name=Homo+sapiens`. For one cell line, filter the portal search by biosample: `https://www.encodeproject.org/search/?type=FunctionalCharacterizationExperiment&biosample_ontology.term_name=K562`.
 
 ## CRISPR Screen Analysis
 
@@ -164,7 +195,7 @@ mageck test -k experiment.count.txt \
 ```
 
 MAGeCK outputs:
-- `results.gene_summary.txt` — Gene/element-level results (RRA and MLE)
+- `results.gene_summary.txt` — Gene/element-level RRA results (`mageck mle` is a separate command that writes beta scores instead)
 - `results.sgrna_summary.txt` — Individual guide-level results
 - Key columns: `neg|score`, `neg|fdr`, `pos|score`, `pos|fdr`
 
@@ -173,11 +204,15 @@ MAGeCK outputs:
 Bayesian framework for gene essentiality from CRISPR screens:
 
 ```bash
-# Calculate Bayes Factors
-BAGEL.py fc -i counts.txt -o foldchange.txt -c control_columns
-BAGEL.py bf -i foldchange.txt -o bayes_factors.txt \
+# Fold changes: -o is a label; this writes screen.foldchange
+# -c names the control (T0 or plasmid) columns, by number or name, comma-separated
+BAGEL.py fc -i counts.txt -o screen -c 1
+# Bayes Factors: -c names the fold-change columns to test
+BAGEL.py bf -i screen.foldchange -o screen.bf \
+    -e essential_genes.txt -n nonessential_genes.txt -c 1,2
+# Precision-recall against the same reference gene sets
+BAGEL.py pr -i screen.bf -o screen.pr \
     -e essential_genes.txt -n nonessential_genes.txt
-BAGEL.py pr -i bayes_factors.txt -o precision_recall.txt
 ```
 
 ### Quality Control Metrics
@@ -193,7 +228,7 @@ BAGEL.py pr -i bayes_factors.txt -o precision_recall.txt
 
 ### CRISPRi-Specific Considerations
 
-- **Repression window**: CRISPRi silences a ~1–2 kb window around the guide target (Klein et al. 2020). Multiple guides within this window are not independent.
+- **Repression window**: dCas9-KRAB spreads repressive chromatin beyond the guide site, so CRISPRi silences a window around the target (commonly estimated at ~1–2 kb) rather than a single position. Multiple guides within this window are not independent.
 - **TSS proximity bias**: Elements near gene TSSs show stronger effects due to proximity to promoters. Control for distance-to-TSS in analysis.
 - **Multiple guide averaging**: Require 2+ guides per element with concordant effects to call a hit.
 
@@ -208,13 +243,20 @@ encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", bios
 # Check chromatin accessibility at hit locations
 encode_search_experiments(assay_title="ATAC-seq", biosample_term_name="K562")
 
-# Download peak files for intersection
+# Peak files for intersection. Histone ChIP-seq has replicated and pseudoreplicated peaks, not
+# IDR thresholded peaks; preferred_default picks the default one (pseudoreplicated peaks for
+# ENCODE4 runs, replicated experiments included; replicated peaks for some older ENCODE3 runs)
 encode_list_files(
-    experiment_accession="ENCSR...",
+    experiment_accession="ENCSR...(H3K27ac)",
     file_format="bed",
-    output_type="IDR thresholded peaks",
     assembly="GRCh38",
     preferred_default=True
+)
+encode_list_files(
+    experiment_accession="ENCSR...(ATAC)",
+    file_format="bed",
+    output_type="IDR thresholded peaks",
+    assembly="GRCh38"
 )
 ```
 
@@ -254,6 +296,7 @@ Standardized computational pipeline:
 ```bash
 # 1. Associate barcodes with the designed elements
 nextflow run association.nf \
+    --name "my_association" \
     --fastq-insert "insert_R1.fastq.gz" \
     --fastq-bc "barcode_R2.fastq.gz" \
     --design "ordered_candidate_sequences.fa"
@@ -267,7 +310,11 @@ nextflow run count.nf \
 ```
 
 Both commands run inside a clone of https://github.com/shendurelab/MPRAflow; `nextflow run count.nf --help`
-lists the barcode and UMI length options.
+lists the barcode and UMI length options. `association.nf` exits at once without `--name`.
+
+MPRAflow is a DSL1 pipeline, and Nextflow dropped DSL1 in 22.12, so it needs Nextflow 22.10.x or
+earlier (for example `NXF_VER=22.10.8 nextflow run association.nf ...`). Its maintained successor is
+MPRAsnakeflow (https://github.com/kircherlab/MPRAsnakeflow), a Snakemake pipeline.
 
 MPRAflow handles:
 - Barcode-to-element association
@@ -342,7 +389,9 @@ Purpose-built peak caller for STARR-seq data:
 starrpeaker \
     --prefix output_prefix \
     --chromsize hg38.chrom.sizes \
-    --bam input.bam starrseq.bam \
+    --blacklist ENCODE_blacklist_GRCh38.bed \
+    -i input.bam \
+    -o starrseq.bam \
     --threshold 0.05
 ```
 
@@ -456,7 +505,7 @@ bedtools intersect \
 | K562 (CML) | Hematopoietic lineage, Tier 1 |
 | HepG2 | Liver / hepatocyte |
 | GM12878 | B-lymphocyte, Tier 1 |
-| WTC-11 (iPSC-derived) | Multiple differentiated cell types |
+| WTC11 (iPSC) | Pluripotent cells and their differentiated derivatives |
 | A549 | Lung epithelial |
 
 When integrating screen data with ENCODE epigenomic data:
@@ -487,6 +536,8 @@ encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", bios
 
 Log all screen analysis operations:
 
+`encode_track_experiment` accepts functional characterization experiment and series accessions.
+
 ```
 encode_track_experiment(
     accession="ENCSR...",
@@ -508,7 +559,7 @@ encode_log_derived_file(
     description="Integration of [N] CRISPR hits with ENCODE cCREs and H3K27ac peaks in [cell type]. [X] hits overlap cCRE-ELS, [Y] overlap H3K27ac peaks",
     file_type="integrated_screen_annotation",
     tool_used="bedtools intersect + custom enrichment",
-    parameters="GRCh38, bedtools v2.31.0, IDR thresholded peaks"
+    parameters="GRCh38, bedtools v2.31.0, H3K27ac replicated peaks, ATAC-seq IDR thresholded peaks"
 )
 ```
 
@@ -522,25 +573,56 @@ encode_link_reference(
 )
 ```
 
-## Walkthrough: CRISPR Screen for Enhancer Regulators of Pluripotency in H1-hESC
+## Walkthrough: STARR-seq Enhancer Activity in K562
 
-**Goal**: Analyze a CRISPR interference (CRISPRi) screen targeting candidate enhancers to identify those required for pluripotency gene expression in H1-hESC cells.
-**Context**: Functional genomics screens like CRISPRi directly test enhancer necessity, complementing observational epigenomic data.
+**Goal**: Find ENCODE STARR-seq enhancer calls in K562 and check which of them carry active-enhancer chromatin marks in the native genome.
+**Context**: STARR-seq tests whether a fragment is sufficient to drive transcription, complementing observational epigenomic data. ENCODE stores it as a functional characterization experiment; `encode_search_experiments(assay_title="STARR-seq")` searches that type.
 
-### Step 1: Find CRISPR screen experiments in H1-hESC
+### Step 1: See which cell types have STARR-seq
 
 ```
-encode_search_experiments(assay_title="CRISPR screen", biosample_term_name="H1", organism="Homo sapiens")
+encode_get_facets(search_type="File", assay_title="STARR-seq")
+```
+
+Expected output (facets abridged; counts are files, as of September 2026, and include every status):
+```json
+{
+  "biosample_ontology.term_name": [
+    {"term": "A549", "count": 883},
+    {"term": "K562", "count": 128},
+    {"term": "pancreas", "count": 64}
+  ],
+  "assembly": [
+    {"term": "GRCh38", "count": 603},
+    {"term": "mm10", "count": 35},
+    {"term": "hg19", "count": 4}
+  ],
+  "lab.title": [
+    {"term": "Tim Reddy, Duke", "count": 1003},
+    {"term": "Mark Gerstein, Yale", "count": 186},
+    {"term": "Kevin White, UChicago", "count": 54},
+    {"term": "Haiyuan Yu, Cornell", "count": 29}
+  ]
+}
+```
+
+The Mark Gerstein lab is the lab of processed files (peak calls) on other labs' experiments. Counted as experiments (`encode_get_facets(assay_title="STARR-seq")`, every status), STARR-seq has A549 17, K562 8 and pancreas 4. `encode_search_experiments(assay_title="STARR-seq", biosample_term_name="K562")` lists the K562 experiments (released only, by default).
+
+### Step 2: Find the K562 peak files
+
+```
+encode_search_files(assay_title="STARR-seq", output_type="peaks", file_format="bed", assembly="GRCh38", search_term="K562")
 ```
 
 Expected output (fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR000CRI", "assay_title": "CRISPR screen", "biosample_summary": "H1-hESC", "target": "enhancer screen", "status": "released", "file_count": 9},
-    {"accession": "ENCSR001SGR", "assay_title": "CRISPR screen", "biosample_summary": "H1-hESC", "target": "gene-level growth screen", "status": "released", "file_count": 7}
+    {"accession": "ENCFF394DBM", "output_type": "peaks", "file_format": "bed", "file_type": "bed bed6+", "file_size_human": "904.7 KB", "assembly": "GRCh38", "experiment_accession": "ENCSR858MPS", "experiment_assay": "STARR-seq", "biosample_summary": ""},
+    {"accession": "ENCFF045TVA", "output_type": "peaks", "file_format": "bed", "file_type": "bed element enrichments", "file_size_human": "833.8 KB", "assembly": "GRCh38", "experiment_accession": "ENCSR858MPS", "experiment_assay": "STARR-seq", "biosample_summary": ""},
+    {"accession": "ENCFF717VJK", "output_type": "peaks", "file_format": "bed", "file_type": "bed bed6+", "file_size_human": "654.7 KB", "assembly": "GRCh38", "experiment_accession": "ENCSR858MPS", "experiment_assay": "STARR-seq", "biosample_summary": ""}
   ],
-  "total": 12,
+  "total": 3,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -548,65 +630,30 @@ Expected output (fields abridged):
 }
 ```
 
-**Interpretation**: 12 CRISPR screens in H1-hESC. Filter for enhancer-targeting screens (vs. gene-level knockouts).
+**Interpretation**: All three come from ENCSR858MPS (K562, Kevin White lab); `biosample_summary` is empty for these files. Compare the three file pages to see how the peak sets differ before choosing one.
 
-### Step 2: Get experiment details
-
-```
-encode_get_experiment(accession="ENCSR000CRI")
-```
-
-Expected output (the full response also carries `files`, the four `audit_*_count` values and the rest of the experiment metadata):
-```json
-{
-  "accession": "ENCSR000CRI",
-  "assay_title": "CRISPR screen",
-  "assay_term_name": "CRISPR screen",
-  "biosample_summary": "H1-hESC",
-  "description": "CRISPRi screen targeting 10,000 candidate enhancers with NANOG-GFP readout",
-  "bio_replicate_count": 3,
-  "tech_replicate_count": 3,
-  "status": "released",
-  "lab": "Jesse Engreitz, Stanford"
-}
-```
-
-### Step 3: List screen result files
+### Step 3: Download and track
 
 ```
-encode_list_files(experiment_accession="ENCSR000CRI", file_format="tsv", assembly="GRCh38")
+encode_download_files(file_accessions=["ENCFF394DBM"], download_dir="/data/starr_k562")
+encode_track_experiment(accession="ENCSR858MPS", notes="K562 STARR-seq enhancer calls")
 ```
 
-Expected output (a JSON array of files; fields abridged):
-```json
-[
-  {"accession": "ENCFF500SCR", "output_type": "element quantifications", "file_format": "tsv", "file_size": 15938355, "file_size_human": "15.2 MB", "assembly": "GRCh38"},
-  {"accession": "ENCFF501GDE", "output_type": "guide quantifications", "file_format": "tsv", "file_size": 9122611, "file_size_human": "8.7 MB", "assembly": "GRCh38"}
-]
-```
+### Step 4: Cross-reference with epigenomic marks
 
-**Interpretation**: "Element quantifications" contains per-enhancer effect sizes. "Guide quantifications" has per-guide data for QC.
-
-### Step 4: Download and analyze screen results
+H3K27ac ChIP-seq and ATAC-seq are `Experiment` objects, so the usual tools find them:
 
 ```
-encode_download_files(file_accessions=["ENCFF500SCR"], download_dir="/data/crispr_screen")
+encode_search_experiments(assay_title="Histone ChIP-seq", target="H3K27ac", biosample_term_name="K562")
+encode_search_experiments(assay_title="ATAC-seq", biosample_term_name="K562")
 ```
 
-Analysis steps:
-1. Filter for significant hits (adjusted p-value < 0.05, |log2FC| > 0.5)
-2. Map guide coordinates to cCRE annotations
-3. Categorize hits: promoter-proximal vs. distal enhancer
-4. Rank by effect size to prioritize validation candidates
+```bash
+# STARR-seq peaks that also carry H3K27ac in K562
+bedtools intersect -a ENCFF394DBM.bed.gz -b k562_h3k27ac_peaks.bed -u > starr_with_h3k27ac.bed
+```
 
-### Step 5: Cross-reference hits with epigenomic marks
-
-Overlay significant enhancer hits with:
-- H3K27ac ChIP-seq peaks → confirms active enhancer status
-- ATAC-seq peaks → confirms accessible chromatin
-- Hi-C loops → identifies enhancer-promoter contacts
-
-**Interpretation**: Enhancers that are CRISPRi-sensitive AND marked by H3K27ac AND connected by chromatin loops represent high-confidence regulatory elements for pluripotency.
+**Interpretation**: STARR-seq peaks that are also marked by H3K27ac and open chromatin in K562 are active both in the episomal assay and in the native genome. Peaks without these marks can drive a reporter but may be silenced by their chromosomal context in K562.
 
 ### Integration with downstream skills
 - Feed hit enhancer coordinates into → **peak-annotation** for target gene assignment
@@ -617,57 +664,94 @@ Overlay significant enhancer hits with:
 ## Code Examples
 
 ### 1. Survey available functional screens by assay type
+
 ```
-encode_get_facets(assay_title="CRISPR screen", organism="Homo sapiens")
+encode_get_facets(search_type="FunctionalCharacterizationExperiment", organism="Homo sapiens")
 ```
 
-Expected output (top-level keys are ENCODE facet field names):
+Expected output (facets abridged; counts are experiments, as of December 2026, and include every status):
 ```json
 {
+  "assay_title": [
+    {"term": "Flow-FISH CRISPR screen", "count": 353},
+    {"term": "MPRA", "count": 119},
+    {"term": "proliferation CRISPR screen", "count": 78},
+    {"term": "Control MPRA", "count": 48},
+    {"term": "STARR-seq", "count": 36},
+    {"term": "Control CRISPR screen", "count": 34},
+    {"term": "FACS CRISPR screen", "count": 14}
+  ],
   "biosample_ontology.term_name": [
-    {"term": "K562", "count": 45},
-    {"term": "H1", "count": 12},
-    {"term": "GM12878", "count": 8},
-    {"term": "HepG2", "count": 6}
+    {"term": "K562", "count": 438},
+    {"term": "HepG2", "count": 69},
+    {"term": "WTC11", "count": 28},
+    {"term": "A549", "count": 27},
+    {"term": "GM12878", "count": 17}
   ]
 }
 ```
 
-### 2. Find MPRA experiments (complementary functional assay)
+For one assay title, the tool counts files:
 ```
-encode_search_experiments(assay_title="MPRA", organism="Homo sapiens")
+encode_get_facets(search_type="File", assay_title="proliferation CRISPR screen")
 ```
 
-Expected output:
+Expected output (facets abridged; counts are files, as of September 2026, and include every status):
+```json
+{
+  "biosample_ontology.term_name": [
+    {"term": "K562", "count": 188},
+    {"term": "WTC11", "count": 53},
+    {"term": "HCT116", "count": 25}
+  ],
+  "output_type": [
+    {"term": "reads", "count": 176},
+    {"term": "guide quantifications", "count": 107},
+    {"term": "perturbation signal", "count": 25},
+    {"term": "element quantifications", "count": 18}
+  ]
+}
+```
+
+### 2. Find MPRA element quantifications (complementary functional assay)
+```
+encode_search_files(assay_title="MPRA", output_type="element quantifications", file_format="tsv", search_term="HepG2", limit=2)
+```
+
+Expected output (fields abridged):
 ```json
 {
   "results": [
-    {"accession": "ENCSR100MPR", "assay_title": "MPRA", "biosample_summary": "K562", "status": "released"}
+    {"accession": "ENCFF847LZR", "output_type": "element quantifications", "file_format": "tsv", "file_size_human": "12.3 MB", "assembly": "", "experiment_accession": "ENCSR979TSK", "experiment_assay": "MPRA"},
+    {"accession": "ENCFF484JFE", "output_type": "element quantifications", "file_format": "tsv", "file_size_human": "818.3 MB", "assembly": "", "experiment_accession": "ENCSR045VPN", "experiment_assay": "MPRA"}
   ],
-  "total": 28,
+  "total": 152,
+  "limit": 2,
+  "offset": 0,
+  "has_more": true,
+  "next_offset": 2
+}
+```
+
+These TSVs carry no assembly. Both parent experiments, ENCSR979TSK and ENCSR045VPN, are HepG2 MPRA from the Ryan Tewhey lab.
+
+### 3. Find STARR-seq element quantifications
+```
+encode_search_files(assay_title="STARR-seq", output_type="element quantifications")
+```
+
+Expected output (results abridged):
+```json
+{
+  "results": [
+    {"accession": "ENCFF253GJJ", "output_type": "element quantifications", "file_format": "bed", "file_type": "bed element enrichments", "file_size_human": "2.2 MB", "assembly": "GRCh38", "experiment_assay": "STARR-seq"},
+    {"accession": "ENCFF211ARS", "output_type": "element quantifications", "file_format": "bigBed", "file_type": "bigBed element enrichments", "file_size_human": "4.7 MB", "assembly": "GRCh38", "experiment_assay": "STARR-seq"}
+  ],
+  "total": 127,
   "limit": 25,
   "offset": 0,
   "has_more": true,
   "next_offset": 25
-}
-```
-
-### 3. Find STARR-seq experiments
-```
-encode_search_experiments(assay_title="STARR-seq", organism="Homo sapiens")
-```
-
-Expected output:
-```json
-{
-  "results": [
-    {"accession": "ENCSR200STR", "assay_title": "STARR-seq", "biosample_summary": "HepG2", "status": "released"}
-  ],
-  "total": 15,
-  "limit": 25,
-  "offset": 0,
-  "has_more": false,
-  "next_offset": null
 }
 ```
 
@@ -687,7 +771,7 @@ Expected output:
 ## Related Skills
 
 - `regulatory-elements` — Characterizing the candidate regulatory elements that screens validate. Screens test cCRE predictions.
-- `search-encode` — Finding CRISPR screen, MPRA, and STARR-seq experiments in the ENCODE catalog
+- `search-encode` — Finding the ChIP-seq, ATAC-seq and other `Experiment`-type data used to annotate screen hits (screens themselves are found as described in "Finding ENCODE Screen Data")
 - `variant-annotation` — Screen-validated elements provide the strongest evidence for GWAS variant interpretation
 - `disease-research` — Functional screens identify disease-relevant regulatory elements for translational research
 - `integrative-analysis` — Combining screen results with multi-omic ENCODE data layers

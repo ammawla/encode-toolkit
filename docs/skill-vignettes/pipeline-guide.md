@@ -1,6 +1,6 @@
-# Pipeline Guide -- Choosing and Running ENCODE Pipelines
+# Pipeline Guide -- Choosing and Running the ENCODE Toolkit Pipelines
 
-> **Category:** Workflow | **Tools Used:** `encode_search_experiments`, `encode_list_files`, `encode_download_files`
+> **Category:** Workflow | **Tools Used:** `encode_get_experiment`, `encode_list_files`, `encode_get_facets`
 
 ## What This Skill Does
 
@@ -20,7 +20,7 @@ The **official ENCODE uniform pipelines** are WDL workflows executed with Caper/
 [atac-seq-pipeline](https://github.com/ENCODE-DCC/atac-seq-pipeline),
 [rna-seq-pipeline](https://github.com/ENCODE-DCC/rna-seq-pipeline),
 [dnase-seq-pipeline](https://github.com/ENCODE-DCC/dnase-seq-pipeline),
-[dna-me-pipeline](https://github.com/ENCODE-DCC/dna-me-pipeline) and
+[wgbs-pipeline](https://github.com/ENCODE-DCC/wgbs-pipeline) and
 [hic-pipeline](https://github.com/ENCODE-DCC/hic-pipeline). ENCODE publishes none for CUT&RUN.
 
 What this toolkit runs are its **own Nextflow DSL2 implementations** of the same standards, written by the ENCODE Toolkit author. Each `pipeline-*` skill ships `scripts/main.nf`, `scripts/nextflow.config` and `scripts/Dockerfile`, and builds its own image tagged `encode-toolkit/pipeline-<name>:1.0.0`. They need Nextflow and Docker (or Singularity on a cluster), and nothing from the WDL side.
@@ -49,7 +49,7 @@ Claude checks the scientist's system against what the workflow requests.
 | Requirement | What the workflow asks for | Scientist's System |
 |---|---|---|
 | CPU | 8 cores for `BWA_MEM`, 4 by default, 2 for MACS2 and signal tracks | 8 cores |
-| RAM | 32 GB for `BWA_MEM` per attempt, 16 GB elsewhere | 32 GB |
+| RAM | 32 GB for `BWA_MEM` per attempt, 16 GB by default, 8 GB for MACS2 and signal tracks | 32 GB |
 | Disk | 50 GB free (the skill's stated minimum) | 200 GB free |
 | Container | Docker, or Singularity for `-profile slurm` | Docker installed |
 
@@ -74,7 +74,7 @@ nextflow run skills/pipeline-chipseq/scripts/main.nf \
     -resume
 ```
 
-`--reads` and `--chrom_sizes` are required and the run stops before the first task without them. `--bwa_index` is a directory holding `GRCh38.fa` and its BWA index files; the workflow never builds or downloads one. Keep the `--reads` and `--control` globs on different prefixes, or the control is processed twice -- once as a control and once as a ChIP sample.
+`--reads` and `--chrom_sizes` are required and the run stops before the first task without them. `--bwa_index` is a directory holding `GRCh38.fa` and its BWA index files; the workflow never builds or downloads one. Keep the `--reads` and `--control` globs on different prefixes, or the control is processed twice -- once as a control and once as a ChIP sample. Single-end libraries take `--single_end` and one file per sample (glob such as `'fastq/chip_*.fq.gz'`) instead of `_R1`/`_R2` pairs.
 
 The `-resume` flag is critical. If any step fails, rerunning the command picks up from the last successful step rather than starting over.
 
@@ -90,7 +90,9 @@ After the run completes, the key output files are:
 | `filtered/<sample>.final.bam` | BAM | Custom reprocessing, coverage plots |
 | `qc/<sample>.frip_mqc.tsv`, `qc/multiqc/multiqc_report.html` | TSV / HTML | FRiP and the aggregated QC report |
 
-IDR runs once for every pair of samples at threshold 0.05 -- two samples give one comparison, three give three -- and only in narrow runs. This is not the full ENCODE IDR protocol: there is no pooled or pseudoreplicate analysis and no rescue or self-consistency ratio. NSC, RSC, NRF and PBC are not computed either; the **quality-assessment** skill covers those manual steps.
+IDR runs once for every pair of samples at threshold 0.05 -- two samples give one comparison, three give three -- and only in narrow runs. Its inputs are relaxed p < 0.01 peak calls made for IDR, not the published q < 0.05 peaks. This is not the full ENCODE IDR protocol: there is no pooled or pseudoreplicate analysis and no rescue or self-consistency ratio. NSC, RSC, NRF and PBC are not computed either; the **quality-assessment** skill covers those manual steps.
+
+To compare these peaks with ENCODE's own histone data, fetch ENCODE's `replicated peaks` or `pseudoreplicated peaks` (the only set for a single-replicate experiment, and it can be the preferred default for a replicated one too): ENCODE runs IDR only for TF ChIP-seq and ATAC-seq, so its histone ChIP-seq experiments have no `IDR thresholded peaks` files.
 
 ## Child Pipeline Skills
 

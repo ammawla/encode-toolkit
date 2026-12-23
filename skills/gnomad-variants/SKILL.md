@@ -1,6 +1,6 @@
 ---
 name: gnomad-variants
-description: Query gnomAD (Genome Aggregation Database) for population allele frequencies, gene constraint scores, and variant annotations to interpret ENCODE regulatory variants. Use when the user needs allele frequencies for variants in ENCODE regulatory elements, wants to assess gene constraint (pLI, LOEUF) for ENCODE target genes, needs population-specific frequencies for GWAS variants overlapping cCREs, wants to filter variants by rarity before functional annotation, or is interpreting ENCODE CRISPR/MPRA results in the context of population genetics. Also use when the user mentions gnomAD, allele frequency, pLI, LOEUF, constraint, rare variants, population frequency, ExAC, or variant filtering.
+description: Query gnomAD (Genome Aggregation Database) for population allele frequencies, gene constraint scores, and variant annotations to interpret ENCODE regulatory variants. Use when the user needs allele frequencies for variants in ENCODE regulatory elements, wants to assess gene constraint (pLI, LOEUF) for ENCODE target genes, needs population-specific frequencies for GWAS variants overlapping cCREs, wants to filter variants by rarity before functional annotation with ENCODE data, or is interpreting ENCODE CRISPR/MPRA results in the context of population genetics. Also use when the user mentions gnomAD, ExAC, pLI or LOEUF together with ENCODE data. Output is research annotation, not clinical interpretation or medical advice.
 ---
 
 # Query gnomAD for Population Variant Data
@@ -67,9 +67,11 @@ ENCODE identifies regulatory elements and the variants within them, but does not
 curl -X POST https://gnomad.broadinstitute.org/api \
   -H "Content-Type: application/json" \
   -d '{
-    "query": "query { variant(variantId: \"1-55517991-C-CAT\", dataset: gnomad_r4) { exome { ac an af } genome { ac an af } joint { ac an af } } }"
+    "query": "query { variant(variantId: \"1-55051215-G-GA\", dataset: gnomad_r4) { exome { ac an af } genome { ac an af } joint { ac an } } }"
   }'
 ```
+
+`exome` and `genome` each return `ac`, `an` and `af`. `joint` (exomes + genomes combined) has no `af` field, and asking for it makes the whole query fail with HTTP 400. Compute the joint frequency yourself as `ac / an` (for this variant, 919 / 456,260 = 0.0020). A variant that gnomAD does not contain returns an error saying the variant was not found and `"variant": null`. Either `exome` or `genome` is `null` when the variant was seen in only one of them.
 
 **Variant ID format**: `CHR-POS-REF-ALT` (1-based position, no "chr" prefix)
 
@@ -165,9 +167,9 @@ gnomAD provides frequencies for genetic ancestry groups:
 5. Track provenance:
    encode_log_derived_file(
        file_path="/path/to/prioritized_variants.tsv",
-       source_accessions=["ENCSR...", "gnomAD_v4.1"],
-       description="ENCODE regulatory variants filtered by gnomAD AF and constraint",
-       tool_used="bedtools intersect + gnomAD GraphQL"
+       source_accessions=["ENCSR..."],  # ENCODE accessions only; anything else is rejected
+       description="ENCODE regulatory variants filtered by gnomAD v4.1 AF and constraint",
+       tool_used="bedtools intersect + gnomAD GraphQL (gnomad_r4)"
    )
 ```
 
@@ -214,9 +216,10 @@ Expected output:
 ```json
 {
   "results": [
-    {"accession": "ENCSR900KID", "assay_title": "ATAC-seq", "biosample_summary": "kidney", "status": "released"}
+    {"accession": "ENCSR297VGU", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens kidney tissue female adult (47 years)", "status": "released"},
+    {"accession": "ENCSR814RGG", "assay_title": "ATAC-seq", "biosample_summary": "Homo sapiens ureter tissue female adult (47 years)", "status": "released"}
   ],
-  "total": 8,
+  "total": 2,
   "limit": 25,
   "offset": 0,
   "has_more": false,
@@ -227,23 +230,28 @@ Expected output:
 ### Step 2: Download peak files
 
 ```
-encode_list_files(experiment_accession="ENCSR900KID", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")
+encode_list_files(experiment_accession="ENCSR297VGU", file_format="bed", output_type="IDR thresholded peaks", assembly="GRCh38")
 ```
 
-Expected output (a JSON array of file records; fields abridged):
+Expected output (an object with the matching file records under `files`; file fields abridged):
 ```json
-[
-  {"accession": "ENCFF950KID", "output_type": "IDR thresholded peaks", "file_format": "bed", "file_type": "bed narrowPeak", "file_size_human": "0.7 MB"}
-]
+{
+  "files": [
+    {"accession": "ENCFF886PWO", "output_type": "IDR thresholded peaks", "file_format": "bed", "file_type": "bed narrowPeak", "assembly": "GRCh38", "file_size_human": "3.1 MB"}
+  ],
+  "total": 1,
+  "has_more": false,
+  "next_offset": null
+}
 ```
 
 ### Step 3: Query gnomAD for variants in regulatory peaks
 
-Using gnomAD GraphQL API (via skill guidance):
+Using gnomAD GraphQL API (via skill guidance). `region` needs `reference_genome`; the dataset goes on `variants`, not on `region`:
 ```graphql
 {
-  region(dataset: gnomad_r4, chrom: "16", start: 68771195, stop: 68771395) {
-    variants {
+  region(chrom: "16", start: 68771195, stop: 68771395, reference_genome: GRCh38) {
+    variants(dataset: gnomad_r4) {
       variant_id
       pos
       ref
@@ -252,37 +260,48 @@ Using gnomAD GraphQL API (via skill guidance):
         ac
         an
         af
-        populations { id ac an af }
+        populations { id ac an }
       }
     }
   }
 }
 ```
 
-Expected response:
+Population entries carry `ac` and `an` but no `af`; compute each population's frequency as `ac / an`.
+
+Expected response (abridged: this interval returns 96 variants, and only 42 of them have genome data; populations abridged):
 ```json
 {
   "data": {
     "region": {
       "variants": [
-        {"variant_id": "16-68771250-C-T", "genome": {"af": 0.00012, "ac": 18, "an": 152312}},
-        {"variant_id": "16-68771300-G-A", "genome": {"af": 0.35, "ac": 53321, "an": 152312}}
+        {"variant_id": "16-68771197-G-T", "pos": 68771197, "ref": "G", "alt": "T", "genome": null},
+        {"variant_id": "16-68771198-C-T", "pos": 68771198, "ref": "C", "alt": "T",
+         "genome": {"ac": 1, "an": 152026, "af": 0.0000066,
+                    "populations": [{"id": "afr", "ac": 1, "an": 41438}]}},
+        {"variant_id": "16-68771331-C-T", "pos": 68771331, "ref": "C", "alt": "T",
+         "genome": {"ac": 2531, "an": 152268, "af": 0.0166,
+                    "populations": [{"id": "nfe", "ac": 1461, "an": 68016}, {"id": "fin", "ac": 760, "an": 10598}, {"id": "afr", "ac": 110, "an": 41572}]}}
       ]
     }
   }
 }
 ```
 
+`genome` is `null` when the variant is exome-only in gnomAD v4; it says nothing about the variant's frequency in genomes.
+
 **Interpretation**:
-- 16-68771250-C-T (AF=0.012%) — rare variant in kidney ATAC-seq peak → candidate disease variant
-- 16-68771300-G-A (AF=35%) — common polymorphism → likely benign regulatory variant
+- 16-68771198-C-T (AF = 0.00066%, 1 allele in 152,026) — ultra-rare → candidate for follow-up if it falls in your peak
+- 16-68771331-C-T (AF = 1.7% overall, but 760 / 10,598 = 7.2% in Finnish) — low-frequency globally, common in one population → likely benign regulatory polymorphism
+- 16-68771197-G-T (`genome: null`) — no genome frequency. Its exome record has `ac` 0 of `an` 98 (low coverage), so gnomAD gives no usable frequency; do not read this as "absent, therefore rare"
 
 ### Step 4: Filter for rare regulatory variants
 
 Apply gnomAD frequency filters:
 - **Ultra-rare** (AF < 0.01%): highest priority for Mendelian disease
 - **Rare** (AF 0.01–1%): consider for complex disease risk
-- **Common** (AF > 1%): likely benign, but may contribute to common disease via GWAS
+- **Low-frequency** (AF 1–5%): eQTL fine-mapping; check population-specific frequencies
+- **Common** (AF > 5%): likely benign, but may contribute to common disease via GWAS
 
 ### Step 5: Check gene constraint scores
 
@@ -313,50 +332,55 @@ Apply gnomAD frequency filters:
 encode_get_facets(assay_title="ATAC-seq", organism="Homo sapiens")
 ```
 
-Expected output (facet field names are the top-level keys):
+Expected output (facet field names are the top-level keys; other facets and terms abridged):
 ```json
 {
   "biosample_ontology.organ_slims": [
-    {"term": "brain", "count": 32},
-    {"term": "kidney", "count": 8}
+    {"term": "blood", "count": 177},
+    {"term": "heart", "count": 45},
+    {"term": "brain", "count": 14},
+    {"term": "kidney", "count": 2}
   ]
 }
 ```
 
 ### 2. Get experiment details before variant annotation
 ```
-encode_get_experiment(accession="ENCSR900KID")
+encode_get_experiment(accession="ENCSR297VGU")
 ```
 
 Expected output (fields abridged):
 ```json
 {
-  "accession": "ENCSR900KID",
+  "accession": "ENCSR297VGU",
   "assay_title": "ATAC-seq",
-  "biosample_summary": "kidney",
-  "bio_replicate_count": 2,
+  "biosample_summary": "Homo sapiens kidney tissue female adult (47 years)",
+  "bio_replicate_count": 1,
+  "tech_replicate_count": 2,
   "status": "released",
   "audit_error_count": 0,
-  "audit_not_compliant_count": 0,
-  "audit_warning_count": 0,
-  "audit_internal_action_count": 1
+  "audit_not_compliant_count": 1,
+  "audit_warning_count": 2,
+  "audit_internal_action_count": 2
 }
 ```
 
 ### 3. Track experiments used for variant frequency analysis
 ```
-encode_track_experiment(accession="ENCSR900KID", notes="Kidney ATAC-seq for gnomAD regulatory variant filtering")
+encode_track_experiment(accession="ENCSR297VGU", notes="Kidney ATAC-seq for gnomAD regulatory variant filtering")
 ```
 
-Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`):
+Expected output (the `notes` you pass are stored, not echoed back; read them with `encode_list_tracked`). The experiment's GEO cross-reference is linked automatically; it has no publication on the portal, and it has two analyses, the released ENCODE4 v1.9.1 one and a deleted v1.8.0 one (software lists abridged):
 ```json
 {
-  "tracking": {"accession": "ENCSR900KID", "action": "tracked"},
+  "tracking": {"accession": "ENCSR297VGU", "action": "tracked"},
+  "auto_linked_references": [{"type": "geo_accession", "id": "GSE215649"}],
   "publications_found": 0,
   "publications": [],
-  "pipelines_found": 1,
+  "pipelines_found": 2,
   "pipelines": [
-    {"title": "ATAC-seq (replicated)", "version": "2.2.1", "software": [{"name": "bowtie2", "version": "2.3.4.3"}], "status": "released"}
+    {"title": "ENCODE4 v1.9.1 GRCh38", "version": "1.9.1", "software": [{"name": "Bowtie 2", "version": "2.2.9"}, {"name": "MACS", "version": "2.1.1"}, {"name": "Irreproducible Discovery Rate (IDR)", "version": "2.0.4.2"}], "status": "released"},
+    {"title": "ENCODE4 v1.8.0 GRCh38", "version": "1.8.0", "software": [], "status": "deleted"}
   ]
 }
 ```

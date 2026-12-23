@@ -37,7 +37,7 @@
 
 ### Grüning et al. 2018 — Bioconda for reproducible bioinformatics
 
-- **Citation:** Grüning B, Dale R, Sjodin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Koester J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
+- **Citation:** Grüning B, Dale R, Sjödin A, Chapman BA, Rowe J, Tomkins-Tinch CH, Valieris R, Köster J, Bioconda Team. Bioconda: sustainable and comprehensive software distribution for the life sciences. *Nature Methods*, 15(7), 475-476, 2018.
 - **DOI:** [10.1038/s41592-018-0046-7](https://doi.org/10.1038/s41592-018-0046-7)
 - **PMID:** 29967506
 - **Citations:** ~1,200
@@ -60,7 +60,7 @@
 - **Citation:** Amstutz P, Crusoe MR, Tijanic N, Chapman B, Chilton J, Heuer M, Kartashov A, Leehr D, Menager H, Nedeljkovich M, Scales M, Soiland-Reyes S, Stojanovic L. Common Workflow Language, v1.0. *Specification*, Common Workflow Language working group, 2016.
 - **DOI:** [10.6084/m9.figshare.3115156.v2](https://doi.org/10.6084/m9.figshare.3115156.v2)
 - **Citations:** ~600
-- **Key findings:** Defined the Common Workflow Language (CWL), an open standard for describing analysis workflows in a portable, interoperable manner. CWL specifications are vendor-neutral and can be executed across different workflow engines. ENCODE pipelines were originally specified in CWL/WDL formats, and the standard provides a formal framework for capturing the complete computational provenance of a workflow, from input data to final outputs.
+- **Key findings:** Defined the Common Workflow Language (CWL), an open standard for describing analysis workflows in a portable, interoperable manner. CWL specifications are vendor-neutral and can be executed across different workflow engines. ENCODE's current uniform processing pipelines are written in WDL, a related workflow language, and the standard provides a formal framework for capturing the complete computational provenance of a workflow, from input data to final outputs.
 
 ---
 

@@ -21,7 +21,7 @@
 
 - **Citation:** Cusanovich DA, Hill AJ, Aghamirzaie D, Daza RM, Pliner HA, Berletch JB, Filippova GN, Huang X, Christiansen L, DeWitt WS, Lee C, Regalado SG, Read DF, Steemers FJ, Disteche CM, Trapnell C, Shendure J. A single-cell atlas of in vivo mammalian chromatin accessibility. *Cell*, 174(5), 1309-1324.e18, 2018.
 - **DOI:** [10.1016/j.cell.2018.06.052](https://doi.org/10.1016/j.cell.2018.06.052)
-- **PMID:** 30078704 | **PMC:** PMC6289005
+- **PMID:** 30078704 | **PMC:** PMC6158300
 - **Citations:** ~800
 - **Key findings:** Generated a single-cell atlas of chromatin accessibility across 13 mouse tissues using sci-ATAC-seq (single-cell combinatorial indexing ATAC-seq), profiling over 100,000 cells. Identified cell-type-specific regulatory elements and transcription factor motif activities. This technology produces the scATAC-seq data that can be integrated with ENCODE bulk chromatin accessibility data, enabling cell-type deconvolution of ENCODE regulatory element annotations.
 
@@ -31,7 +31,7 @@
 
 - **Citation:** Buenrostro JD, Corces MR, Lareau CA, Wu B, Schep AN, Aryee MJ, Majeti R, Chang HY, Greenleaf WJ. Integrated single-cell analysis maps the continuous regulatory landscape of human hematopoietic differentiation. *Cell*, 173(6), 1535-1548.e16, 2018.
 - **DOI:** [10.1016/j.cell.2018.03.074](https://doi.org/10.1016/j.cell.2018.03.074)
-- **PMID:** 29706549 | **PMC:** PMC5989640
+- **PMID:** 29706549 | **PMC:** PMC5989727
 - **Citations:** ~1,200
 - **Key findings:** Applied single-cell ATAC-seq to map the continuous regulatory landscape of human hematopoietic differentiation, identifying lineage-specific regulatory programs and transcription factor dynamics. Demonstrated that single-cell chromatin accessibility can resolve continuous developmental trajectories that bulk methods cannot capture. This approach enables the assignment of ENCODE regulatory elements to specific cell states along differentiation trajectories, a key capability for the single-cell-encode skill.
 
@@ -61,9 +61,9 @@
 
 ### Granja et al. 2021 — ArchR for scATAC-seq analysis
 
-- **Citation:** Granja JM, Corces MR, Pierce SE, Bagdatli ST, Chouber H, Zheng H, Zhu M, Dumm RE, Chang HY, Greenleaf WJ. ArchR is a scalable software package for integrative single-cell chromatin accessibility analysis. *Nature Genetics*, 53(3), 403-411, 2021.
+- **Citation:** Granja JM, Corces MR, Pierce SE, Bagdatli ST, Choudhry H, Chang HY, Greenleaf WJ. ArchR is a scalable software package for integrative single-cell chromatin accessibility analysis. *Nature Genetics*, 53(3), 403-411, 2021.
 - **DOI:** [10.1038/s41588-021-00790-6](https://doi.org/10.1038/s41588-021-00790-6)
-- **PMID:** 33633365 | **PMC:** PMC7945488
+- **PMID:** 33633365 | **PMC:** PMC8012210
 - **Citations:** ~600
 - **Key findings:** Introduced ArchR, an R-based framework for scalable analysis of scATAC-seq data, including doublet removal, dimensionality reduction, clustering, peak calling, motif enrichment, footprinting, and integration with scRNA-seq. ArchR scales to millions of cells and implements Arrow files for efficient data storage. This is the recommended tool for analyzing scATAC-seq data from ENCODE, enabling cell-type-specific peak calling and regulatory element annotation.
 
@@ -95,9 +95,9 @@
 
 ### Mawla & Huising 2019 — scRNA-seq meta-analysis of pancreatic islets
 
-- **Citation:** Mawla AM, Huising MO. Navigating the depths and avoiding the shallows of pancreatic islet cell transcriptomes. *JCI Insight*, 4(17), e131661, 2019.
-- **DOI:** [10.1172/jci.insight.131661](https://doi.org/10.1172/jci.insight.131661)
-- **PMID:** 31484831 | **PMC:** PMC6609986
+- **Citation:** Mawla AM, Huising MO. Navigating the depths and avoiding the shallows of pancreatic islet cell transcriptomes. *Diabetes*, 68(7), 1380-1393, 2019.
+- **DOI:** [10.2337/dbi18-0019](https://doi.org/10.2337/dbi18-0019)
+- **PMID:** 31221802 | **PMC:** PMC6609986
 - **Citations:** Key author paper
 - **Key findings:** Performed a meta-analysis of human pancreatic islet single-cell RNA-seq datasets, revealing that apparent transcriptomic differences between studies were driven more by technical factors (dissociation protocols, sequencing depth, cell capture) than biological variation. Established quality-control benchmarks for islet scRNA-seq and demonstrated the importance of cross-study integration for reliable gene expression estimates. This work exemplifies the challenges and best practices for working with single-cell data from multiple sources, directly informing the integration approaches used in the single-cell-encode skill.
 
@@ -105,9 +105,9 @@
 
 ### Tabula Sapiens Consortium 2022 — Multi-organ single-cell atlas
 
-- **Citation:** The Tabula Sapiens Consortium, Jones RC, Karkanias J, Krasnow MA, Pisco AO, Quake SR, Salzman J, Yosef N, Bber B, Beechem J, Bein D, Bui T, Burber M, Chen J, Cho P, Choi M, D'Angelo NJ, D'Augustin RC, Danaher T, Debnath M, Dettelbach C, Dhillon B, Dill M, Dunn E, Felce J, Fillion-Robin JC, Fletcher G, Gilbertson S, Glasman J, Gomez S, Greenbaum J, Han A, Harker BW, Harshaw-Ellis K, Hashimoto D, Herrera I, Huang N, Huff D, Ishii M, Kerschner J, Kopczynski CC, Kumar N, La T, Laiker I, Laurie S, Lim D, Litzenburger UM, Liu J, Loh YH, Lonini L, Loreaux R, Luo Z, Mance A, Marconi M, Marouf M, Miccio A, Moreno De Luca D, Murphy H, Neri T, Orospe T, Patton A, Pisco AO, Poindexter G, Poussin C, Qi Z, Rego S, Ren Y, Rogers A, Rood JE, Rubin AJ, Sabatini P, Schaan RJ, Schiller HB, Sinha R, Situ E, Staiger D, Steier Z, Sterkenburg E, Tare A, Tapscott T, Teutsch C, Therattil G, Thong T, Torkelson K, Travaglini KJ, Tsai C, Uyehara B, Verboon J, Vijayalakshmi G, Vogler V, Wu F, Xiang D, Yamaguchi TN, Yeh SY, Yeo GW, Yip F, Yui MA, Zaragosi LE, Zeleznik-Le NJ, Zhang MJ, Zhao R, Zhou W. The Tabula Sapiens: a multiple-organ, single-cell transcriptomic atlas of humans. *Science*, 376(6594), eabl4896, 2022.
+- **Citation:** The Tabula Sapiens Consortium, Jones RC, Karkanias J, Krasnow MA, Pisco AO, Quake SR, Salzman J, Yosef N, et al. The Tabula Sapiens: a multiple-organ, single-cell transcriptomic atlas of humans. *Science*, 376(6594), eabl4896, 2022.
 - **DOI:** [10.1126/science.abl4896](https://doi.org/10.1126/science.abl4896)
-- **PMID:** 35549404 | **PMC:** PMC9376753
+- **PMID:** 35549404 | **PMC:** PMC9812260
 - **Citations:** ~500
 - **Key findings:** Generated a comprehensive human cell atlas profiling approximately 500,000 cells from 24 tissues of 15 donors, providing a reference atlas of cell types and states across the human body. Identified tissue-specific and shared cell populations, rare cell types, and organ-specific gene expression programs. This atlas serves as a reference for annotating cell types in ENCODE single-cell datasets and provides the cell-type resolution needed to deconvolve bulk ENCODE experiments into their constituent cell populations.
 
