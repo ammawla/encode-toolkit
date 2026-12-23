@@ -70,8 +70,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `paging_note` asking for narrower filters. A page that reaches past result 1,000 stops there
   and says so (`has_more: true`, `next_offset: null` and the `paging_note`).
 - `encode_search_files` and `encode_batch_download` with an organism report `total_note` only
-  when the total is a lower bound. With an organism, experiments are always the released ones
-  and `status` applies to the files, so archived files inside released experiments are found.
+  when the total is a lower bound. With an organism, `status` applies to the files, not to the
+  experiments that are read.
 - **The assay titles follow ENCODE's catalog** (80 in `ASSAY_TITLES`): GRO-seq, Micro-C, HiChIP,
   PLAC-seq, CUT&RUN and CUT&Tag, which ENCODE has no experiments for, are removed; "FlowFISH
   CRISPR screen" is "Flow-FISH CRISPR screen"; FACS CRISPR screen, the three control assays,
@@ -205,9 +205,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `install-nextflow.sh` stops before downloading or replacing anything when Java is missing,
   older than 17 or unreadable, rejects a mistyped mode and removes a partial download.
   `install-python-packages.sh` installs with `python3 -m pip` and rejects more than one category.
-- **`encode_search_files` with an organism, and `encode_batch_download`, only looked inside
-  released experiments.** They now read experiments of every status the caller can see; the
-  file status filter (default `released`) still applies to the files.
+- **The organism-filtered file search only looked inside released experiments.** It is what
+  `encode_search_files` runs when given an organism and what `encode_batch_download` runs with
+  its default organism. It now reads experiments of every status the caller can see; the file
+  status filter (default `released`) still applies to the files.
 - **A failed dataset lookup listed a CRISPR screen, MPRA or STARR-seq as having no files.** The
   lookup is retried on connection errors and on 429, 502, 503 and 504, and `encode_list_files`
   returns an error when it still fails; it used to fall back to the experiment path and return
@@ -217,8 +218,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returned and the experiment is stored under. They now go under the returned accession, and
   the reply carries a `redirect_note`.
 - **Tracking an experiment again while a software lookup failed replaced the stored pipeline
-  software with empty lists.** The reply now has `software: null` for that pipeline and a
-  `pipelines_note`, and the stored pipeline info is left unchanged.
+  software with empty lists.** Pipeline info stored by an earlier tracking is now left
+  unchanged, and the reply has `software: null` for that pipeline and a `pipelines_note`.
 - **`encode_batch_download` counted failed downloads in `summary.total_downloaded`.** It now
   counts successful downloads only.
 - **The DNase-seq conda environment could not be installed.** F-Seq2's `setup.py` imports NumPy
@@ -238,8 +239,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   shared the file.
 - **Clearing credentials reported success when the keyring could not be reached.**
   `encode_manage_credentials(action="clear")` now returns `success: false` when a keyring
-  backend exists but is locked or unreachable, and such a keyring is asked again on the next
-  call, not treated as absent for the rest of the session.
+  backend exists but is locked or unreachable. Storing and clearing ask such a keyring again;
+  they used to treat it as absent for the rest of the session.
 - Every workflow declares its token permissions: read-only by default, with `contents: write`
   only on the job that creates the GitHub release.
 - **Path-style `s3.amazonaws.com` redirects are limited to ENCODE's buckets.** The host alone

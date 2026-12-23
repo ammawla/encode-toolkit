@@ -216,8 +216,9 @@ class TestCheckKeyring:
         with patch("builtins.__import__", side_effect=custom_import):
             result = cm._check_keyring()
             assert result is False
-            # a keyring that is there but locked or unreachable is asked again next time
-            assert cm._keyring_available is None
+            # cached for reads like a missing backend, and remembered so storing and clearing ask again
+            assert cm._keyring_available is False
+            assert cm._keyring_unreachable is True
 
     def test_keyring_import_error(self):
         """When keyring cannot be imported, keyring is unavailable (line 91-92)."""
@@ -1058,9 +1059,13 @@ class TestClearAfterTheKeyringWasUnreachable:
         with patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}):
             assert cm.clear_credentials() is True
 
-    def test_keys_are_read_once_the_keyring_is_reachable_again(self, tmp_path):
-        stored = {"access_key": "ak", "secret_key": "sk"}
-        keyring, errors = self._keyring_locked_on_first_call(stored)
+    def test_reads_ask_an_unreachable_keyring_only_once(self, tmp_path):
+        # every API request and every download reads the credentials: a locked keyring must not
+        # be probed (and prompt, or block) each time
+        keyring = MagicMock()
+        keyring.get_password.side_effect = RuntimeError("keyring locked")
+        errors = MagicMock()
+        errors.NoKeyringError = type("NoKeyringError", (Exception,), {})
         cm = CredentialManager()
         cm._fallback_file = tmp_path / "credentials.enc"
 
@@ -1068,5 +1073,22 @@ class TestClearAfterTheKeyringWasUnreachable:
             patch.dict(os.environ, {}, clear=True),
             patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}),
         ):
-            assert cm.get_credentials() == (None, None)
-            assert cm.get_credentials() == ("ak", "sk")
+            for _ in range(3):
+                assert cm.get_credentials() == (None, None)
+
+        assert keyring.get_password.call_count == 1
+
+    def test_storing_asks_an_unreachable_keyring_again(self, tmp_path):
+        stored: dict[str, str] = {}
+        keyring, errors = self._keyring_locked_on_first_call(stored)
+        keyring.set_password.side_effect = lambda _service, entry, value: stored.__setitem__(entry, value)
+        cm = CredentialManager()
+        cm._fallback_file = tmp_path / "credentials.enc"
+
+        with patch.dict("sys.modules", {"keyring": keyring, "keyring.errors": errors}):
+            assert cm._check_keyring() is False
+            where = cm.store_credentials("ak", "sk")
+
+        assert where.startswith("OS keyring")
+        assert stored == {"access_key": "ak", "secret_key": "sk"}
+        assert not cm._fallback_file.exists()

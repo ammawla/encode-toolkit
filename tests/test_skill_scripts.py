@@ -1046,6 +1046,11 @@ def test_fseq2_is_installed_after_the_dnaseseq_environment_from_one_pinned_archi
         assert text.count("fseq2 @") == len(found), f"{name} installs F-Seq2 another way too"
         archives[name] = set(found)
     assert len(set().union(*archives.values())) == 1, archives
+    # the environment has to exist before pip can install into it
+    assert workflow.index("micromamba create --yes --name encode-dnaseseq") < workflow.index("fseq2 @")
+    assert skill.index("conda env create -f skills/bioinformatics-installer/environments/dnaseseq-env.yml") < (
+        skill.index("fseq2 @")
+    )
     # A commit archive cannot change under the same URL; a branch or tag archive can.
     assert re.search(r"/archive/[0-9a-f]{40}\.tar\.gz$", next(iter(archives["SKILL.md"])))
     assert re.search(r"^\| F-Seq2 \| 2\.0\.4 \|", skill, re.M), "SKILL.md must state the archived release"

@@ -1294,17 +1294,20 @@ async def encode_track_experiment(
                 if a.get("@id") in failed_lookups and not p["software"]
             }
         )
+        stored_before = tracker.get_pipeline_info(accession) if unknown else []
+        if stored_before:
+            output["pipelines_found"] = len(stored_before)
+        else:
+            output["pipelines_found"] = tracker.store_pipeline_info(accession, pipelines)
         if unknown:
             pipelines = [
                 {**p, "software": None} if a.get("@id") in unknown else p for a, p in zip(resolved_analyses, pipelines)
             ]
-            output["pipelines_found"] = len(pipelines)
+            kept = "The pipeline info stored earlier was left unchanged. " if stored_before else ""
             output["pipelines_note"] = (
-                f"The software lookup failed for {', '.join(unknown)}, so their software is null and the "
-                "stored pipeline info was left unchanged. Track the experiment again to retry."
+                f"The software lookup failed for {', '.join(unknown)}, so their software is null here and "
+                f"was not stored. {kept}Track the experiment again to retry."
             )
-        else:
-            output["pipelines_found"] = tracker.store_pipeline_info(accession, pipelines)
         output["pipelines"] = pipelines
 
     return json.dumps(output, indent=2)

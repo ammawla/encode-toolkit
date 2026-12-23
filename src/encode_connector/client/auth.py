@@ -90,19 +90,25 @@ class CredentialManager:
         self._access_key: str | None = None
         self._secret_key: str | None = None
         self._keyring_available: bool | None = None
+        # the last probe found a backend that is locked or could not be reached
+        self._keyring_unreachable = False
         # set by clear_credentials: nothing may re-supply what the user just removed, not the env
         # vars and not a store that could not be emptied
         self._cleared = False
 
-    def _check_keyring(self) -> bool:
+    def _check_keyring(self, *, again: bool = False) -> bool:
         """Check if OS keyring is available.
 
-        Only a definite answer is cached: False means there is no keyring backend. A backend that
-        is there but locked or unreachable answers False without caching, so the next call asks it
-        again rather than treating keys it may hold as absent.
+        The answer is cached, so the reads behind every request ask the keyring once. A backend
+        that is there but locked or unreachable answers False like a missing one; ``again=True``
+        (storing and clearing) asks such a backend once more rather than treating keys it may
+        hold as absent.
         """
+        if again and self._keyring_unreachable:
+            self._keyring_available = None
         if self._keyring_available is not None:
             return self._keyring_available
+        self._keyring_unreachable = False
         try:
             import keyring
             from keyring.errors import NoKeyringError
@@ -115,7 +121,8 @@ class CredentialManager:
                 self._keyring_available = False
             except Exception as e:
                 logger.debug("Keyring could not be reached: %s", type(e).__name__)
-                return False
+                self._keyring_available = False
+                self._keyring_unreachable = True
         except ImportError:
             self._keyring_available = False
 
@@ -136,7 +143,7 @@ class CredentialManager:
 
     def _write_to_keyring(self, access_key: str, secret_key: str) -> bool:
         """Store credentials in OS keyring. Returns True on success."""
-        if not self._check_keyring():
+        if not self._check_keyring(again=True):
             return False
         try:
             import keyring
@@ -270,10 +277,10 @@ class CredentialManager:
 
     def _clear_keyring(self) -> bool:
         """Delete both keyring entries. True when neither is left."""
-        if not self._check_keyring():
+        if not self._check_keyring(again=True):
             # True only when there is no keyring backend; one that could not be reached may
             # still hold the keys
-            return self._keyring_available is False
+            return not self._keyring_unreachable
         import keyring
 
         entries = ("access_key", "secret_key")

@@ -2309,7 +2309,33 @@ class TestTrackExperimentWithARealTracker:
             mock_client.get_json.side_effect = httpx.ReadTimeout("timed out")
             data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
 
-        assert tracker.get_pipeline_info("ENCSR133RZO")[0]["software_list"] == self.SOFTWARE
+        stored = tracker.get_pipeline_info("ENCSR133RZO")
+        assert stored[0]["software_list"] == self.SOFTWARE
+        assert data["pipelines_found"] == len(stored)
+        assert data["pipelines"][0]["software"] is None
+        assert "/analyses/ENCAN704YGS/" in data["pipelines_note"]
+        tracker.close()
+
+    @pytest.mark.asyncio
+    async def test_a_failed_software_lookup_on_first_tracking_still_stores_the_pipelines(self, tmp_path):
+        from encode_connector.client.tracker import ExperimentTracker
+
+        mock_client = AsyncMock()
+        mock_client.get_experiment_raw.return_value = self._experiment()
+        mock_client.get_json.side_effect = httpx.ReadTimeout("timed out")
+        tracker = ExperimentTracker(db_path=tmp_path / "tracker.db")
+
+        with (
+            patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)),
+            patch("encode_connector.server.main._get_tracker", return_value=tracker),
+        ):
+            from encode_connector.server.main import encode_track_experiment
+
+            data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
+
+        stored = tracker.get_pipeline_info("ENCSR133RZO")
+        assert len(stored) == data["pipelines_found"] == len(data["pipelines"]) >= 1
+        assert stored[0]["software_list"] == []
         assert data["pipelines"][0]["software"] is None
         assert "/analyses/ENCAN704YGS/" in data["pipelines_note"]
         tracker.close()

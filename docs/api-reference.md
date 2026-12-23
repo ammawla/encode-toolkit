@@ -756,7 +756,7 @@ Notes on the shape:
 - `auto_linked_references` appears only when a `GEO:` or `PMID:` cross-reference was newly linked from the experiment's `dbxrefs`.
 - `publications_found` / `publications` are present only with `fetch_publications=true`, `pipelines_found` / `pipelines` only with `fetch_pipelines=true`.
 - `redirect_note` appears only when the requested accession is an alternate (merged) accession: the experiment and everything stored with it (notes, references, publications, pipelines) are kept under the accession ENCODE returned, which the note names.
-- `pipelines_note` appears only when the software lookup of an analysis failed: that pipeline's `software` is `null`, the pipeline info stored earlier (if any) is left unchanged, and `pipelines_found` counts the pipelines parsed. Track the experiment again to retry.
+- `pipelines_note` appears only when the software lookup of an analysis failed: that pipeline's `software` is `null` in the reply and is not stored. Pipeline info stored by an earlier tracking is left unchanged; on a first tracking the pipelines are stored without that software. `pipelines_found` is the number of pipelines stored either way. Track the experiment again to retry.
 - `notes` is stored but not echoed back; read it with `encode_list_tracked`.
 
 #### Storage
