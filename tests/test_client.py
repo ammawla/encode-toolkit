@@ -1704,8 +1704,9 @@ class TestSearchFilesByOrganismPaginates:
         assert [f.accession for f in result["results"]] == [*big[200:], "SMALL-0"]
         assert limits == [(None, 0), (None, 0)]
 
-    async def test_the_file_status_does_not_filter_the_experiments(self):
-        # status is a file status: archived files sit inside released experiments
+    @pytest.mark.parametrize("file_status", [None, "archived"])
+    async def test_the_file_status_does_not_filter_the_experiments(self, file_status):
+        # status is a file status; files of archived or revoked experiments must be found too
         client = EncodeClient()
         seen = {}
 
@@ -1722,9 +1723,9 @@ class TestSearchFilesByOrganismPaginates:
         client.search_experiments = mock_search_experiments
         client.list_files = mock_list_files
 
-        await client.search_files(organism="Homo sapiens", status="archived")
+        await client.search_files(organism="Homo sapiens", status=file_status)
 
-        assert seen == {"experiment_status": "released", "file_status": "archived"}
+        assert seen == {"experiment_status": None, "file_status": file_status}
 
     async def test_the_walk_over_experiments_is_bounded(self):
         client = EncodeClient()

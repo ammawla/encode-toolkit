@@ -570,7 +570,7 @@ Every bioinformatics tool used in an analysis must be cited with its full public
 | SEACR | Meers MP et al. | Epigenetics & Chromatin | 2019 | 10.1186/s13072-019-0287-4 |
 | Hotspot2 | John S et al. | -- | 2022 | github.com/Altius/hotspot2 |
 | HOMER | Heinz S et al. | Molecular Cell | 2010 | 10.1016/j.molcel.2010.05.004 |
-| F-Seq2 | Zhao H & Boyle AP | NAR Genomics and Bioinformatics | 2021 | 10.1093/nargab/lqab012 |
+| F-Seq2 | Zhao N & Boyle AP | NAR Genomics and Bioinformatics | 2021 | 10.1093/nargab/lqab012 |
 | deepTools | Ramirez F et al. | Nucleic Acids Research | 2016 | 10.1093/nar/gkw257 |
 | bedtools | Quinlan AR & Hall IM | Bioinformatics | 2010 | 10.1093/bioinformatics/btq033 |
 | bedGraphToBigWig | Kent WJ et al. | Bioinformatics | 2010 | 10.1093/bioinformatics/btq351 |

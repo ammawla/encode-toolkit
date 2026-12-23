@@ -185,7 +185,7 @@ def test_manifest_has_what_the_directory_listing_reads():
     assert MANIFEST["author"]["name"]
     for field in ("homepage", "documentationUrl", "supportUrl", "privacyPolicyUrl"):
         assert MANIFEST[field].startswith("https://"), field
-    assert "www.encodeproject.org" in MANIFEST["network"]["hosts"]
+    assert {"www.encodeproject.org"} <= set(MANIFEST["network"]["hosts"])
 
 
 def test_marketplace_lists_the_plugin_under_its_manifest_name():

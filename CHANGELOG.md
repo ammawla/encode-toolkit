@@ -149,7 +149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Linking a reference that was already linked left a transaction open, so the next write (for
   example tracking the experiment again) failed with "cannot start a transaction within a
   transaction".
-- **A failed download deleted the existing file.** Downloads stream to `<name>.part` and replace
+- **A failed download deleted the existing file.** Downloads stream to a temporary `.part` file and replace
   the target only after the MD5 check; a failed or corrupt download leaves an existing file as
   it was.
 - **`~` in `download_dir` was not expanded**, so files went to a folder named `~`. It is expanded
@@ -205,9 +205,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `install-nextflow.sh` stops before downloading or replacing anything when Java is missing,
   older than 17 or unreadable, rejects a mistyped mode and removes a partial download.
   `install-python-packages.sh` installs with `python3 -m pip` and rejects more than one category.
+- **`encode_search_files` with an organism, and `encode_batch_download`, only looked inside
+  released experiments.** They now read experiments of every status the caller can see; the
+  file status filter (default `released`) still applies to the files.
+- **A failed dataset lookup listed a CRISPR screen, MPRA or STARR-seq as having no files.** The
+  lookup is retried on connection errors and on 429, 502, 503 and 504, and `encode_list_files`
+  returns an error when it still fails; it used to fall back to the experiment path and return
+  an empty listing.
+- **`encode_track_experiment` with an alternate (merged) accession** stored the notes,
+  references, publications and pipelines under the requested accession, not the one ENCODE
+  returned and the experiment is stored under. They now go under the returned accession, and
+  the reply carries a `redirect_note`.
+- **Tracking an experiment again while a software lookup failed replaced the stored pipeline
+  software with empty lists.** The reply now has `software: null` for that pipeline and a
+  `pipelines_note`, and the stored pipeline info is left unchanged.
+- **`encode_batch_download` counted failed downloads in `summary.total_downloaded`.** It now
+  counts successful downloads only.
+- **The DNase-seq conda environment could not be installed.** F-Seq2's `setup.py` imports NumPy
+  without declaring it, so pip could not build it from the environment's `pip:` section. F-Seq2
+  2.0.4 is now installed with a second command (`pip install --no-build-isolation`, from the
+  upstream source archive pinned to a commit), and the environment pins `setuptools<82` because
+  RGT 1.0.2 imports `pkg_resources`. CI creates the environment, installs F-Seq2 that way and
+  runs `rgt-hint` and `fseq2 callpeak`.
+- The F-Seq2 entry in the `scientific-writing` software table named the first author as Zhao H;
+  it is Zhao N.
 
 ### Security
 
+- **Downloads used a predictable temporary file.** Each download now streams to a uniquely
+  named `<name>.<random>.part` file created exclusively beside the target. A link planted at
+  the old fixed `<name>.part` path could redirect the write, and two downloads of one target
+  shared the file.
+- **Clearing credentials reported success when the keyring could not be reached.**
+  `encode_manage_credentials(action="clear")` now returns `success: false` when a keyring
+  backend exists but is locked or unreachable, and such a keyring is asked again on the next
+  call, not treated as absent for the rest of the session.
+- Every workflow declares its token permissions: read-only by default, with `contents: write`
+  only on the job that creates the GitHub release.
 - **Path-style `s3.amazonaws.com` redirects are limited to ENCODE's buckets.** The host alone
   was accepted, so a redirect to any bucket was followed. Now the first path segment must be
   `encode-public`, `encode-files` or `encode-private`, and a path with `.` or `..` segments

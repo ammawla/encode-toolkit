@@ -11,8 +11,9 @@ import asyncio
 import hashlib
 import logging
 import os
+import secrets
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import httpx
 
@@ -49,6 +50,17 @@ def _download_base(download_dir: str | Path) -> Path:
     if project_dir and not path.is_absolute():
         path = Path(project_dir) / path
     return path.resolve()
+
+
+def _create_part_file(target: Path) -> tuple[int, Path]:
+    """Create a new, uniquely named ``<name>.<random>.part`` file beside ``target``.
+
+    O_EXCL refuses any existing path, a link included, so nothing already there is written
+    through. Mode 0o666 lets the umask set the permissions, as a plain open() would.
+    """
+    path = target.with_name(f"{target.name}.{secrets.token_hex(8)}.part")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+    return os.open(path, flags, 0o666), path
 
 
 class FileDownloader:
@@ -127,9 +139,11 @@ class FileDownloader:
     ) -> DownloadResult:
         """Download a single file with rate limiting and optional MD5 verification.
 
-        The file is streamed to ``<name>.part`` next to the target and moved over the target
-        only once it has downloaded and passed the MD5 check, so a failed download leaves a
-        file already at the target as it was.
+        The file is streamed to a new, uniquely named ``<name>.<random>.part`` file next to the
+        target and moved over the target only once it has downloaded and passed the MD5 check, so
+        a failed download leaves a file already at the target as it was. The temporary file is
+        created exclusively, so a link planted in the directory is never written through and
+        two downloads of one target never share it.
         """
         result = DownloadResult(accession=file_info.accession)
 
@@ -153,11 +167,13 @@ class FileDownloader:
 
         # Create parent directories
         file_path.parent.mkdir(parents=True, exist_ok=True)
-        part_path = file_path.with_name(f"{file_path.name}.part")
+        part_path: Path | None = None
 
         async with self._semaphore:
             try:
-                await self._stream_download(file_info.download_url, part_path)
+                fd, part_path = _create_part_file(file_path)
+                with os.fdopen(fd, "wb") as out:
+                    await self._stream_download(file_info.download_url, out)
 
                 result.file_size = part_path.stat().st_size
                 result.file_size_human = _human_size(result.file_size)
@@ -171,8 +187,6 @@ class FileDownloader:
                     else:
                         result.success = False
                         result.error = f"MD5 mismatch: expected {file_info.md5sum}, got {computed_md5}"
-                        # Remove the corrupted download
-                        part_path.unlink(missing_ok=True)
 
                 if result.success:
                     os.replace(part_path, file_path)
@@ -187,26 +201,27 @@ class FileDownloader:
                 result.success = False
                 result.error = f"HTTP {e.response.status_code}: {e.response.reason_phrase}"
                 logger.error("Failed to download %s: %s", file_info.accession, result.error)
-                part_path.unlink(missing_ok=True)
             except httpx.TimeoutException:
                 result.success = False
                 result.error = "Download timed out"
                 logger.error("Timeout downloading %s", file_info.accession)
-                part_path.unlink(missing_ok=True)
             except BaseException as e:
                 # Catch BaseException (including asyncio.CancelledError) to ensure
                 # partial files are cleaned up on cancellation or any other error
                 result.success = False
                 result.error = str(e)
                 logger.error("Error downloading %s: %s", file_info.accession, e)
-                part_path.unlink(missing_ok=True)
                 if isinstance(e, KeyboardInterrupt | asyncio.CancelledError):
                     raise
+            finally:
+                # Only this call's own temporary file; after a verified move it no longer exists.
+                if part_path is not None:
+                    part_path.unlink(missing_ok=True)
 
         return result
 
-    async def _stream_download(self, url: str, file_path: Path) -> None:
-        """Stream download a file to disk.
+    async def _stream_download(self, url: str, out: BinaryIO) -> None:
+        """Stream download a file into ``out``, a file opened for binary writing.
 
         Validates download URL against allowed hosts. Uses a HEAD request to
         detect redirects, then streams the response in all cases to avoid
@@ -254,9 +269,8 @@ class FileDownloader:
             # Always stream the download to avoid loading entire file into memory
             async with client.stream("GET", stream_url, headers=stream_headers) as response:
                 response.raise_for_status()
-                with open(file_path, "wb") as f:
-                    async for chunk in response.aiter_bytes(chunk_size=65536):
-                        f.write(chunk)
+                async for chunk in response.aiter_bytes(chunk_size=65536):
+                    out.write(chunk)
 
     async def _compute_md5(self, file_path: Path) -> str:
         """Compute MD5 hash of a file asynchronously."""
@@ -281,7 +295,7 @@ class FileDownloader:
     ) -> list[DownloadResult]:
         """Download multiple files concurrently.
 
-        A file listed more than once is downloaded once: copies would share one ``.part`` file.
+        A file listed more than once is downloaded once.
         Returns list of DownloadResult for each file.
         """
         first_of: dict[tuple[str, str | None], int] = {}

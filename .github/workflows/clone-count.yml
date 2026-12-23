@@ -10,6 +10,11 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+# The gist, the GIST_ID secret and the push all authenticate with SECRET_TOKEN;
+# GITHUB_TOKEN is only used by the checkout.
+permissions:
+  contents: read
+
 jobs:
   clone-count:
     runs-on: ubuntu-latest

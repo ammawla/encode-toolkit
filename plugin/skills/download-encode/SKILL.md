@@ -35,7 +35,7 @@ Help the user download ENCODE data files to their local machine.
 
 - All downloads include MD5 verification by default (`verify_md5=True`)
 - Ask the user for a download directory if not specified. `~` is expanded, and a relative `download_dir` starts at the user's project folder (`CLAUDE_PROJECT_DIR`) when the client sets it, otherwise at the server's working directory; an absolute path leaves no doubt
-- Each file is written to `<name>.part` and replaces the target only after the MD5 check passes
+- Each file is written to a temporary `<name>.<random>.part` file and replaces the target only after the MD5 check passes
 - Downloads follow redirects only to encodeproject.org and ENCODE's S3 buckets
 - Warn about large downloads (>1GB total or >50 files)
 - Files already on disk are skipped when their MD5 matches ENCODE's checksum; this check only runs with `verify_md5=True` (the default)
@@ -340,7 +340,7 @@ Choose `organize_by` based on your analysis plan:
 
 3. **MD5 verification is not optional**: Corrupted files produce silent errors in downstream analysis — wrong peak counts, shifted signal tracks, truncated alignments. The few extra seconds for MD5 verification prevents hours of debugging. Keep `verify_md5=True`: the same check is what lets the tools skip files already on disk, so with `verify_md5=False` every file is downloaded again.
 
-4. **Streaming for large files**: Both download tools stream every file to disk instead of loading it into memory. Each file is written to `<name>.part` and moved over the target only after the MD5 check; a failed transfer or an MD5 mismatch deletes the `.part` file and leaves the target as it was. Re-running the same command downloads it again while skipping files that already finished and pass the MD5 check.
+4. **Streaming for large files**: Both download tools stream every file to disk instead of loading it into memory. Each file is written to a temporary `<name>.<random>.part` file and moved over the target only after the MD5 check; a failed transfer or an MD5 mismatch deletes that temporary file and leaves the target as it was. Re-running the same command downloads it again while skipping files that already finished and pass the MD5 check.
 
 5. **The 100-file safety limit**: `encode_batch_download` defaults to `limit=100` to prevent accidentally downloading thousands of files. If more files match, the reply has `has_more=true` and a `next_offset`; pass it as `offset` to fetch the next batch, or narrow your filters. You can raise `limit` (up to 1000) if you have confirmed the download is intentional.
 

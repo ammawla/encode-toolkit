@@ -844,13 +844,14 @@ async def encode_batch_download(
     # Actually download
     results = await downloader.download_batch(files, download_dir, organize_by, verify_md5)
     search_total = search_result["total"]
+    successful = sum(1 for r in results if r.success)
 
     output = {
         "downloaded": _serialize(results),
         "summary": {
             "total_found": search_total,
-            "total_downloaded": len(results),
-            "successful": sum(1 for r in results if r.success),
+            "total_downloaded": successful,
+            "successful": successful,
             "failed": sum(1 for r in results if not r.success),
             "total_size": sum(r.file_size for r in results if r.success),
             "total_size_human": _human_size(sum(r.file_size for r in results if r.success)),
@@ -1052,6 +1053,8 @@ async def encode_get_facets(
     Returns:
         JSON with facet names and their term counts, the 50 most frequent terms per facet.
         `truncated_facets` names the facets that have more terms, with their total.
+        The counts cover every status ENCODE shows (see the `status` facet); the search tools
+        default to status="released", so their totals can be smaller.
     """
     if search_type not in FACET_SEARCH_TYPES:
         return json.dumps(
@@ -1182,10 +1185,17 @@ async def encode_track_experiment(
     detail = ExperimentDetail.from_api(exp_data)
     result = tracker.track_experiment(detail.model_dump(), raw_metadata=exp_data)
 
+    output: dict[str, Any] = {"tracking": result}
+    # ENCODE redirects an alternate (merged) accession to its current object, and the row is
+    # keyed by the accession it returned, so everything stored below must use that one
+    if detail.accession != accession:
+        output["redirect_note"] = (
+            f"{accession} is an alternate accession; ENCODE returned {detail.accession}, which is tracked."
+        )
+        accession = detail.accession
+
     if notes:
         tracker.add_note(accession, notes)
-
-    output: dict[str, Any] = {"tracking": result}
 
     # Auto-link cross-references from dbxrefs (GEO, PMID, etc.)
     dbxrefs = exp_data.get("dbxrefs", []) or []
@@ -1253,6 +1263,7 @@ async def encode_track_experiment(
         # the software that ran is on the analysis's own files (analysis_step_version), not on
         # the current steps of the pipelines it names
         files_by_analysis: dict[str, list] = {}
+        failed_lookups: set[str] = set()
         for analysis in resolved_analyses:
             analysis_id = analysis.get("@id")
             if not isinstance(analysis_id, str) or analysis_id in files_by_analysis:
@@ -1271,10 +1282,29 @@ async def encode_track_experiment(
                 files_by_analysis[analysis_id] = found.get("@graph", [])
             except Exception as e:
                 logger.warning("Skipping the software of analysis %r: %s", analysis_id, e)
+                failed_lookups.add(analysis_id)
 
         pipelines = parse_encode_pipelines(resolved_analyses, files_by_analysis)
-        pipe_count = tracker.store_pipeline_info(accession, pipelines)
-        output["pipelines_found"] = pipe_count
+        # an empty list after a failed lookup means "not known", not "no software ran"; storing it
+        # would replace the software lists stored by an earlier, successful tracking
+        unknown = sorted(
+            {
+                a["@id"]
+                for a, p in zip(resolved_analyses, pipelines)
+                if a.get("@id") in failed_lookups and not p["software"]
+            }
+        )
+        if unknown:
+            pipelines = [
+                {**p, "software": None} if a.get("@id") in unknown else p for a, p in zip(resolved_analyses, pipelines)
+            ]
+            output["pipelines_found"] = len(pipelines)
+            output["pipelines_note"] = (
+                f"The software lookup failed for {', '.join(unknown)}, so their software is null and the "
+                "stored pipeline info was left unchanged. Track the experiment again to retry."
+            )
+        else:
+            output["pipelines_found"] = tracker.store_pipeline_info(accession, pipelines)
         output["pipelines"] = pipelines
 
     return json.dumps(output, indent=2)

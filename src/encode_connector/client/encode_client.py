@@ -200,13 +200,28 @@ class EncodeClient:
     async def _head_location(self, path: str) -> str | None:
         """Path that a rate-limited HEAD request on ``path`` is redirected to; None when not redirected.
 
-        Raises httpx.HTTPStatusError when nothing is at ``path`` (404).
+        Transient failures are retried as in _request. Raises httpx.HTTPStatusError when nothing
+        is at ``path`` (404), the server fails (5xx) or still rate-limits (429), and the
+        connection error when retries run out.
         """
-        async with self._semaphore:
-            await self._throttle()
-            client = await self._ensure_client()
-            response = await client.head(path, follow_redirects=False)
-        if response.status_code == 404:
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                async with self._semaphore:
+                    await self._throttle()
+                    client = await self._ensure_client()
+                    response = await client.head(path, follow_redirects=False)
+            except (httpx.ConnectError, httpx.ConnectTimeout, httpx.ReadTimeout) as e:
+                if attempt == MAX_RETRIES:
+                    raise
+                logger.warning("Connection error for HEAD %s: %s, retrying", path, type(e).__name__)
+                await asyncio.sleep(RETRY_BACKOFF[attempt])
+                continue
+            if response.status_code in RETRYABLE_STATUS_CODES and attempt < MAX_RETRIES:
+                logger.warning("ENCODE API returned %d for HEAD %s, retrying", response.status_code, path)
+                await asyncio.sleep(RETRY_BACKOFF[attempt])
+                continue
+            break
+        if response.status_code in {404, 429} or response.status_code >= 500:
             response.raise_for_status()
         location = response.headers.get("location")
         if not response.is_redirect or not location:
@@ -263,9 +278,10 @@ class EncodeClient:
 
         An Experiment lives at /experiments/<accession>/, a CRISPR screen, MPRA or STARR-seq at
         /functional-characterization-experiments/<accession>/. ENCODE redirects /<accession>/
-        to the right one. The path is cached; when the HEAD fails, the experiment path is used
-        and the next call tries again. An accession that ENCODE does not know (404) raises
-        ValueError; a 403 (unreleased data without credentials) does not.
+        to the right one. The path is cached. An accession that ENCODE does not know (404) raises
+        ValueError; a 403 (unreleased data without credentials) falls back to the experiment path.
+        A HEAD that still fails after retries raises: guessing the experiment path would report
+        a CRISPR screen, MPRA or STARR-seq as having no files.
         """
         cache_key = f"dataset_path:{accession}"
         cached = self._get_cached(cache_key)
@@ -273,11 +289,10 @@ class EncodeClient:
             return cached
         try:
             path = await self._head_location(f"/{accession}/")
-        except httpx.HTTPStatusError:  # _head_location raises it only for a 404
-            raise ValueError(f"No ENCODE dataset with accession {accession}.") from None
-        except httpx.HTTPError as e:
-            logger.warning("Could not look up the dataset path of %s: %s", accession, e)
-            path = None
+        except httpx.HTTPStatusError as e:
+            if e.response.status_code == 404:
+                raise ValueError(f"No ENCODE dataset with accession {accession}.") from None
+            raise
         if not path or not path.endswith(f"/{accession}/"):
             return f"/experiments/{accession}/"
         self._set_cached(cache_key, path)
@@ -557,8 +572,8 @@ class EncodeClient:
                 organ=organ,
                 biosample_type=biosample_type,
                 target=target,
-                # status is a file status: archived files sit inside released experiments
-                status="released",
+                # status is a file status, applied to the files below; an experiment of any
+                # status the caller can see (archived, revoked, unreleased) may hold such files
                 search_term=search_term,
                 limit=MAX_EXPERIMENTS_SCANNED,
             )

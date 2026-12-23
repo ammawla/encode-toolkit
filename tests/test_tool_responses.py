@@ -1150,6 +1150,32 @@ class TestBatchDownloadResponse:
         assert data["next_offset"] is None
 
     @pytest.mark.asyncio
+    async def test_batch_download_does_not_count_failed_files_as_downloaded(self):
+        from encode_connector.client.models import DownloadResult
+
+        failed = [
+            DownloadResult(accession=a, file_path="", file_size=0, success=False, error="HTTP 403")
+            for a in ("ENCFF001AAA", "ENCFF002BBB")
+        ]
+        mock_client = AsyncMock()
+        mock_client.search_files.return_value = _make_file_search_result(
+            [_mock_file_summary(accession="ENCFF001AAA"), _mock_file_summary(accession="ENCFF002BBB")], total=2
+        )
+        mock_downloader = AsyncMock()
+        mock_downloader.download_batch.return_value = failed
+
+        with (
+            patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)),
+            patch("encode_connector.server.main._get_downloader", return_value=mock_downloader),
+        ):
+            from encode_connector.server.main import encode_batch_download
+
+            data = json.loads(await encode_batch_download(download_dir="/tmp/test", file_format="bed", dry_run=False))
+
+        assert data["summary"]["total_downloaded"] == 0
+        assert data["summary"]["failed"] == 2
+
+    @pytest.mark.asyncio
     async def test_batch_download_empty_search(self):
         """Empty search result must return 'No files found' message with suggestion."""
         mock_client = AsyncMock()
@@ -1404,6 +1430,19 @@ class TestGetFacetsFilters:
         assert call_kwargs.kwargs["replicates.library.biosample.donor.organism.scientific_name"] == "Homo sapiens"
         assert call_kwargs.kwargs["biosample_ontology.organ_slims"] == "pancreas"
         assert call_kwargs.kwargs["biosample_ontology.classification"] == "tissue"
+
+    @pytest.mark.asyncio
+    async def test_facets_send_no_status_filter(self):
+        # documented: the counts cover every status, and the `status` facet shows the split
+        mock_client = AsyncMock()
+        mock_client.search_facets.return_value = {}
+
+        with patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)):
+            from encode_connector.server.main import encode_get_facets
+
+            await encode_get_facets(assay_title="TF ChIP-seq")
+
+        assert "status" not in mock_client.search_facets.call_args.kwargs
 
 
 # ======================================================================
@@ -2190,7 +2229,8 @@ class TestTrackExperimentWithARealTracker:
             data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
 
         assert mock_client.get_json.call_count == 2
-        assert [p["software"] for p in data["pipelines"]] == [self.SOFTWARE, [], self.SOFTWARE]
+        assert [p["software"] for p in data["pipelines"]] == [self.SOFTWARE, None, self.SOFTWARE]
+        assert "/analyses/ENCAN000BAD/" in data["pipelines_note"]
         tracker.close()
 
     @pytest.mark.asyncio
@@ -2214,6 +2254,64 @@ class TestTrackExperimentWithARealTracker:
             data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
 
         assert data["pipelines_found"] == 1
+        tracker.close()
+
+    @pytest.mark.asyncio
+    async def test_an_alternate_accession_stores_everything_under_the_returned_one(self, tmp_path):
+        # /experiments/ENCSR799YRV/ redirects to ENCSR877MSN; the row is keyed by the returned accession
+        from encode_connector.client.tracker import ExperimentTracker
+
+        async def get_json(path, params=None):
+            if path == "/search/":
+                return self.FILE_SEARCH
+            return {"title": "A paper", "identifiers": ["PMID:12345"]}
+
+        mock_client = AsyncMock()
+        mock_client.get_experiment_raw.return_value = self._experiment(
+            accession="ENCSR877MSN", references=["/publications/abc/"]
+        )
+        mock_client.get_json.side_effect = get_json
+        tracker = ExperimentTracker(db_path=tmp_path / "tracker.db")
+
+        with (
+            patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)),
+            patch("encode_connector.server.main._get_tracker", return_value=tracker),
+        ):
+            from encode_connector.server.main import encode_track_experiment
+
+            data = json.loads(await encode_track_experiment(accession="ENCSR799YRV", notes="liver enhancers"))
+
+        assert data["tracking"]["accession"] == "ENCSR877MSN"
+        assert "ENCSR799YRV" in data["redirect_note"]
+        assert tracker.get_tracked_experiment("ENCSR877MSN")["notes"] == "liver enhancers"
+        assert [r["reference_id"] for r in tracker.get_references("ENCSR877MSN")] == ["GSE187091"]
+        assert data["publications_found"] == len(data["publications"]) == 1
+        assert len(tracker.get_publications("ENCSR877MSN")) == 1
+        assert tracker.get_pipeline_info("ENCSR877MSN")[0]["software_list"] == self.SOFTWARE
+        tracker.close()
+
+    @pytest.mark.asyncio
+    async def test_a_failed_software_lookup_keeps_the_software_stored_before(self, tmp_path):
+        from encode_connector.client.tracker import ExperimentTracker
+
+        mock_client = AsyncMock()
+        mock_client.get_experiment_raw.return_value = self._experiment()
+        mock_client.get_json.return_value = self.FILE_SEARCH
+        tracker = ExperimentTracker(db_path=tmp_path / "tracker.db")
+
+        with (
+            patch("encode_connector.server.main._get_client", new=AsyncMock(return_value=mock_client)),
+            patch("encode_connector.server.main._get_tracker", return_value=tracker),
+        ):
+            from encode_connector.server.main import encode_track_experiment
+
+            await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False)
+            mock_client.get_json.side_effect = httpx.ReadTimeout("timed out")
+            data = json.loads(await encode_track_experiment(accession="ENCSR133RZO", fetch_publications=False))
+
+        assert tracker.get_pipeline_info("ENCSR133RZO")[0]["software_list"] == self.SOFTWARE
+        assert data["pipelines"][0]["software"] is None
+        assert "/analyses/ENCAN704YGS/" in data["pipelines_note"]
         tracker.close()
 
 

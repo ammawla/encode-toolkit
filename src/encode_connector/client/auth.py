@@ -95,7 +95,12 @@ class CredentialManager:
         self._cleared = False
 
     def _check_keyring(self) -> bool:
-        """Check if OS keyring is available."""
+        """Check if OS keyring is available.
+
+        Only a definite answer is cached: False means there is no keyring backend. A backend that
+        is there but locked or unreachable answers False without caching, so the next call asks it
+        again rather than treating keys it may hold as absent.
+        """
         if self._keyring_available is not None:
             return self._keyring_available
         try:
@@ -108,8 +113,9 @@ class CredentialManager:
                 self._keyring_available = True
             except NoKeyringError:
                 self._keyring_available = False
-            except Exception:
-                self._keyring_available = False
+            except Exception as e:
+                logger.debug("Keyring could not be reached: %s", type(e).__name__)
+                return False
         except ImportError:
             self._keyring_available = False
 
@@ -265,7 +271,9 @@ class CredentialManager:
     def _clear_keyring(self) -> bool:
         """Delete both keyring entries. True when neither is left."""
         if not self._check_keyring():
-            return True
+            # True only when there is no keyring backend; one that could not be reached may
+            # still hold the keys
+            return self._keyring_available is False
         import keyring
 
         entries = ("access_key", "secret_key")

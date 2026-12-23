@@ -183,7 +183,7 @@ class TestFileSummary:
         assert f.file_format == "bed"
         assert f.file_size == 1048576
         assert f.file_size_human == "1.0 MB"
-        assert "encodeproject.org" in f.download_url
+        assert f.download_url == "https://www.encodeproject.org/files/ENCFF635JIA/@@download/ENCFF635JIA.bed.gz"
         assert f.md5sum == "abc123"
 
     def test_from_api_with_dataset_string(self):

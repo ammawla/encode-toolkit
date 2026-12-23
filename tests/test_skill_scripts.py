@@ -1022,3 +1022,30 @@ def test_methylation_quartiles_match_the_standard_library(tmp_path):
     assert f"25th:   {meth_q1:>6.1f}%" in output, output
     assert f"75th:   {meth_q3:>6.1f}%" in output, output
     assert f"Median: {statistics.median(methylations):>6.1f}%" in output, output
+
+
+INSTALLER = SKILLS / "bioinformatics-installer"
+FSEQ2_INSTALL = re.compile(r'pip install --no-build-isolation \\\n[#\s]*"fseq2 @ (https://\S+\.tar\.gz)"')
+
+
+def test_fseq2_is_installed_after_the_dnaseseq_environment_from_one_pinned_archive():
+    # F-Seq2's setup.py imports numpy without declaring it as a build requirement, so it only
+    # builds without build isolation, which a conda pip: section cannot request.
+    environment = (INSTALLER / "environments" / "dnaseseq-env.yml").read_text(encoding="utf-8")
+    skill = (INSTALLER / "SKILL.md").read_text(encoding="utf-8")
+    workflow = (REPO_ROOT / ".github" / "workflows" / "pipelines.yml").read_text(encoding="utf-8")
+
+    pip_section = environment.split("- pip:", 1)[1]
+    listed = [line for line in pip_section.splitlines() if not line.strip().startswith("#")]
+    assert not any("fseq2" in line.lower() for line in listed), "fseq2 cannot build inside the pip: section"
+
+    archives = {}
+    for name, text in [("dnaseseq-env.yml", environment), ("SKILL.md", skill), ("pipelines.yml", workflow)]:
+        found = FSEQ2_INSTALL.findall(text)
+        assert found, f"{name} does not show the F-Seq2 install command"
+        assert text.count("fseq2 @") == len(found), f"{name} installs F-Seq2 another way too"
+        archives[name] = set(found)
+    assert len(set().union(*archives.values())) == 1, archives
+    # A commit archive cannot change under the same URL; a branch or tag archive can.
+    assert re.search(r"/archive/[0-9a-f]{40}\.tar\.gz$", next(iter(archives["SKILL.md"])))
+    assert re.search(r"^\| F-Seq2 \| 2\.0\.4 \|", skill, re.M), "SKILL.md must state the archived release"

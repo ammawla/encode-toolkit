@@ -271,11 +271,10 @@ class TestListFilesDatasetPath:
         [
             # unreleased data without credentials: the dataset may exist
             AsyncMock(return_value=_response(403)),
-            AsyncMock(side_effect=httpx.ConnectError("offline")),
             AsyncMock(return_value=_response(301)),  # no Location header
             AsyncMock(return_value=_response(301, headers={"location": "https://www.encodeproject.org/"})),
         ],
-        ids=["forbidden", "connect-error", "no-location", "unrelated-location"],
+        ids=["forbidden", "no-location", "unrelated-location"],
     )
     async def test_a_failed_head_falls_back_to_the_experiment_path(self, real_head, head):
         client = EncodeClient()
@@ -298,16 +297,59 @@ class TestListFilesDatasetPath:
 
         client._request.assert_not_called()
 
-    async def test_a_failed_head_is_retried_on_the_next_call(self, real_head):
+    @pytest.mark.parametrize(
+        "first",
+        [httpx.ConnectTimeout("timed out"), _response(503)],
+        ids=["connect-timeout", "unavailable"],
+    )
+    async def test_a_transient_head_failure_is_retried(self, real_head, first):
         client = EncodeClient()
-        head = AsyncMock(side_effect=[httpx.ConnectError("offline"), _redirect_to(FCE_PATH).return_value])
+        head = AsyncMock(side_effect=[first, _redirect_to(FCE_PATH).return_value])
         _mock_http(client, head=head)
         client._request = AsyncMock(return_value={"@graph": [], "total": 0})
 
-        await client.list_files("ENCSR548AQS")
-        await client.list_files("ENCSR548AQS")
+        with patch("encode_connector.client.encode_client.asyncio.sleep", new=AsyncMock()):
+            await client.list_files("ENCSR548AQS")
 
         assert head.call_count == 2
+        assert client._request.call_args.args[1]["dataset"] == FCE_PATH
+
+    @pytest.mark.parametrize(
+        "head",
+        [
+            AsyncMock(side_effect=httpx.ConnectTimeout("timed out")),
+            AsyncMock(return_value=_response(503)),
+            AsyncMock(return_value=_response(429)),
+            AsyncMock(return_value=_response(500)),
+        ],
+        ids=["connect-timeout", "unavailable", "rate-limited", "server-error"],
+    )
+    async def test_a_head_that_keeps_failing_is_an_error_not_an_empty_listing(self, real_head, head):
+        # the experiment path would match no file of a CRISPR screen, MPRA or STARR-seq
+        client = EncodeClient()
+        _mock_http(client, head=head)
+        client._request = AsyncMock(return_value={"@graph": [], "total": 0})
+
+        with (
+            patch("encode_connector.client.encode_client.asyncio.sleep", new=AsyncMock()),
+            pytest.raises(httpx.HTTPError),
+        ):
+            await client.list_files("ENCSR548AQS")
+
+        client._request.assert_not_called()
+
+    async def test_a_failed_head_is_tried_again_on_the_next_call(self, real_head):
+        client = EncodeClient()
+        head = AsyncMock(side_effect=[*[httpx.ConnectError("offline")] * 4, _redirect_to(FCE_PATH).return_value])
+        _mock_http(client, head=head)
+        client._request = AsyncMock(return_value={"@graph": [], "total": 0})
+
+        with patch("encode_connector.client.encode_client.asyncio.sleep", new=AsyncMock()):
+            with pytest.raises(httpx.ConnectError):
+                await client.list_files("ENCSR548AQS")
+            await client.list_files("ENCSR548AQS")
+
+        assert head.call_count == 5
         assert client._request.call_args.args[1]["dataset"] == FCE_PATH
 
 

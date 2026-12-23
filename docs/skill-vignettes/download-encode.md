@@ -144,7 +144,7 @@ encode_batch_download(
 - **BAM files are large.** A single ChIP-seq BAM can be 5-50 GB. Never batch download BAMs without checking total size via dry run first.
 - **Always specify assembly.** Without `assembly="GRCh38"`, a batch download may pull files from both hg19 and GRCh38, breaking downstream analysis.
 - **Two processing runs.** Many experiments have released files from both an ENCODE3 and an ENCODE4 run; keep peaks and signal from the same run.
-- **MD5 failures mean re-download.** Each file is written to `<name>.part` and replaces the target only after its MD5 matches; if verification fails, the `.part` file is deleted. Re-download rather than disabling verification.
+- **MD5 failures mean re-download.** Each file is written to a temporary `<name>.<random>.part` file and replaces the target only after its MD5 matches; if verification fails, that temporary file is deleted. Re-download rather than disabling verification.
 
 ---
 

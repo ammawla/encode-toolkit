@@ -73,7 +73,7 @@ Each section states the risk, our mitigation, and the specific code implementing
 | Read-only by default | 14 of 20 tools are read-only. The other 6 write only locally: two download to a directory you name, one stores credentials in the OS keyring (or, without one, its fallback file), and three (`encode_track_experiment`, `encode_log_derived_file`, `encode_link_reference`) write the local SQLite tracker. No tool modifies ENCODE data. |
 | Download requires explicit path | Downloads write only to user-specified directories, never to system paths |
 | No shell execution | Zero `subprocess`, `os.system`, or `exec` calls anywhere in the codebase |
-| Limited file deletion | A download is written to `<name>.part` and replaces a file of the same name in the target directory only after the download completes and, when `verify_md5` is on (the default) and ENCODE lists an MD5, has passed the MD5 check (a file whose MD5 already matches is skipped); a failed or mismatched download removes only its `.part` file; `encode_manage_credentials(action="clear")` removes only the server's own keyring entries and credentials file, checks that they are gone, and returns `success: false` when something is left. Provenance logging is append-only |
+| Limited file deletion | A download is written to a uniquely named `<name>.<random>.part` file, created exclusively so that a link planted in the directory is never written through, and replaces a file of the same name in the target directory only after the download completes and, when `verify_md5` is on (the default) and ENCODE lists an MD5, has passed the MD5 check (a file whose MD5 already matches is skipped); a failed or mismatched download removes only its own `.part` file; `encode_manage_credentials(action="clear")` removes only the server's own keyring entries and credentials file, checks that they are gone, and returns `success: false` when something is left or when a keyring backend exists but could not be reached (a locked keychain, for example). Provenance logging is append-only |
 | Tracker is local-only | SQLite database is local to `~/.encode_connector/`. No network exposure |
 | No OAuth scope escalation | Server uses stdio transport (no HTTP endpoint, no OAuth flows) |
 
@@ -314,7 +314,7 @@ File:    downloader.py
 
 - Every downloaded file is verified against the MD5 checksum from ENCODE metadata
 - Verification is enabled by default (`verify_md5=True`)
-- Failed verification is reported in the download results, and the file at the target path is left as it was (the download goes to `<name>.part` first)
+- Failed verification is reported in the download results, and the file at the target path is left as it was (the download goes to a uniquely named `<name>.<random>.part` file first)
 - Concurrent downloads limited to 3 to prevent resource exhaustion
 
 ### Concurrency Safety

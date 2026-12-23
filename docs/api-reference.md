@@ -587,7 +587,7 @@ Download specific files by accession to a local directory. Supports MD5 verifica
 }
 ```
 
-Each file is written to `<name>.part` beside the target and moved over the target only once the download has finished and, with `verify_md5` (the default) and an MD5 listed by ENCODE, passed the MD5 check, so a failed download leaves an existing file as it was. `errors` holds only accessions whose metadata could not be fetched. A download that fails stays in `downloaded` with `"success": false` and a non-empty `error`. `summary.failed` counts both.
+Each file is written to a uniquely named temporary file (`<name>.<random>.part`) beside the target and moved over the target only once the download has finished and, with `verify_md5` (the default) and an MD5 listed by ENCODE, passed the MD5 check, so a failed download leaves an existing file as it was. `errors` holds only accessions whose metadata could not be fetched. A download that fails stays in `downloaded` with `"success": false` and a non-empty `error`. `summary.failed` counts both.
 
 ---
 
@@ -673,7 +673,7 @@ Each entry in `files` is an object with those seven keys — `target_path` is wh
 }
 ```
 
-The summary differs from `encode_download_files`: it reports `total_found` (the same count as `search_total`) and `total_downloaded`, and there is no separate `errors` list — a failed download appears in `downloaded` with `"success": false`.
+The summary differs from `encode_download_files`: it reports `total_found` (the same count as `search_total`) and `total_downloaded`, and there is no separate `errors` list — a failed download appears in `downloaded` with `"success": false`. `total_downloaded` counts the files that downloaded successfully, so it equals `successful`.
 
 #### Returns (no matches)
 
@@ -755,6 +755,8 @@ Notes on the shape:
 - `pipelines` has one entry per ENCODE analysis of the experiment: `title` and `version` are the analysis's, `software` lists the tools and versions recorded on the analysis's files (the step versions that ran), in the order the files list them.
 - `auto_linked_references` appears only when a `GEO:` or `PMID:` cross-reference was newly linked from the experiment's `dbxrefs`.
 - `publications_found` / `publications` are present only with `fetch_publications=true`, `pipelines_found` / `pipelines` only with `fetch_pipelines=true`.
+- `redirect_note` appears only when the requested accession is an alternate (merged) accession: the experiment and everything stored with it (notes, references, publications, pipelines) are kept under the accession ENCODE returned, which the note names.
+- `pipelines_note` appears only when the software lookup of an analysis failed: that pipeline's `software` is `null`, the pipeline info stored earlier (if any) is left unchanged, and `pipelines_found` counts the pipelines parsed. Track the experiment again to retry.
 - `notes` is stored but not echoed back; read it with `encode_list_tracked`.
 
 #### Storage
@@ -1279,7 +1281,7 @@ Calling `"store"` without both keys returns `{"error": ..., "help": ...}` instea
 }
 ```
 
-If the keyring or the fallback file could not be emptied, the reply is `{"success": false, "message": ...}` and says what to delete by hand; the leftover keys are not used again in that session.
+If the keyring or the fallback file could not be emptied, or a keyring backend exists but could not be reached (a locked keychain, for example), the reply is `{"success": false, "message": ...}` and says what to delete by hand; the leftover keys are not used again in that session.
 
 When `ENCODE_ACCESS_KEY` and `ENCODE_SECRET_KEY` hold a key pair in the server's environment (not empty and not an unfilled `${...}` placeholder), a `note` is added: the server ignores them until it restarts, and then they supply the credentials again (in memory, not stored) unless you unset them.
 

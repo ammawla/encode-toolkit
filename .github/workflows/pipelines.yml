@@ -217,15 +217,25 @@ jobs:
           done
           exit $failed
 
-      # micromamba skips the pip: section in a dry run, so dnaseseq-env is created for real and
-      # each pip package started once; hic-env is also created, to check that cooltools,
-      # hic-straw and pygenometracks import alongside cooler 0.9.3 and numpy<2.
+      # micromamba skips the pip: section in a dry run, so dnaseseq-env is created for real, F-Seq2
+      # is installed with the second command the environment file documents, and each pip package
+      # is started once (F-Seq2 also runs callpeak on a small synthetic BED, since `-h` returns before
+      # the code that needs SciPy); hic-env is also created, to check that cooltools, hic-straw and
+      # pygenometracks import alongside cooler 0.9.3 and numpy<2.
       - name: Install and import-check the dnaseseq and hic environments
         run: |
           envs=skills/bioinformatics-installer/environments
           micromamba create --yes --name encode-dnaseseq --file "$envs/dnaseseq-env.yml"
+          micromamba run --name encode-dnaseseq pip install --no-build-isolation \
+            "fseq2 @ https://github.com/Boyle-Lab/F-Seq2/archive/8788e7e4b53c99474b0afe213cb9740bd5280010.tar.gz"
           micromamba run --name encode-dnaseseq rgt-hint --version
           micromamba run --name encode-dnaseseq fseq2 -h > /dev/null
+          # Reads over a uniform background plus ten clusters on both strands. callpeak reconstructs
+          # the signal and computes p- and q-values; it can call few or no peaks on input this small,
+          # so only its exit status is checked.
+          awk 'BEGIN{OFS="\t"; srand(1); for(i=0;i<20000;i++){s=int(rand()*2000000); print "chr1",s,s+36,"b"i,0,(rand()<0.5?"+":"-")} for(k=1;k<=10;k++) for(i=0;i<600;i++){s=int(k*180000-100+rand()*200); print "chr1",s,s+36,"p"k"_"i,0,(rand()<0.5?"+":"-")}}' > fseq2-reads.bed
+          mkdir fseq2-out
+          micromamba run --name encode-dnaseseq fseq2 callpeak fseq2-reads.bed -o fseq2-out -name ci -cpus 1
           micromamba create --yes --name encode-hic --file "$envs/hic-env.yml"
           micromamba run --name encode-hic python -c 'import cooltools, hicstraw, pygenometracks'
 

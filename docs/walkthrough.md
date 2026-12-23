@@ -335,7 +335,7 @@ Claude calls `encode_download_files` with:
 
 `~` is expanded, so `download_dir="~/data"` works too. A relative path starts at the project
 folder when the client names one (Claude Code sets `CLAUDE_PROJECT_DIR`), otherwise at the
-server's working directory. Each file is written to `<name>.part` first and replaces the target
+server's working directory. Each file is written to a uniquely named `<name>.<random>.part` file first and replaces the target
 only after its MD5 check passes.
 
 ```

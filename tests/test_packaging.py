@@ -68,3 +68,29 @@ def test_npm_wrapper_pins_uvx_to_its_own_version(tmp_path):
 
     assert result.returncode == 0, result.stderr
     assert args_file.read_text().splitlines() == [f"encode-toolkit=={_npm_version()}"]
+
+
+WORKFLOWS = sorted((REPO_ROOT / ".github" / "workflows").glob("*.yml"))
+
+
+def _top_level_permissions(workflow: Path) -> list[str] | None:
+    """The entries of a workflow's top-level permissions mapping, or None if it has none."""
+    lines = workflow.read_text(encoding="utf-8").splitlines()
+    if "permissions:" not in lines:
+        return None
+    entries = []
+    for line in lines[lines.index("permissions:") + 1 :]:
+        if line and not line[0].isspace():
+            break
+        if line.strip() and not line.lstrip().startswith("#"):
+            entries.append(line.strip())
+    return entries
+
+
+@pytest.mark.parametrize("workflow", WORKFLOWS, ids=lambda p: p.name)
+def test_workflow_token_is_read_only_by_default(workflow):
+    """Without a top-level permissions block a job gets the repository's default token scopes;
+    a job that has to write is granted that permission on the job alone."""
+    entries = _top_level_permissions(workflow)
+    assert entries, f"{workflow.name} has no top-level permissions mapping"
+    assert all(entry.endswith((": read", ": none")) for entry in entries), entries

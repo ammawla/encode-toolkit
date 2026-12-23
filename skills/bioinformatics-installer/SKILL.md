@@ -54,7 +54,7 @@ image-only because they are not conda packages. Those are noted in the sections 
 
 Show the user the commands and run them only after the user confirms; they download and install packages.
 
-Install a complete environment for any assay type with a single command:
+Install a complete environment for any assay type with a single command (DNase-seq takes a second one):
 
 ```bash
 # ChIP-seq (histone or TF)
@@ -72,8 +72,10 @@ conda env create -f skills/bioinformatics-installer/environments/hic-env.yml
 # Whole-Genome Bisulfite Sequencing (WGBS)
 conda env create -f skills/bioinformatics-installer/environments/wgbs-env.yml
 
-# DNase-seq
+# DNase-seq (F-Seq2 is installed in a second step; see the DNase-seq section)
 conda env create -f skills/bioinformatics-installer/environments/dnaseseq-env.yml
+conda run -n encode-dnaseseq pip install --no-build-isolation \
+    "fseq2 @ https://github.com/Boyle-Lab/F-Seq2/archive/8788e7e4b53c99474b0afe213cb9740bd5280010.tar.gz"
 
 # CUT&RUN / CUT&Tag
 conda env create -f skills/bioinformatics-installer/environments/cutandrun-env.yml
@@ -244,7 +246,7 @@ For DNase I hypersensitive site mapping following ENCODE standards
 | Picard | 3.1.1 | Duplicate marking and library complexity metrics |
 | BEDOPS | unpinned | `sort-bed` and `unstarch` for the Hotspot2 `.starch` archives (Neph et al. 2012) |
 | HINT (RGT) | 1.0.2 | TF footprinting from DNase-seq data (Li et al. 2019); installed from PyPI |
-| F-Seq2 | 2.0.3 | Feature density estimation for peak calling (Boyle et al. 2008, Zhao & Boyle 2021); installed from PyPI |
+| F-Seq2 | 2.0.4 | Feature density estimation for peak calling (Boyle et al. 2008, Zhao & Boyle 2021); installed after the environment, from its source archive |
 | samtools | 1.19 | BAM handling and filtering |
 | bedtools | 2.31.0 | Interval operations, blacklist filtering |
 | FastQC | 0.12.1 | Read quality assessment |
@@ -256,10 +258,24 @@ For DNase I hypersensitive site mapping following ENCODE standards
 for conda. Build both from source (`pipeline-dnaseseq/scripts/Dockerfile` shows the exact steps)
 or run the pipeline through that image, which is what `pipeline-dnaseseq` does.
 
-HINT (RGT) and F-Seq2 come from PyPI through the environment's pip step. PyPI has no Python 3.10
-wheel for F-Seq2 2.0.3 or for two of RGT's dependencies (hmmlearn 0.2.2 and MOODS), so pip
-compiles them, and the host needs a C/C++ compiler (`build-essential` on Ubuntu, Xcode Command
-Line Tools on macOS) for `conda env create` to finish.
+HINT (RGT) comes from PyPI through the environment's pip step. PyPI has no Python 3.10 wheel for
+two of RGT's dependencies (hmmlearn 0.2.2 and MOODS), so pip compiles them, and the host needs a
+C/C++ compiler (`build-essential` on Ubuntu, Xcode Command Line Tools on macOS) for
+`conda env create` to finish.
+
+F-Seq2 is not a conda package, and it cannot go in the environment's pip step: its `setup.py`
+imports NumPy without declaring it as a build requirement, so it builds only with
+`--no-build-isolation`, which a `pip:` section cannot pass. Install it once the environment
+exists:
+
+```bash
+conda run -n encode-dnaseseq pip install --no-build-isolation \
+    "fseq2 @ https://github.com/Boyle-Lab/F-Seq2/archive/8788e7e4b53c99474b0afe213cb9740bd5280010.tar.gz"
+```
+
+The archive is F-Seq2 2.0.4 from `Boyle-Lab/F-Seq2`, pinned to a commit. The PyPI sdists are not
+used because they leave out `inv_cdf.pyx` and fail to build wherever Cython is installed, and RGT
+installs Cython. CI creates the environment and runs this command on Linux x86_64.
 
 **Environment file**: `environments/dnaseseq-env.yml`
 
