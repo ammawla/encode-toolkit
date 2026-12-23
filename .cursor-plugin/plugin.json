@@ -1,7 +1,7 @@
 {
   "name": "encode-toolkit",
   "description": "20 ENCODE API tools + 47 expert skills for genomics research. Search experiments, download files with MD5 verification, run pipelines, and cross-reference 13 other databases. Independent project, not affiliated with the ENCODE Consortium.",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "author": {
     "name": "Dr. Alex M. Mawla, PhD",
     "email": "ammawla@ucdavis.edu"
@@ -42,7 +42,7 @@
   "mcpServers": {
     "encode-toolkit": {
       "command": "npx",
-      "args": ["-y", "encode-toolkit@0.3.4"]
+      "args": ["-y", "encode-toolkit@0.4.0"]
     }
   }
 }

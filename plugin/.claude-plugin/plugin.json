@@ -1,7 +1,7 @@
 {
   "name": "encode-toolkit",
   "displayName": "ENCODE Toolkit",
-  "version": "0.3.4",
+  "version": "0.4.0",
   "description": "Search, download and track ENCODE Project functional genomics data from Claude: a local MCP server with 20 tools, 47 skills for analysis and cross-database work, and 7 Nextflow pipelines for your own sequencing data. Independent project, not affiliated with the ENCODE Consortium.",
   "author": {
     "name": "Dr. Alex M. Mawla, PhD",

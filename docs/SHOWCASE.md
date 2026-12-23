@@ -363,7 +363,7 @@ encode_log_derived_file(
                        "ENCFF610VHP", "ENCFF770HCQ", "ENCFF714JDQ", "ENCFF498SSN", "ENCFF654QRM"],
     description="H3K27ac preferred-default peak files, one per donor (5 pancreas donors), GRCh38, bed narrowPeak",
     file_type="source_peaks",
-    tool_used="ENCODE Toolkit 0.3.4, encode_download_files",
+    tool_used="ENCODE Toolkit 0.4.0, encode_download_files",
     parameters="organize_by=experiment, verify_md5=True"
 )
 ```
